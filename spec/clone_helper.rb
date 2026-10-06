@@ -19,6 +19,9 @@ RSpec.configure do |config|
     [ApplicationRecord, QulQuranRecord].each do |model|
       connection = model.connection
       next if SnapshotClone.clone?(connection)
+      # The riwayah specs run on their own small Quran database (spec/qiraat_helper.rb).
+      next if model == QulQuranRecord && defined?(QIRAAT_SPECS) && QIRAAT_SPECS &&
+              connection.current_database == QIRAAT_SPEC_DB
 
       abort "#{connection.current_database} is not a snapshot clone. Run bin/snapshot-clones first."
     end

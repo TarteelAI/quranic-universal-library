@@ -180,3 +180,6 @@ cypress.env.json
 /public/vite-dev
 /public/vite-test
 /public/vite-ssr
+
+# Schema-only dump of the Quran database, used to build the qiraat test database (rake qiraat:test_db:prepare)
+!/db/quran_structure.sql

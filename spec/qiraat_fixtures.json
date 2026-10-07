@@ -1,12 +1,12 @@
 {
-  "bundle": "dbad80874ea6",
+  "bundle": "e6c9fbfbc51d",
   "files": {
     "README.md": "8f05e437a1233bf316de8c327c632821620712a2814e260636b0afa1ccfab989",
     "qul/chapters.json": "a88f05082d58f2f9961e66ef2c7ff8e586c9c44ab8997a77a61ecf72de6256f9",
     "qul/char_types.json": "6f741cdc962d5b6b431b3c95e1fe76800ad838ce86d1f506f9af85ec61e7c621",
     "qul/counting_systems.json": "74d0dab181190b37088634b1e9bbe4dccb4e984e47215dc3964cc3c32dec7302",
-    "qul/mushaf_pages.json": "f9c3d785411fa55bd73d4a86911da35c0b437184a74067de24165e83662cb8e4",
-    "qul/mushaf_words.json": "9c38e6bcaf86a4ebb35178901aa06a870d8d2c6497cf9f47824be6b64cc85976",
+    "qul/mushaf_pages.json": "6d6dc9230ee9c6addfb558a9dbc9b191e7a8aec33d509758533b02128907fbaf",
+    "qul/mushaf_words.json": "fac8138008ba35a28a4449b4f24a22a62e655c96bdae458100d36e989257b05c",
     "qul/mushafs.json": "4eee68c624b8902849b7f8453d6ed5944c434db927875ae8325f24b2050f6877",
     "qul/qiraat.json": "dcc762d8bb9a6bdee96fa2b16e0e21a7b31caaa1fa13ca47085488345c7d95bb",
     "qul/resource_contents.json": "e1e5fad45905c910e620aca25f690366cd51f75fc814a5d8704f3226d2dbf841",

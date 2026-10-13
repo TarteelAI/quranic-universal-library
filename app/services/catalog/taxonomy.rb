@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module Catalog
-  # The catalog vocabulary: the 14 resource types, their labels and descriptions, and the
+  # The catalog vocabulary: the 16 resource types, their labels and descriptions, and the
   # category each belongs to. This file is the one source for that copy. Pages receive it as
   # props; the React side holds no copy of it.
-  module Taxonomy
+  module Taxonomy # rubocop:disable Metrics/ModuleLength -- vocabulary data, one entry per type
     # `hint` is the one line under the category's row on the home page.
     Category = Data.define(:key, :label, :hint)
     Type = Data.define(:key, :label, :title, :summary, :description, :category)
@@ -105,6 +105,19 @@ module Catalog
         summary: 'Surah, ayah and word data, and juz, hizb, rub, manzil, ruku and sajda boundaries.',
         description: 'The structure of the Quran: surahs, ayahs and words, and where each juz, hizb, rub, ' \
                      'manzil, ruku and sajda starts and ends.',
+      ),
+      Type.new(
+        key: 'riwayah-text', label: 'Riwayah text', title: 'Riwayah texts', category: CATEGORIES.fetch('script'),
+        summary: 'The Quran text of a riwayah other than Hafs, ayah by ayah and word by word.',
+        description: 'The Quran text of a riwayah, such as Warsh or Qalun, ayah by ayah and word by word. ' \
+                     'Each riwayah numbers its ayahs in its own way, so use its text with its ayah numbering.',
+      ),
+      Type.new(
+        key: 'ayah-numbering', label: 'Ayah numbering', title: 'Ayah numbering',
+        category: CATEGORIES.fetch('metadata'),
+        summary: 'How the ayahs of each riwayah map to the Kufi (Hafs) ayah numbers.',
+        description: 'A map from the ayah numbers of each riwayah to the Kufi numbers that Hafs uses. Where ' \
+                     'a riwayah splits or joins ayahs, the map shows every ayah on the other side.',
       ),
     ].index_by(&:key).freeze
 
@@ -239,6 +252,7 @@ module Catalog
       'recitation' => 'Recitation / segments', 'morphology' => 'Morphology / grammar',
       'surah-info' => 'Surah info', 'ayah-topics' => 'Ayah topics', 'ayah-theme' => 'Ayah themes',
       'similar-ayah' => 'Similar ayah', 'mutashabihat' => 'Mutashabihat', 'quran-metadata' => 'Quran metadata',
+      'riwayah-text' => 'Qiraat', 'ayah-numbering' => 'Qiraat',
     }.freeze
 
     def self.types

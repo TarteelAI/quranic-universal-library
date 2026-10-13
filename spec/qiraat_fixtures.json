@@ -1,5 +1,5 @@
 {
-  "bundle": "e4f9fb5a3640",
+  "bundle": "8f8b38585db9",
   "files": {
     "README.md": "a75e9e5b2ca96e2275398b14cb0cf7b396bc1222a7d45c2f8cac3762595c7b4c",
     "qul/chapters.json": "a88f05082d58f2f9961e66ef2c7ff8e586c9c44ab8997a77a61ecf72de6256f9",
@@ -24,6 +24,8 @@
     "upstream/mushaf-warsh.json": "ce291b1d0038a00a7417a885e76a608897376358da1a9d229ab28d95966b9712",
     "upstream/printed-editions.json": "6c955db1423aac1f33243a490388c4d6d49a4646a13f51c5f4e8154970270638",
     "upstream/qiraat.json": "0deb00d5b578bda2539e1b3a72d96e40f6852913fe788f37b28b39ce381b873a",
+    "upstream/svg-warsh/001.json": "74bbebe1d3ed09d5f243e968fc1bf4fd89cadb7e59eb1c9f8cdbe86f1bb17585",
+    "upstream/svg-warsh/002.json": "7b811559f8fd5599656b8572300631a25743f084723ca9dbdecbde2751f00465",
     "upstream/warsh-data.csv": "8d0f44bd094be82a005072f1a2d0a8b32636d56bbfba874e48e3e2ff60453e72",
     "upstream/word-index.csv": "0c144637e2283aa24524fdffddc9e31b1b3d9a59d2a72ffc3e509a77916fc9bc"
   }

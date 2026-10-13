@@ -14,6 +14,11 @@
           <p class="text-sm text-gray-600 mt-1">Select the translation</p>
         </div>
 
+        <div class="mb-4 me-2">
+          <%= select_tag :riwayah, options_for_select(@presenter.riwayah_options, @presenter.riwayah&.slug || 'hafs'), include_blank: false, class: 'form-select w-[85vw] sm:w-[200px]' %>
+          <p class="text-sm text-gray-600 mt-1">Riwayah (ayah keys and overrides)</p>
+        </div>
+
         <%= render 'shared/filters' %>
 
         <div class="mb-4 me-2">
@@ -37,18 +42,24 @@
       <thead class="sticky top-0 z-10 bg-white border-b-2 border-black">
       <tr>
         <th><%= sort_order_link 'Ayah', :verse_key, sort_params.dup %></th>
+        <% if @presenter.riwayah %><th><%= @presenter.riwayah.name %> ayah</th><% end %>
         <th>Footnotes</th>
         <th>Text</th>
         <th>Actions</th>
       </tr>
       </thead>
       <tbody>
+      <% riwayah_keys = @presenter.ayah_keys_for(@presenter.translations.map(&:verse)) %>
       <% @presenter.translations.each do |translation| %>
         <% verse = translation.verse %>
         <tr class="hover:bg-gray-200 border-b">
           <td scope="row" class="py-2 pl-2 whitespace-nowrap align-top">
             <%= verse.verse_key %>
             <div class="text-xs text-gray-500"><%= verse.chapter.name_simple %></div>
+          </td>
+          <% if @presenter.riwayah %>
+            <td class="py-2 align-top"><%= (riwayah_keys[translation.verse_id] || []).join(', ') %><% if translation.override? %> <span class="text-xs text-amber-700">override</span><% end %></td>
+          <% end %>
           </td>
           <td class="py-2 align-top">
             <%= translation.foot_notes.size %>
@@ -58,8 +69,8 @@
           </td>
           <td class="py-2 align-top">
             <div class="flex gap-1">
-              <%= link_to 'Suggest a fix', edit_translation_path(translation.verse_id, resource_id: @resource.id), class: 'btn btn-info', data: { turbo_frame: '_top' } %>
-              <%= link_to 'Show', translation_path(translation.verse_id, resource_id: @resource.id), class: 'btn btn-success', data: { turbo_frame: '_top' } %>
+              <%= link_to 'Suggest a fix', edit_translation_path(translation.verse_id, @presenter.link_params), class: 'btn btn-info', data: { turbo_frame: '_top' } %>
+              <%= link_to 'Show', translation_path(translation.verse_id, @presenter.link_params), class: 'btn btn-success', data: { turbo_frame: '_top' } %>
             </div>
           </td>
         </tr>

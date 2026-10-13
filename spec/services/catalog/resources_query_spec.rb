@@ -29,7 +29,7 @@ RSpec.describe Catalog::ResourcesQuery do
 
     expect(props['type']).to include('key' => 'surah-info', 'title' => 'Surah info',
                                      'category' => { 'key' => 'tafsir', 'label' => 'Tafsir' },)
-    expect(props['types'].size).to eq(14)
+    expect(props['types'].size).to eq(16)
     expect(props['resources'].first.keys).to contain_exactly(
       'id', 'name', 'type', 'toParam', 'summary', 'formats', 'language', 'granularity', 'status', 'scriptFamily',
       'previewKind', 'previewVersion', 'supersededBy',

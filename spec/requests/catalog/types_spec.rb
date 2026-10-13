@@ -18,8 +18,8 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
   end
 
   describe 'with the catalog page group on', page_groups: ['catalog'] do
-    it 'renders the Inertia page for each of the 14 types, with one card per published resource' do
-      expect(types.size).to eq(14)
+    it 'renders the Inertia page for each of the 16 types, with one card per published resource' do
+      expect(types.size).to eq(16)
 
       types.each do |type|
         get "/resources/#{type}"
@@ -40,7 +40,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       end
     end
 
-    it 'gives each of the 14 types its own title, description and JSON-LD' do
+    it 'gives each of the 16 types its own title, description and JSON-LD' do
       heads = types.map do |type|
         get "/resources/#{type}"
 
@@ -56,9 +56,9 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
         [title, description, json_ld]
       end
 
-      expect(heads.map(&:first).uniq.size).to eq(14)
-      expect(heads.map(&:second).uniq.size).to eq(14)
-      expect(heads.map(&:third).uniq.size).to eq(14)
+      expect(heads.map(&:first).uniq.size).to eq(16)
+      expect(heads.map(&:second).uniq.size).to eq(16)
+      expect(heads.map(&:third).uniq.size).to eq(16)
     end
 
     it 'shows no "Which one should I pick?" block for a type with no status data beyond the default' do

@@ -1,0 +1,32 @@
+config/initializers/active_admin.rb
+  s_b0a739db9bc487::t_f96632f8f00e07 59
+test/rails/rails_test_helper.rb
+  s_b0a739db9bc487::t_87a6994b7530a4 1-21,25
+  s_b0a739db9bc487::t_fee8b93eba0ceb 22-24
+.github/workflows/tests.yml
+  s_b0a739db9bc487::t_425ad0d1aa3d25 24-25,30
+app/admin/dashboard.rb
+  s_b0a739db9bc487::t_576876ed2a9402 7
+test/rails/cms_access_test.rb
+  s_b0a739db9bc487::t_c1556dd3b64fd7 1-24,26-35,37-42,44-50,52-57
+  s_b0a739db9bc487::t_d9bb1ff141be8d 51
+  s_b0a739db9bc487::t_fee8b93eba0ceb 25,36,43
+app/controllers/application_controller.rb
+  s_b0a739db9bc487::t_fd36523df8113d 48-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ebebf29fce627c710d496cb34c8720d45edea2e9",
+  "prompts": {},
+  "sessions": {
+    "s_b0a739db9bc487": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b09cb129-5739-45fc-80a0-4dbd2da478be",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Yunus Andreasson <yunus@edenmind.com>"
+    }
+  }
+}

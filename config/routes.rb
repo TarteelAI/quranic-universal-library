@@ -43,10 +43,6 @@ Rails.application.routes.draw do
   get '/health', to: 'health#show'
 
   namespace :api, defaults: { format: :json } do
-    namespace :morphology do
-      resources :edge_relations, only: [:index]
-    end
-
     namespace :v1 do
       resources :chapters, only: [:index, :show] do
         member do
@@ -289,6 +285,7 @@ Rails.application.routes.draw do
   resources :word_transliterations, only: [:index, :show, :edit, :update]
   resources :tafsirs, except: :destroy do
     get :range_preview, on: :collection
+    post :quran_text_location, on: :collection
   end
   resources :topics, only: [:index, :show, :edit, :update]
   # ayah_theme is taken by /ayah/:key/theme
@@ -318,113 +315,6 @@ Rails.application.routes.draw do
     get :ayah
     get :mushaf_page
     get :mushaf
-  end
-
-  if Rails.application.config.x.qul_scripts_available
-    namespace :segment_pipeline do
-      get '/', to: 'runs#index', as: :root
-      # Validate segments of any reciters/surahs: live, drafts, sources, runs.
-      get 'validation', to: 'validations#show', as: :validation
-      # QUD deliveries imported as drafts that have no QUL recitation yet.
-      resources :deliveries, only: [:index, :show] do
-        collection do
-          get :search_recitations
-        end
-        member do
-          post :attach
-          post :detach
-          post :measure
-          get :preview
-          get :preview_data
-          get :compare_audio
-          post :create_recitation
-          post :dismiss
-          delete :drafts, action: :destroy_drafts
-        end
-      end
-      get 'reciters/:recitation_id', to: 'runs#show', as: :reciter
-      get 'reciters/:recitation_id/status', to: 'runs#status', as: :reciter_status
-      get 'reciters/:recitation_id/runs/:chapter_id', to: 'runs#run', as: :run
-      post 'reciters/:recitation_id/generate_all', to: 'runs#generate_all', as: :generate_all
-      post 'reciters/:recitation_id/import_all', to: 'runs#import_all', as: :import_all
-      post 'reciters/:recitation_id/review_all_drafts', to: 'runs#review_all_drafts', as: :review_all_drafts
-      post 'reciters/:recitation_id/cleanup', to: 'runs#cleanup', as: :reciter_cleanup
-      scope 'reciters/:recitation_id/chapters/:chapter_id' do
-        post 'generate', to: 'runs#generate', as: :generate
-        post 'rerun_step', to: 'runs#rerun_step', as: :rerun_step
-        post 'cancel', to: 'runs#cancel', as: :cancel
-        post 'build_drafts', to: 'runs#stage_drafts', as: :build_drafts
-        post 'cleanup', to: 'runs#cleanup_chapter', as: :cleanup_chapter
-        post 'import', to: 'runs#import_drafts', as: :import
-        post 'drafts/review', to: 'runs#review_drafts', as: :review_drafts
-        post 'drafts/:id/review', to: 'runs#review_draft', as: :review_draft
-        post 'ayah_boundary', to: 'runs#update_ayah_boundary', as: :ayah_boundary
-        get 'artifact', to: 'runs#artifact', as: :artifact
-        get 'audio', to: 'runs#audio', as: :audio
-        get 'surah_timeline', to: 'runs#surah_timeline', as: :surah_timeline
-        get 'compare_data', to: 'runs#compare_data', as: :compare_data
-      end
-    end
-
-    namespace :audio_repair do
-      resources :sessions, only: [:index, :create, :edit] do
-        member do
-          get :data
-          get :candidates
-          get :audition
-          get :peaks
-          get :letters
-          get :vowel_donors
-          post :vowel_preview
-          post :match
-          get :status
-          post :preview
-          post :add_operation
-          post :undo
-          post :redo
-          post :export
-          post :compare
-          get :comparison
-          get :comparison_zoom
-        end
-      end
-
-      resources :polarity, only: [:index, :create, :show] do
-        member { post :fix }
-      end
-
-      resources :ingests, only: [:index, :create, :show, :destroy] do
-        collection { get :preview }
-        member do
-          get :data
-          post :download
-          post :retry_item
-          post :update_settings
-          post :update_source
-          post :upload
-          post :encode_selected
-          post :cleanup
-          # One surah within the run, addressed by item_id.
-          get :item
-          get :audio
-          get :peaks
-          post :detect
-          post :approve
-          post :encode
-          get :surah
-          get :surah_data
-          post :reencode
-          post :polarity_check
-        end
-      end
-      root to: 'sessions#index'
-    end
-
-    namespace :manifest_diff do
-      get '/', to: 'comparisons#index', as: :root
-      get ':group/:id', to: 'comparisons#asset', as: :asset
-      get ':group/:id/surahs/:surah', to: 'comparisons#surah', as: :surah
-    end
   end
 
   get '/ayah/:key', to: 'ayah#show', as: :ayah

@@ -41,9 +41,11 @@ module Qul
 
       [
         [config.paths["app/views"], File.join(qul_scripts_lib, "app/views")],
-        [config.paths["db/migrate"], File.join(qul_scripts_lib, "db/migrate")]
+        [config.paths["db/migrate"], File.join(qul_scripts_lib, "db/migrate")],
+        # Extra routes for the internal QUL tools
+        [config.paths["config/routes.rb"], File.join(qul_scripts_lib, "config/routes.rb")]
       ].each do |paths, path|
-        paths << path if File.directory?(path)
+        paths << path if File.exist?(path)
       end
     end
 
@@ -51,7 +53,10 @@ module Qul
     config.middleware.use MaintenanceMode::Middleware
 
     config.assets.css_compressor = :escompress
-    config.active_support.to_time_preserves_timezone = :zone
+
+    # Rails 8.1 raises MissingController (a 500) when a route points at a
+    # controller that doesn't exist. 8.0 returned 404, so keep that.
+    config.action_dispatch.rescue_responses["ActionDispatch::MissingController"] = :not_found
 
     config.active_record.yaml_column_permitted_classes = [
       Symbol,

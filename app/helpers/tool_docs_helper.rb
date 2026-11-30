@@ -1,6 +1,8 @@
 require "unicode/name"
 
 module ToolDocsHelper
+  include QulScripts::ToolDocs if Rails.application.config.x.qul_scripts_available
+
   def available_tool_keys
     [
       'mushaf_layout',
@@ -34,16 +36,7 @@ module ToolDocsHelper
   end
 
   def internal_tools_keys
-    if qul_scripts_available?
-      [
-        'audio_repair_index',
-        'audio_repair_editor',
-        'audio_repair_polarity',
-        'audio_repair_ingest'
-      ]
-    else
-      []
-    end
+    qul_scripts_available? ? QulScripts::ToolDocs::KEYS : []
   end
 
   def mutashabihat_help
@@ -790,13 +783,72 @@ module ToolDocsHelper
           <p>A tafsir is formatted with HTML tags: paragraphs, headings, bold, and Arabic quotes from the Quran or hadith. The editor shows the formatted text, so you can fix most typos right there.</p>
           <p class="mt-2">To see or fix the tags, click <code>View</code> and then <code>Source code</code> in the editor. Change the HTML and click <code>Save</code> to go back to the editor, then <code>Propose changes</code> as usual.</p>
           #{ui_screen(
-            "<pre class='w-full overflow-x-auto whitespace-pre-wrap rounded border border-gray-300 bg-white p-2 text-xs text-gray-800'>&lt;h2&gt;The Meaning of Al-Fatihah&lt;/h2&gt;\n&lt;p class=\"en\"&gt;This Surah is called Al-Fatihah...&lt;/p&gt;\n&lt;p class=\"ar qpc-hafs\"&gt;ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ&lt;/p&gt;</pre>",
+            "<pre class='w-full overflow-x-auto whitespace-pre-wrap rounded border border-gray-300 bg-white p-2 text-xs text-gray-800'>&lt;h2&gt;The Meaning of Al-Fatihah&lt;/h2&gt;\n&lt;p class=\"en\"&gt;This Surah is called Al-Fatihah...&lt;/p&gt;\n&lt;quran-text data-from=\"1:2:1\" data-to=\"1:2:4\" data-display=\"block\"&gt;ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ&lt;/quran-text&gt;</pre>",
             ui_button('Cancel', :light), ui_button('Save', :blue),
             title: 'Source code'
           )}
           <ul class="list-disc ps-5 mt-2">
-            <li>Keep the <code>class</code> on each tag. <code>ar qpc-hafs</code> shows Arabic in the Quran font, <code>en</code> marks the translation language.</li>
+            <li>Keep the <code>class</code> on each tag. <code>en</code> or <code>ar</code> marks the language of the text.</li>
+            <li>Quran quotes are in a <code>&lt;quran-text&gt;</code> tag, see <strong>Quran and hadith text</strong> below.</li>
             <li>Use <code>&lt;h2&gt;</code> for headings and <code>&lt;p&gt;</code> for paragraphs. Don't paste styled text from other sites, it brings fonts and colours with it.</li>
+          </ul>
+        HTML
+      },
+      {
+        type: 'heading',
+        text: 'Quran and hadith text'
+      },
+      {
+        type: 'info',
+        text: <<~HTML
+          <p>A quote from the Quran goes in a <code>&lt;quran-text&gt;</code> tag. The tag draws it in a Quran font, right to left, even in the middle of an English sentence. Hadith and other Arabic stay outside it, in the normal Arabic font, which has the punctuation (، ؛ ؟) the Quran font doesn't.</p>
+          #{ui_screen(
+            "<pre class='w-full overflow-x-auto whitespace-pre-wrap rounded border border-gray-300 bg-white p-2 text-xs text-gray-800'>Allah said, &lt;quran-text data-from=\"17:110:13\" data-to=\"17:110:15\"&gt;وَلَا تَجۡهَرۡ بِصَلَاتِكَ&lt;/quran-text&gt;..., meaning...</pre>",
+            title: 'Source code'
+          )}
+          <ul class="list-disc ps-5 mt-2">
+            <li><code>data-from</code> and <code>data-to</code> are the first and last word of the quote, as surah:ayah:word. One tag can hold several ayahs.</li>
+            <li><code>data-script="dk"</code> draws the quote in Digital Khatt. Without it, the quote is in QPC Hafs.</li>
+            <li><code>data-display="block"</code> shows a quote on its own line, like a paragraph. A quote that fills its whole paragraph is saved this way, without the <code>&lt;p&gt;</code> around it.</li>
+          </ul>
+          <p class="mt-2">To tag a quote, select it, click <code>Quran</code> in the toolbar and pick a font. The editor finds which ayahs the words are from and shows them next to the quote. Check them: if the words are in the Quran more than once, or only part of the selection matches, it tells you.</p>
+          #{ui_screen(
+            "<div class='w-56 rounded border border-gray-300 bg-white text-xs text-gray-800 shadow-sm'>" \
+            "<div class='px-2 py-1'>QPC Hafs ✓</div><div class='px-2 py-1'>Digital Khatt</div>" \
+            "<div class='border-t px-2 py-1'>Find the ayahs again</div><div class='px-2 py-1'>Remove Quran tag</div></div>",
+            title: 'Quran'
+          )}
+          <p class="mt-2">With the cursor inside a quote, the same menu changes its font, looks the ayahs up again after you fix the text, or removes the tag.</p>
+          <p class="mt-2"><strong>Hadith</strong> go in a <code>&lt;hadith-text&gt;</code> tag. Select the hadith and click <code>Hadith</code> in the toolbar. Click it again with the cursor inside a hadith to remove the tag. Tag only the words of the hadith, not the narrator chain or your own explanation around it.</p>
+          #{ui_screen(
+            "<pre class='w-full overflow-x-auto whitespace-pre-wrap rounded border border-gray-300 bg-white p-2 text-xs text-gray-800'>The Prophet said, &lt;hadith-text&gt;مَنْ صَلَّى صَلَاةً لَمْ يَقْرَأْ فِيهَا بِأُمِّ الْقُرْآنِ فَهِيَ خِدَاجٌ&lt;/hadith-text&gt;</pre>",
+            title: 'Source code'
+          )}
+        HTML
+      },
+      {
+        type: 'heading',
+        text: 'Highlighted text'
+      },
+      {
+        type: 'info',
+        text: <<~HTML
+          <p>Some tafsirs colour parts of the text, as the printed book does. The editor shows these colours as they look on the tafsir page.</p>
+          <p class="mt-2"><strong>A colour has no fixed meaning.</strong> All tafsirs share the same set of colours, but each tafsir uses them its own way. <span style="color:#999">Gray</span> might mark extra explanation in one tafsir and something else in another. When you colour text, use the colour this tafsir already uses for the same kind of text.</p>
+          <p class="mt-2">To change a colour, select the text, click the <code>Highlight</code> button (the marker next to <code>B</code> and <code>I</code>) and pick a colour. The colour the text has now is ticked. Picking another colour replaces it.</p>
+          #{ui_screen(
+            "<div class='w-56 rounded border border-gray-300 bg-white text-xs text-gray-800 shadow-sm'>" +
+            [['Red', '#950000'], ['Blue', '#006d98'], ['Green', '#008000'], ['Light green', '#57D798'],
+             ['Brown', '#707070'], ['Gray ✓', '#999999'], ['Reference (small, pink)', '#FF0066']].map { |label, color|
+              "<div class='flex items-center gap-2 px-2 py-1'><span class='inline-block w-3 h-3 rounded-sm' style='background:#{color}'></span>#{label}</div>"
+            }.join +
+            "<div class='border-t px-2 py-1'>Remove highlight</div></div>",
+            title: 'Highlight'
+          )}
+          <ul class="list-disc ps-5 mt-2">
+            <li>To remove a colour, select the text and pick <code>Remove highlight</code>. Selecting part of a highlight removes the colour from that part only.</li>
+            <li>In <code>Source code</code> a highlight is a <code>span</code> with the colour as its class, like <code>&lt;span class="gray"&gt;(the way)&lt;/span&gt;</code>. The classes are <code>red</code>, <code>blue</code>, <code>green</code>, <code>hlt</code> (light green), <code>brown</code>, <code>gray</code> and <code>reference</code>.</li>
+            <li>Use only these colours. Don't paste coloured text from other sites or add <code>style="color: ..."</code> by hand, a colour set that way doesn't follow the tafsir's styling.</li>
           </ul>
         HTML
       },
@@ -880,12 +932,12 @@ module ToolDocsHelper
         type: 'step',
         title: '5. Quran text in the wrong font',
         text: <<~HTML
-          <p>Quran text in a tafsir must show in the QPC Hafs font. Its tag needs the class <code>qpc-hafs</code> and Arabic as its language. Another language, like <code>ur</code>, switches it to that language's font.</p>
+          <p>Quran text shows in a Quran font only inside a <code>&lt;quran-text&gt;</code> tag. A quote in the normal Arabic or Urdu font wasn't tagged.</p>
           <div class="grid grid-cols-2 gap-2 my-2 max-w-xl text-xs">
-            <div class="rounded border border-red-400 bg-red-50 p-2"><div class="font-semibold text-gray-500 mb-1">Now</div><div class="ur text-2xl leading-loose" dir="rtl">عُمْيٌ</div><code class="block mt-1 whitespace-normal">&lt;p class="ur qpc-hafs" lang="ur"&gt;</code></div>
-            <div class="rounded border border-green-600 bg-green-50 p-2"><div class="font-semibold text-gray-500 mb-1">After</div><div class="qpc-hafs text-2xl leading-loose" dir="rtl">عُمۡيٞ</div><code class="block mt-1 whitespace-normal">&lt;p class="ar qpc-hafs" lang="ar"&gt;</code></div>
+            <div class="rounded border border-red-400 bg-red-50 p-2"><div class="font-semibold text-gray-500 mb-1">Now</div><div class="ur text-2xl leading-loose" dir="rtl">عُمْيٌ</div><code class="block mt-1 whitespace-normal">&lt;p class="ur"&gt;عُمْيٌ&lt;/p&gt;</code></div>
+            <div class="rounded border border-green-600 bg-green-50 p-2"><div class="font-semibold text-gray-500 mb-1">After</div><div class="qpc-hafs text-2xl leading-loose" dir="rtl">عُمۡيٞ</div><code class="block mt-1 whitespace-normal">&lt;p class="ur"&gt;&lt;quran-text data-from="2:18:3" data-to="2:18:3"&gt;عُمۡيٞ&lt;/quran-text&gt;&lt;/p&gt;</code></div>
           </div>
-          <p>Fix the tag in <code>Source code</code>. The text must suit the font too: copy the ayah or word from QUL rather than typing it, other sources use different marks that the font doesn't draw well.</p>
+          <p>Select the quote and tag it from the <code>Quran</code> menu, see <strong>Quran and hadith text</strong> above. The text must suit the font too: copy the ayah or word from QUL rather than typing it, other sources use different marks that the font doesn't draw well.</p>
         HTML
       },
       {
@@ -2350,223 +2402,4 @@ module ToolDocsHelper
     }
   ]
 end
-
-  def audio_repair_index_help
-    [
-      "Audio repair",
-      {
-        text: "Audio repair fixes mistakes in a published recitation without re-recording it: a mispronounced word, a wrong vowel, a stumble. Repairs are non-destructive — the original file is never modified, and every change is kept as an undoable operation until you export."
-      },
-      {
-        type: 'step',
-        title: 'Pick a reciter and surah',
-        text: "Search the list for the reciter, then choose the surah that needs work. This opens (or reopens) a repair session for that pairing. A session keeps its list of repairs, so you can come back to it later."
-      },
-      {
-        type: 'step',
-        title: 'What you need before you start',
-        text: "The surah must have word timings for the reciter. To fix a single sound rather than a whole word, it also needs <strong>letter timings</strong> — the editor will tell you if they are missing."
-      },
-      {
-        type: 'info',
-        text: "Exporting re-encodes the whole surah and runs in the background. The repaired file is written alongside the original; nothing you do here changes the published audio."
-      }
-    ]
-  end
-
-  def audio_repair_ingest_help
-    [
-      "Add reciter audio",
-      {
-        text: "Import a new reciter’s recordings, one surah at a time. Source files may vary in format and bitrate or include extra audio, such as an opening basmala, surah name, or closing dua. This tool standardizes the recordings, with every cut reviewed before import."
-      },
-      {
-        type: 'step',
-        title: '1. Describe the recitation',
-        text: "Select or create the reciter, then choose the recitation style and qira’at. The new recitation remains unapproved until you review it."
-      },
-      {
-        type: 'step',
-        title: '2. Configure the source',
-        text: "Enter a source URL for one surah and select the surah range. The tool previews the first and last URLs before downloading. Use <strong>Edit source</strong> to correct the URL and retry."
-      },
-      {
-        type: 'step',
-        title: '3. Download recordings',
-        text: "Surahs download in parallel batches, with individual progress and retries for failed downloads. Interrupted downloads are never treated as complete."
-      },
-      {
-        type: 'step',
-        title: '4. Review the opening cut',
-        text: "Review the proposed cut that removes the opening basmala where needed. Listen, drag the marker, or adjust it in milliseconds. Al-Fatihah and At-Tawbah are skipped automatically.",
-        sections: [
-          {
-            type: 'info',
-            text: "Automatic cuts are suggestions, not decisions. Confirm every cut by ear, especially when there is no pause between the opening and the first ayah. Ensure the first word remains intact before approving."
-          }
-        ]
-      },
-      {
-        type: 'step',
-        title: '5. Trim closing supplications',
-        text: "Optionally detect and remove a closing dua. Review the proposed cut carefully, as audio after a pause may contain valid closing ayahs."
-      },
-      {
-        type: 'step',
-        title: '6. Encode surahs',
-        text: "Approve the cuts to encode each surah in the library’s supported formats, with consistent tags for surah, reciter, and track number. Choose the bitrate for the full run or individual surahs. Re-encoding always uses the untouched original."
-      },
-      {
-        type: 'step',
-        title: '7. Validate the output',
-        text: "Each file is checked for expected duration and stereo-to-mono phase cancellation. Surah pages show measured duration, size, bitrate, channels, and sample rate. You can also run a full timeline report."
-      },
-      {
-        type: 'info',
-        text: "Originals and encoded files can consume several gigabytes. The run page shows storage usage and lets you delete files you no longer need. Keep originals if you may need to adjust cuts or re-encode at another bitrate; otherwise, you’ll need to download them again."
-      },
-      {
-        type: 'step',
-        title: '8. Complete the import',
-        text: "Once all surahs are encoded and validated, review the results and approve the recitation for publication. Only approved recitations become available in the library."
-      }
-    ]
-  end
-
-  def audio_repair_polarity_help
-    [
-      "Polarity check",
-      {
-        text: "Some published surah files have the right channel inverted — every sample is the negative of the left. On headphones this is inaudible. On anything that sums the two channels to mono (a phone earpiece, a mono Bluetooth speaker, an app's mono output) the two cancel and the recitation drops to near silence. This page finds those stretches and validates a corrected file."
-      },
-      {
-        type: 'step',
-        title: 'Pick the original',
-        text: "Drop the mp3 as published, choose it from disk, or paste its URL. Choosing a recitation and surah labels each finding with ayah numbers; with no file given, the published file for that surah is checked."
-      },
-      {
-        type: 'step',
-        title: 'Optionally add the fixed file',
-        text: "If you already corrected the file, add it the same way. It is validated against the original: no inverted audio left, the mono mix as loud as stereo, and duration, sample rate and tags unchanged."
-      },
-      {
-        type: 'step',
-        title: 'Listen',
-        text: "Switch the output to <strong>Mono (L+R)</strong> — that is the same sum a mono device makes — and play a flagged window. The level meter collapses and the recitation disappears. Switch the source to <strong>Fixed</strong> at the same spot to hear the repair. Click a timeline to seek both files together."
-      },
-      {
-        type: 'step',
-        title: 'Generate the fix',
-        text: "<strong>Generate fixed file</strong> flips the right channel inside the flagged windows (the whole file when all of it is inverted), keeps the tags, bitrate and sample rate, then validates the result. Download it from the top right once it passes."
-      },
-      {
-        type: 'info',
-        text: "Phase correlation runs from +1 (identical channels) to -1 (inverted). Windows are reported where it stays below -0.5 for half a second or more of audible audio; fades and room tone are ignored. A clean file reads around +0.6 to +0.9 and loses under 1 dB in mono; an inverted one loses 30 dB or more."
-      }
-    ]
-  end
-
-  def audio_repair_editor_help
-    [
-      "Audio repair editor",
-      {
-        text: "Two kinds of repair, chosen with the tabs at the top. <strong>Replace word</strong> swaps a whole word or phrase for the same words recited correctly elsewhere. <strong>Fix pronunciation</strong> corrects one sound in place, without replacing any audio."
-      },
-      {
-        type: 'info',
-        text: "Pick the right one: if the reciter said the <em>wrong word</em>, replace the word. If the word is right but a <em>vowel or letter</em> came out wrong, fix the pronunciation — it changes far less of the audio and cannot shift any timings."
-      },
-
-      { type: 'heading', text: 'Replace word' },
-      {
-        type: 'step',
-        title: 'Step 1: Select what to replace',
-        text: "Click a word in the ayah; shift-click a second word to select a run. Greyed-out words have no timing and cannot be selected. The red waveform on the left is the audio you are about to replace, and you can nudge its start and end in milliseconds if the word boundary is slightly off."
-      },
-      {
-        type: 'step',
-        title: 'Step 2: Find a replacement',
-        text: "<strong>Find same word</strong> searches every other place this reciter says the same word or phrase. Because the stored text is always the correct text, this finds correctly-recited occurrences even though the audio at your target is wrong. <strong>Manual</strong> looks up a specific reference such as <code>18:31:6</code> or <code>18:31:6-7</code>. Use <em>Play</em> to audition a candidate and <em>wave</em> to see its shape before committing."
-      },
-      {
-        type: 'step',
-        title: 'Step 3: Fit it to the original',
-        text: "A clip taken from elsewhere in the surah is usually a little louder or quieter, a little higher or lower in pitch, and a little longer or shorter than the gap it has to fill. All three are audible, so press <strong>Measure</strong> to see the numbers side by side, then <strong>Match all</strong> to write the suggested corrections into the sliders.",
-        sections: [
-          {
-            type: 'info',
-            text: "<strong>Loudness</strong> is measured in LUFS, which tracks perceived level rather than peak. <strong>Pitch</strong> is the median f0 across the clip. <strong>Length</strong> drives the time-stretch. A dash in the <em>fix</em> column means the difference is too small to be worth correcting — applying a correction there would only add artefacts.<br><br>The corrections land in the sliders rather than being applied invisibly, so you can always see and adjust what is being done. The editor warns if a candidate needs a pitch shift beyond about 2 semitones or a stretch beyond ±25%: at that point choosing a different candidate almost always beats correcting this one."
-          }
-        ]
-      },
-      {
-        type: 'step',
-        title: 'Step 4: Preview and apply',
-        text: "<strong>Render preview</strong> builds the splice with a little context either side so you can hear it in place; A/B against the original with the two play buttons. <strong>Apply</strong> adds it to the repair list. Nothing is written to audio until you export, and every repair can be undone."
-      },
-
-      { type: 'heading', text: 'Fix pronunciation' },
-      {
-        type: 'info',
-        text: "This does not splice in anyone else's audio. It takes the <em>shape of the mouth</em> from a correct recitation of the same letter and applies it to the reciter's own voice. The result is still entirely his voice, at his pitch, in his acoustic — only the articulation changes. It is also exactly length-preserving, so no later word or letter timing moves."
-      },
-      {
-        type: 'step',
-        title: 'Step 1: Choose the sound',
-        text: "Pick the word, then the exact letter or harakah. Each chip shows how long that sound lasts and is drawn as wide as its duration, so a 60 ms consonant and a 430 ms stressed letter are easy to tell apart. <strong>Shift-click a second chip to select a run of sounds</strong> — useful when a whole syllable is wrong rather than a single vowel.",
-        sections: [
-          {
-            type: 'info',
-            text: "Harakat are shown on a dotted stroke (ـَ ـِ ـُ) because a vowel mark on its own is almost invisible. Selecting several sounds maps the donor letter-by-letter, so each letter lands on its counterpart even when the two recitations hold them for different lengths."
-          }
-        ]
-      },
-      {
-        type: 'step',
-        title: 'Step 2: Choose where the correct sound comes from',
-        text: "The list shows the same letter of the same word recited elsewhere by this reciter. <em>same next</em> marks donors where the following sound also matches — those usually give the smoothest result, because the correction has to glide into whatever comes next.",
-        sections: [
-          {
-            type: 'info',
-            text: "<strong>Measure all</strong> actually runs the repair for every donor and re-sorts the list by the measured outcome. It takes a few seconds per donor and results appear as they finish, so you can stop early. This matters: donors that look equally good on paper can differ a lot in practice, and the ordering before you measure is only a guess."
-          }
-        ]
-      },
-      {
-        type: 'step',
-        title: 'Step 3: Listen, check the gauge, apply',
-        text: "The <strong>vowel colour</strong> gauge is the main readout. It plots where the sound sits between a rounded ḍamma-like vowel on the left and a front kasra-like vowel on the right, marking where it was before and where it landed after. A repair that worked moves the dot clearly across the middle band.",
-        sections: [
-          {
-            type: 'info',
-            text: "<strong>Join smoothness</strong> is the largest jump in the second formant near the edit; lower is smoother, and the figure in brackets is what it was before. A large number means the correction does not blend into the neighbouring sounds — try a donor with the same following sound, or lengthen <em>Glide out</em>.<br><br><strong>Audio changed</strong> shows how much of the recording was touched. It should be a little wider than the sound you selected and nothing more."
-          }
-        ]
-      },
-      {
-        type: 'step',
-        title: 'Advanced settings',
-        text: "The defaults are tuned and suit most repairs; open this only when a result is not good enough. Each control changes one thing:",
-        sections: [
-          {
-            type: 'info',
-            text: "<strong>Ramp in</strong> — how long the correction takes to reach full strength before the sound.<br><strong>Glide out</strong> — how far it glides into the following consonant. Raise it if the join sounds abrupt.<br><strong>Strength</strong> — how far toward the donor's articulation to go. Below 1 the sound is only partly corrected; useful when a full correction overshoots.<br><strong>Tilt split</strong> — where the donor's vowel ends and its recording character begins. Raise it and the donor's microphone starts bleeding through; lower it and less of the vowel comes across.<br><strong>Filter order</strong> — resolution of the vocal-tract model. Higher tracks more detail but is less stable; lower it if the editor reports frames it could not model."
-          }
-        ]
-      },
-
-      { type: 'heading', text: 'Finishing up' },
-      {
-        type: 'step',
-        title: 'Repairs, undo and export',
-        text: "Every applied repair is listed at the bottom, tagged <em>word</em> or <em>sound</em>, with the measured before/after for pronunciation fixes. Undo and redo walk the list. <strong>Export MP3</strong> renders the whole surah with every repair applied and gives you a download link.",
-        sections: [
-          {
-            type: 'info',
-            text: "Pronunciation fixes are applied to the surah first and word replacements afterwards, so the two compose cleanly. Because a pronunciation fix never changes length, the word and letter timings you already have stay valid for the exported file."
-          }
-        ]
-      }
-    ]
-  end
 end

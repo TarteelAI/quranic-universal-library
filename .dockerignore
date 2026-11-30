@@ -29,10 +29,15 @@ test/reports
 
 todo.txt
 
-# local environment and planning files
+# secrets and local environment
 .env
 .env.*
 !.env.sample
+config/master.key
+config/credentials/*.key
+*.pem
+
+# planning files
 .agents
 sprints
 AGENTS.md

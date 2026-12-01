@@ -156,7 +156,15 @@ module Utils
         language_mapping = {
           'ar' => ['ar', 'en'],
           'en' => ['en', 'ar'],
-          'ur' => ['en', 'ar', 'ur']
+          'ur' => ['en', 'ar', 'ur'],
+          # Detector isn't reliable for these, short Swahili text is detected
+          # as Xhosa or Chichewa and Indonesian as Malay
+          'sw' => ['sw', 'ar'],
+          'zh' => ['zh', 'ar'],
+          'id' => ['id', 'ar'],
+          'tr' => ['tr', 'ar'],
+          'ru' => ['ru', 'ar'],
+          'fa' => ['fa', 'ar']
         }
 
         accepted_language = language_mapping[resource_language] || []

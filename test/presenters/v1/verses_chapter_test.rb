@@ -32,16 +32,21 @@ class VersesChapterTest < Minitest::Test
     def selects?(*) = false
   end
 
-  # Stands in for Chapter.find_using_slug, which needs the database.
-  SLUGS = { 'al-fatihah' => 1, 'yasin' => 36 }.freeze
+  # Stands in for Chapter.find_using_slug, which needs the database. Its
+  # find_by(id:) fallback casts "1abc" to 1, which is why /chapters/1abc
+  # answers with chapter 1.
+  SLUGS = { 'al-fatihah' => 1, 'yasin' => 36, '1abc' => 1 }.freeze
 
-  def verses_for(chapter)
+  def verses_for(chapter, slug_lookups: [])
     presenter = V1::VersePresenter.allocate
     presenter.instance_variable_set(:@params, { id: chapter, filter: 'by_chapter' })
     presenter.instance_variable_set(:@lookahead, NoLookahead.new)
     finder = FakeFinder.new
     presenter.define_singleton_method(:finder) { finder }
-    presenter.define_singleton_method(:find_chapter_id_by_slug) { |slug| SLUGS[slug] }
+    presenter.define_singleton_method(:find_chapter_id_by_slug) do |slug|
+      slug_lookups << slug
+      SLUGS[slug]
+    end
     presenter.verses
     finder.filters
   end
@@ -58,6 +63,22 @@ class VersesChapterTest < Minitest::Test
   def test_loads_a_chapter_by_slug
     assert_equal 1, verses_for('al-fatihah')[:filter_id]
     assert_equal 36, verses_for('yasin')[:filter_id]
+  end
+
+  # /chapters/1abc and /chapters/1abc/verses both answer with chapter 1 today.
+  # "1abc" isn't a plain number, so it must reach the same lookup /chapters/:id
+  # uses instead of being rejected up front.
+  def test_other_values_go_to_the_same_lookup_as_chapters_show
+    lookups = []
+    assert_equal 1, verses_for('1abc', slug_lookups: lookups)[:filter_id]
+    assert_equal ['1abc'], lookups
+  end
+
+  def test_numbers_do_not_query_the_slugs
+    lookups = []
+    verses_for('2', slug_lookups: lookups)
+    assert_raises(Api::RecordNotFound) { verses_for('115', slug_lookups: lookups) }
+    assert_empty lookups
   end
 
   # /chapters/115/verses answered 200 with an empty list, while /chapters/115

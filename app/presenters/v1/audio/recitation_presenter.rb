@@ -22,8 +22,12 @@ module V1
       end
 
       def audio_format
-        format = params[:audio_format].to_s.downcase
-        if surah_recitation.format.include?(format)
+        format = params[:audio_format].to_s.strip.downcase
+        # `format` is a comma-separated list such as "mp3,opus". Matching against
+        # the raw string accepted any substring ("p3", "3"), which built broken URLs.
+        available = surah_recitation.format.to_s.downcase.split(',').map(&:strip)
+
+        if available.include?(format)
           format
         else
           'mp3'

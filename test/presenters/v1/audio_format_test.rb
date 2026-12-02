@@ -50,4 +50,13 @@ class AudioFormatTest < Minitest::Test
     assert_equal 'mp3', audio_format('opus', available: nil)
     assert_equal 'mp3', audio_format('opus', available: '')
   end
+
+  # Splitting "mp3,,opus" or ",mp3" leaves an empty entry, which a request
+  # without audio_format would otherwise match.
+  def test_empty_entries_in_the_stored_list_are_ignored
+    assert_equal 'mp3', audio_format('', available: 'mp3,,opus')
+    assert_equal 'mp3', audio_format(nil, available: 'mp3, ,opus')
+    assert_equal 'mp3', audio_format('', available: ',mp3')
+    assert_equal 'opus', audio_format('opus', available: 'mp3,,opus')
+  end
 end

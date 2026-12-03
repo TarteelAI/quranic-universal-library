@@ -1,37 +1,69 @@
 # frozen_string_literal: true
 
-# Resource requests sent from the new pages: editors set the status visitors see and hide a
-# request from the public list. Requests are not created or removed here. Admins only (Ability),
+# Resource requests sent from the new pages. A new request waits for review: editors improve its
+# title and description if needed and approve it (the "Awaiting review" scope, Approve on a row, the
+# request's page or a batch), which puts it on the public list, or hide it. Apart from that they set
+# the status visitors see. Requests are not created or removed here. Admins only (Ability),
 # because a request names the user who sent it and carries their source files, which download
 # here through signed links.
 ActiveAdmin.register ResourceRequest do
   menu parent: 'Settings', label: 'Resource requests'
   actions :index, :show, :edit, :update
+  config.batch_actions = true
 
   scope :all, default: true
+  scope('Awaiting review', &:awaiting_review)
   scope('Visible', &:visible)
   scope('Hidden') { |requests| requests.where(hidden: true) }
 
   filter :title
   filter :resource_type
   filter :status, as: :select, collection: -> { ResourceRequest::STATUSES.invert }
+  filter :reviewed
   filter :hidden
   filter :created_at
 
   includes :user, :votes, source_files_attachments: :blob
 
+  batch_action :approve do |ids|
+    authorize! :update, ResourceRequest
+    count = ResourceRequest.where(id: ids).update_all(reviewed: true, updated_at: Time.current)
+    redirect_to collection_path, notice: "#{count} #{'request'.pluralize(count)} approved."
+  end
+
+  batch_action :hide do |ids|
+    authorize! :update, ResourceRequest
+    count = ResourceRequest.where(id: ids).update_all(hidden: true, updated_at: Time.current)
+    redirect_to collection_path, notice: "#{count} #{'request'.pluralize(count)} hidden."
+  end
+
+  member_action :approve, method: :put do
+    resource.update_columns(reviewed: true, updated_at: Time.current)
+    redirect_back_or_to resource_path, notice: 'Request approved.'
+  end
+
+  action_item :approve, only: :show, if: -> { !resource.reviewed? && can?(:update, resource) } do
+    link_to 'Approve', approve_cms_resource_request_path(resource), method: :put
+  end
+
   index do
+    selectable_column
     id_column
     column :title
     column :resource_type
     column :language
     column(:status, &:status_label)
+    column :reviewed
     column :hidden
     column(:votes) { |request| request.votes.size }
     column(:files) { |request| request.source_files.size }
     column :user
     column :created_at
-    actions
+    actions do |request|
+      unless request.reviewed?
+        link_to 'Approve', approve_cms_resource_request_path(request), method: :put, class: 'member_link'
+      end
+    end
   end
 
   show do
@@ -56,6 +88,7 @@ ActiveAdmin.register ResourceRequest do
         end, tag.br,)
       end
       row(:status, &:status_label)
+      row :reviewed
       row :hidden
       row(:votes) { |request| request.votes.size }
       row(:sent_by) { |request| request.user&.email }
@@ -68,11 +101,14 @@ ActiveAdmin.register ResourceRequest do
   form do |f|
     f.semantic_errors(*f.object.errors.attribute_names)
     f.inputs do
+      f.input :title
+      f.input :description
+      f.input :reviewed, hint: 'Only reviewed requests are on the public list. Improve the title and description first.'
       f.input :status, as: :select, collection: ResourceRequest::STATUSES.invert, include_blank: false
       f.input :hidden, hint: 'Hidden requests are left out of the public list and cannot be voted on.'
     end
     f.actions
   end
 
-  permit_params :status, :hidden
+  permit_params :title, :description, :reviewed, :status, :hidden
 end

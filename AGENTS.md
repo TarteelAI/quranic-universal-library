@@ -221,9 +221,12 @@ with the name deciding only a .doc among OLE files, a .docx package holding `wor
 UTF-8 text, `ResourceRequest#source_uploads=`) and a source link. These minimums apply to new requests only
 (`on: :submission`). Source files are on the private default service, never on `qul_exports`. The
 public list is `Requests::ListQuery`: visible requests with vote counts and whether the current user
-voted, by votes or by date, one query a page, and no author, voter, source detail or file. Editors
-see the details and download the files, set the status and hide requests in the CMS
-(`/cms/resource_requests`, admins only).
+voted, by votes or by date, one query a page, and no author, voter, source detail or file. A new
+request is listed only once an editor has reviewed it (`reviewed`, apart from the status); until
+then only its sender sees it, on the list and the profile, marked "Awaiting review", and nobody can
+vote on it. A request an admin sends is reviewed when sent. Editors review requests (the "Awaiting
+review" scope, Approve, and the title and description in the form), see the details and download the
+files, set the status and hide requests in the CMS (`/cms/resource_requests`, admins only).
 `account` serves the signed-in user's own pages (`Account::ProfilesController`; off, the old profile
 pages answer): the profile `/profile`, whose tabs (`?tab=`) list the user's downloads, contributions,
 edit access and, with `requests` on, resource requests (`Account::Profile`, one tab's rows a visit),

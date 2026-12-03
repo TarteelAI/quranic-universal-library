@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react'
 import { ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon } from 'lucide-react'
 import * as React from 'react'
+import { toast } from 'sonner'
 
 import { Container, SiteShell } from '@/components/layout'
 import { EmptyState } from '@/components/qul/catalog'
@@ -24,14 +25,37 @@ const listUrl = (sort: Sort, page = 1) => {
   return requestsPage(Object.keys(query).length ? { query } : undefined).url
 }
 
+// Shows the vote and its count at once, before the server answers. Inertia puts the list back
+// as it was when the visit fails.
+const toggleVote = (id: number, voted: boolean) => (props: RequestsRequestsIndex) => ({
+  requests: props.requests.map((item) =>
+    item.id === id ? { ...item, voted, votes: item.votes + (voted ? 1 : -1) } : item,
+  ),
+})
+
 /**
- * Votes for a request or takes the vote back, then reloads only the list, so the count changes in
- * place. A signed-out visitor gets a link to sign-in that comes back to this page.
+ * Votes for a request or takes the vote back as an optimistic update: the button and the count
+ * change at once, and the server's answer (only the list) replaces them. When the visit fails,
+ * Inertia restores the list, a toast says so and the list is reloaded, in case the vote was stored
+ * after all. One visit per button is in flight at a time, so a double-click cannot send a vote and
+ * its undo racing each other: a click meanwhile shows at once and is sent when the visit ends, if
+ * it still differs from the server's answer. A request awaiting review, which only its sender sees,
+ * takes no votes. A signed-out visitor gets a link to sign-in that comes back to this page.
  */
 function VoteButton({ request }: { request: RequestsListItem }) {
   const { url, props } = usePage()
-  const [sending, setSending] = React.useState(false)
-  const label = `${request.votes} ${request.votes === 1 ? 'vote' : 'votes'}`
+  const sending = React.useRef(false)
+  // The vote wanted after the visit in flight, shown until it is sent; null when there is none.
+  const [queued, setQueued] = React.useState<boolean | null>(null)
+  const queuedRef = React.useRef<boolean | null>(null)
+  const queue = (vote: boolean | null) => {
+    queuedRef.current = vote
+    setQueued(vote)
+  }
+  const voted = queued ?? request.voted
+  let votes = request.votes
+  if (voted !== request.voted) votes += voted ? 1 : -1
+  const label = `${votes} ${votes === 1 ? 'vote' : 'votes'}`
   const className =
     'flex w-14 shrink-0 flex-col items-center gap-0.5 rounded-lg border bg-card py-2 text-sm font-medium tabular-nums transition-colors hover:border-foreground/30 disabled:opacity-50'
 
@@ -43,36 +67,74 @@ function VoteButton({ request }: { request: RequestsListItem }) {
         className={className}
       >
         <ChevronUpIcon className="size-4" aria-hidden="true" />
-        {request.votes}
+        {votes}
       </a>
     )
 
-  const options = { only: ['requests'], preserveScroll: true, onFinish: () => setSending(false) }
+  if (!request.reviewed)
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={`Voting opens once ${request.title} is reviewed`}
+        className={className}
+      >
+        <ChevronUpIcon className="size-4" aria-hidden="true" />
+        {votes}
+      </button>
+    )
+
+  const send = (vote: boolean) => {
+    sending.current = true
+    let failed = false
+    let answer: boolean | undefined
+    const fail = () => {
+      failed = true
+      toast.error('Your vote did not go through. Try again.', { id: 'request-vote' })
+      return false // no error page
+    }
+    const options = {
+      only: ['requests'],
+      preserveScroll: true,
+      onSuccess: (page: { props: Record<string, unknown> }) => {
+        const list = page.props.requests as RequestsListItem[] | undefined
+        answer = list?.find((item) => item.id === request.id)?.voted
+      },
+      onHttpException: fail,
+      onNetworkError: fail,
+      onFinish: () => {
+        sending.current = false
+        const next = queuedRef.current
+        queue(null)
+        if (failed) router.reload({ only: ['requests'], onHttpException: () => false, onNetworkError: () => false })
+        else if (next !== null && answer !== undefined && next !== answer) send(next)
+      },
+    }
+    const optimistic = router.optimistic(toggleVote(request.id, vote))
+    if (vote) optimistic.post(resourceRequestVote(request.id).url, {}, options)
+    else optimistic.delete(requestsRequests.unvote(request.id).url, options)
+  }
+
   const toggle = () => {
-    setSending(true)
-    if (request.voted) router.delete(requestsRequests.unvote(request.id).url, options)
-    else router.post(resourceRequestVote(request.id).url, {}, options)
+    if (sending.current) queue(!voted)
+    else send(!request.voted)
   }
 
   return (
     <button
       type="button"
-      aria-pressed={request.voted}
+      aria-pressed={voted}
       aria-label={`Vote for ${request.title} (${label})`}
-      disabled={sending}
       onClick={toggle}
-      className={cn(
-        className,
-        request.voted && 'border-primary bg-primary text-primary-foreground hover:border-primary',
-      )}
+      className={cn(className, voted && 'border-primary bg-primary text-primary-foreground hover:border-primary')}
     >
       <ChevronUpIcon className="size-4" aria-hidden="true" />
-      {request.votes}
+      {votes}
     </button>
   )
 }
 
-// /requests: the visible resource requests with their status and votes, by votes or newest first,
+// /requests: the visible resource requests, and the signed-in user's own awaiting review, with their status and votes, by votes or newest first,
 // 20 to a page. Composed from existing components; it has no prototype design.
 export default function RequestsPage({ requests, sort, page, pages, total }: RequestsRequestsIndex) {
   const { nav } = usePage().props
@@ -111,7 +173,11 @@ export default function RequestsPage({ requests, sort, page, pages, total }: Req
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <h2 className="text-lg font-medium tracking-tight break-words">{request.title}</h2>
-                    <RequestStatusBadge status={request.status} label={request.statusLabel} />
+                    <RequestStatusBadge
+                      status={request.status}
+                      label={request.statusLabel}
+                      reviewed={request.reviewed}
+                    />
                   </div>
                   <p className="text-sm text-muted-foreground">
                     {[request.type, request.language, request.date].filter(Boolean).join(' · ')}

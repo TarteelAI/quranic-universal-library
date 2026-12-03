@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
-# A signed-in user's ask for a resource QUL does not have, with votes from other users. Editors set
-# its status and can hide it in the CMS. The user who sent it is for the QUL team only: the public
+# A signed-in user's ask for a resource QUL does not have, with votes from other users. Editors
+# review a new request in the CMS (and may improve its title and description) before it shows on the
+# public list; until then only the user who sent it sees it. Apart from that, editors set its status
+# and can hide it. The user who sent it is for the QUL team only: the public
 # list (Requests::ListQuery) reads no user or voter, only vote counts, and none of the source
 # details or files, which are for editors.
 class ResourceRequest < ApplicationRecord
@@ -63,7 +65,10 @@ class ResourceRequest < ApplicationRecord
     WORK_FIELDS.each { |field| self[field] = nil } if details.author.nil?
   end
 
-  scope :visible, -> { where(hidden: false) }
+  # On the public list: reviewed and not hidden.
+  scope :visible, -> { where(hidden: false, reviewed: true) }
+  # Sent and not hidden, but not reviewed yet: only its sender sees it.
+  scope :awaiting_review, -> { where(hidden: false, reviewed: false) }
 
   validates :title, presence: true, length: { maximum: 120 }
   validates :description, presence: true, length: { maximum: 2000 }

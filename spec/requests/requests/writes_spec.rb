@@ -17,7 +17,7 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
       language: 'Bengali', author: 'Salahuddin Yusuf', }
   end
   let(:author) { create_account }
-  let!(:resource_request) { ResourceRequest.create!(valid_request.merge(user: author)) }
+  let!(:resource_request) { ResourceRequest.create!(valid_request.merge(user: author, reviewed: true)) }
 
   def submit(fields, headers: inertia_headers)
     post '/requests', params: { request: fields }, headers: headers
@@ -85,14 +85,22 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
 
       before { sign_in user }
 
-      it 'makes one open, visible row with the user as author and goes back to the page' do
-        expect { submit(valid_request.merge(status: 'added', hidden: '1')) }.to change(ResourceRequest, :count).by(1)
+      it 'makes one open row awaiting review with the user as author and goes back to the page' do
+        expect { submit(valid_request.merge(status: 'added', hidden: '1', reviewed: '1')) }
+          .to change(ResourceRequest, :count).by(1)
 
         expect(response).to redirect_to('/resources/translation')
         expect(ResourceRequest.last).to have_attributes(
           title: 'Tafsir Ahsanul Bayan', description: 'For a Bengali study app.', resource_type: 'tafsir',
-          language: 'Bengali', status: 'open', hidden: false, user: user,
+          language: 'Bengali', status: 'open', hidden: false, reviewed: false, user: user,
         )
+      end
+
+      it 'makes a request an admin sends reviewed at once' do
+        sign_in create_account(role: :admin)
+
+        expect { submit(valid_request) }.to change(ResourceRequest, :count).by(1)
+        expect(ResourceRequest.last.reviewed).to be(true)
       end
 
       it 'takes the JSON body Inertia sends and stores no language when none is given' do
@@ -312,7 +320,8 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
 
       it "takes back exactly the user's own vote" do
         other_vote = ResourceRequestVote.create!(resource_request: resource_request, user: create_account)
-        other_request = ResourceRequest.create!(valid_request.merge(title: 'Other request', user: author))
+        other_request = ResourceRequest.create!(valid_request.merge(title: 'Other request', user: author,
+                                                                    reviewed: true,))
         vote
         vote(other_request)
 
@@ -329,9 +338,13 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
         expect { unvote }.not_to change(self, :row_counts)
       end
 
-      it 'cannot vote on a hidden request or one that does not exist' do
+      it 'cannot vote on a hidden request, one awaiting review or one that does not exist' do
         resource_request.update!(hidden: true)
 
+        expect { vote }.not_to change(self, :row_counts)
+        expect(response).to have_http_status(:not_found)
+
+        resource_request.update!(hidden: false, reviewed: false)
         expect { vote }.not_to change(self, :row_counts)
         expect(response).to have_http_status(:not_found)
 

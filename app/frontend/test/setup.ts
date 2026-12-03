@@ -28,6 +28,7 @@ globalThis.IntersectionObserver ??= class {
 // jsdom has no font loading. Previews wait for their fonts; by default every font loads at once
 // (a test that needs a font to fail or to stay loading defines document.fonts itself).
 globalThis.FontFace ??= class {
+  loaded = Promise.resolve(this)
   constructor(
     public family: string,
     public source: string,
@@ -36,7 +37,7 @@ globalThis.FontFace ??= class {
 beforeEach(() => {
   if (typeof document === 'undefined') return
   Object.defineProperty(document, 'fonts', {
-    value: { add() {}, load: () => Promise.resolve([{}]) },
+    value: { add() {}, delete() {}, load: () => Promise.resolve([{}]) },
     configurable: true,
   })
 })

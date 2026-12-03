@@ -231,7 +231,7 @@ describe('site/HomePage', () => {
     })
     const add = vi.fn<(face: { source: string }) => void>()
     Object.defineProperty(document, 'fonts', {
-      value: { add, load: () => Promise.resolve([{}]) },
+      value: { add, delete() {}, load: () => Promise.resolve([{}]) },
       configurable: true,
     })
     renderPage(HomePage, {

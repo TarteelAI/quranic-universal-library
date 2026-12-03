@@ -38,6 +38,7 @@ function fontFace(font: FontFiles): string {
 
 // The faces this page has added to document.fonts, by family and files. A font that several
 // previews draw in (the surah-name and common fonts, a page font) is added, and downloaded, once.
+// A face that fails to load is taken out again, so the next preview that needs it tries again.
 const added = new Set<string>()
 
 function addFontFace(font: FontFiles) {
@@ -45,7 +46,12 @@ function addFontFace(font: FontFiles) {
   const key = `${font.family} ${src}`
   if (added.has(key)) return
   added.add(key)
-  document.fonts.add(new FontFace(font.family, src, { display: font.perPage ? 'block' : 'swap' }))
+  const face = new FontFace(font.family, src, { display: font.perPage ? 'block' : 'swap' })
+  document.fonts.add(face)
+  face.loaded.catch(() => {
+    document.fonts.delete(face)
+    added.delete(key)
+  })
 }
 
 // One rule for every family: a later rule with the same name would replace it.

@@ -398,19 +398,20 @@ function SampleWell({
 }
 
 // The fonts a sample's preview draws in: a layout's page fonts, the scripts' fonts, and for the
-// others the interface's Arabic font, which their ayah text is set in.
+// others (but the topics, which show no Arabic) the interface's Arabic font, which their ayah text
+// is set in.
 function sampleFonts(type: SampleType, preview: SiteHomeShow[(typeof PREVIEW_PROPS)[SampleType]]): PreviewFonts {
   if (preview?.kind === 'layout') return previewFonts(pageFonts(preview.page))
   if (preview?.kind === 'cards' && type === 'quran-script') return previewFonts(scriptFonts(preview))
-  return previewFonts([], preview && preview.kind !== 'unavailable' ? 'بسم' : '')
+  const arabic = type !== 'ayah-topics' && preview && preview.kind !== 'unavailable'
+  return previewFonts([], arabic ? 'بسم' : '')
 }
 
 // The skeleton until every font the preview draws in has loaded, then the whole preview at once.
 function WhenFontsLoaded({ fonts, children }: { fonts: PreviewFonts; children: React.ReactNode }) {
   const status = usePreviewFonts(fonts)
   if (status === 'loading') return <WellSkeleton />
-  if (status === 'failed')
-    return <p className="m-auto text-sm text-muted-foreground">The font of this preview could not be loaded.</p>
+  if (status === 'failed') return <p className="m-auto text-sm text-muted-foreground">No preview</p>
   return children
 }
 

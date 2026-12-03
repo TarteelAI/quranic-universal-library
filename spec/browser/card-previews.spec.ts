@@ -208,7 +208,9 @@ test('layout previews show whole, on a slow network, without moving the page', a
     uploadThroughput: (750 * 1024) / 8,
   })
   await page.setViewportSize({ width: 1280, height: 800 })
+  // Only the shifts from here on: the previews', not the page's own load.
   const start = await page.evaluate(() => {
+    ;(window as unknown as { shift: number }).shift = 0
     document.querySelector('article:has([data-testid="card-preview"])')!.scrollIntoView()
     return performance.now()
   })

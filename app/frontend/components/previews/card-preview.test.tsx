@@ -49,7 +49,7 @@ function respond(body: unknown, status = 200) {
 function fontSet(load: (font: string) => Promise<unknown[]> = () => Promise.resolve([{}])) {
   const families: string[] = []
   const add = (face: { family: string }) => families.push(face.family)
-  Object.defineProperty(document, 'fonts', { value: { add, load }, configurable: true })
+  Object.defineProperty(document, 'fonts', { value: { add, delete() {}, load }, configurable: true })
   return families
 }
 
@@ -130,7 +130,9 @@ describe('CardPreview', () => {
 
   it('adds a font that several cards draw in to the page once', async () => {
     const families = fontSet()
-    respond(cardLayoutPreview)
+    // A family no other test adds.
+    const textFont = { ...cardLayoutPreview.page.textFont!, family: 'shared-p1' }
+    respond({ ...cardLayoutPreview, page: { ...cardLayoutPreview.page, textFont } })
     render(
       <>
         <CardPreview kind="layout" url="/resources/mushaf-layout/a/preview" />
@@ -141,8 +143,7 @@ describe('CardPreview', () => {
     await waitFor(() =>
       expect(screen.getAllByTestId('card-preview').map((well) => well.dataset.state)).toEqual(['loaded', 'loaded']),
     )
-    // Earlier tests may have added it already; it is never added twice.
-    expect(families.filter((family) => family === 'v2-p2').length).toBeLessThanOrEqual(1)
+    expect(families.filter((family) => family === 'shared-p1')).toHaveLength(1)
     expect(new Set(families).size).toBe(families.length)
   })
 

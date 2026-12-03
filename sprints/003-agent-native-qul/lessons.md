@@ -24,3 +24,7 @@ Sprints 001 and 002 `lessons.md` apply unchanged: database safety rules (never `
 ## Gotchas & Patterns
 
 _Append new entries at the END. Heading: `### <short topic> — <STORY_ID>`. Never edit or reorder existing entries._
+
+### Gate RuboCop lints whole files — 003-01
+
+`bin/gate` lints every changed Ruby file whole, and some legacy files carry many pre-existing offenses (`app/services/docs_page_service.rb` has ~150). Editing such a file fails the gate. Put new code in a new file, or autocorrect the legacy file in its own commit. Inside `qul-sprint-003`, `git` fails because the worktree's `.git` points at a host path. List the changed files on the host and pass them to `docker exec qul-sprint-003 bundle exec rubocop`.

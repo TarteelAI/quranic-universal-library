@@ -47,8 +47,26 @@
       "needsOwner": [
         "worktree-env"
       ],
-      "passes": false,
-      "notes": "Protected surface (existing public URL /docs/:key). In config/routes.rb, the Inertia /docs/:key route sets format: false and Content::DocsRequest requires Accept to include text/html (or X-Inertia), whereas the old `get 'docs/:key'` accepts formats. Place Sprint 003's agent-native routes in one dedicated block ABOVE `constraints(PageGroups.constraint(:content))` (matching `.md` extension and a lightweight Accept: text/markdown constraint that rejects text/html and XHR) so it works regardless of QUL_PAGE_GROUPS and avoids merge conflicts with origin/qiraat/*. Resolve only safe slugs inside DocsPageService::DOCS_DIR. See Catalog::PreviewsController for the proven cookie-free caching setup."
+      "passes": true,
+      "notes": "Protected surface (existing public URL /docs/:key). In config/routes.rb, the Inertia /docs/:key route sets format: false and Content::DocsRequest requires Accept to include text/html (or X-Inertia), whereas the old `get 'docs/:key'` accepts formats. Place Sprint 003's agent-native routes in one dedicated block ABOVE `constraints(PageGroups.constraint(:content))` (matching `.md` extension and a lightweight Accept: text/markdown constraint that rejects text/html and XHR) so it works regardless of QUL_PAGE_GROUPS and avoids merge conflicts with origin/qiraat/*. Resolve only safe slugs inside DocsPageService::DOCS_DIR. See Catalog::PreviewsController for the proven cookie-free caching setup.",
+      "completedAt": "2026-12-03T23:08:56Z",
+      "handoff": {
+        "decisions": [
+          "Spike S1 (docs half) PASSES: /docs/:key.md and Accept: text/markdown on /docs/:key are served by Content::DocsMarkdownController from routes placed above constraints(PageGroups.constraint(:content)); the /api/catalog/docs/:key.md fallback is not needed. The catalog-JSON half of S1 is Chunk E, which inherits the same base.",
+          "Shared base is EdgeCachedController < ApplicationController (app/controllers/edge_cached_controller.rb): forgery protection off, set_paper_trail_whodunnit skipped, session_options[:skip], Access-Control-Allow-Origin: * set in a before_action (so 404s carry it too). Subclasses call stale_for_everyone?(etag): Cache-Control max-age=3600, public, s-maxage=86400, stale-while-revalidate=86400, then stale?(etag:) for 304. No OPTIONS/preflight route: GET with Accept is CORS-safelisted. rack-cors is in the Gemfile but unconfigured; left alone.",
+          "Content::DocsMarkdown (app/services/content/docs_markdown.rb) holds both the safe reader (find: key must match DocsPageService::SLUG_PATTERN, file under DOCS_DIR) and the route constraint (Accept has text/markdown, no text/html, not XHR, and the key has a .md file). A key with no .md file (tag pages, partial-only keys) therefore falls through to the existing routes unchanged instead of 404ing. /docs/:key.md for an unknown or unsafe key is a 404 (it was already a 404 via the old route).",
+          "The reader lives in Content::DocsMarkdown, not DocsPageService: docs_page_service.rb has ~150 pre-existing RuboCop offenses, and the gate lints whole changed files.",
+          "Responses send Vary: Accept because /docs/:key serves HTML or Markdown from one URL. The ETag is Rails weak ETag of the Markdown body.",
+          "Raw Markdown links pages as `tutorials.md`, which resolves to /docs/tutorials.md from both raw URLs, so agents can follow links without rewriting.",
+          "No route name was added for /docs/:key.md (no caller yet); later stories can build the path as \"/docs/#{key}.md\" or add a name."
+        ],
+        "concerns": [
+          "Vary: Accept is ignored by Cloudflare for non-image content: the Cloudflare cache rule (owner step cloudflare-rules) must cover only /docs/*.md, never extensionless /docs/*, or a cached Markdown answer could be served to browsers.",
+          "bin/gate was not run end to end (driver runs it). Its RuboCop step was run by hand: host git lists the files changed against origin/main, and RuboCop in qul-sprint-003 reports no offenses. git does not work inside the container for this worktree (.git points at the host path).",
+          "Not verified against a running server or the production image; proof is the request spec (spec/requests/content/docs_markdown_spec.rb, 11 examples) plus the existing docs, card-preview and site-shell specs (96 examples green)."
+        ]
+      },
+      "filesChanged": 7
     },
     {
       "id": "003-02",

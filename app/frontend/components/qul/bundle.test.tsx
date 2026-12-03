@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BUNDLE_KEY, resetBundle } from '@/lib/bundle'
+import { BUNDLE_KEY, BUNDLE_LIMIT, resetBundle } from '@/lib/bundle'
 import { renderPage } from '@/test/inertia'
 import { nav, signedInAuth } from '@/test/shell'
 import type { CatalogBundle, CatalogBundleItem } from '@/types/serializers'
@@ -115,6 +116,19 @@ describe('the bundle', () => {
     window.localStorage.setItem(BUNDLE_KEY, JSON.stringify([5]))
     act(() => window.dispatchEvent(new StorageEvent('storage', { key: BUNDLE_KEY })))
     expect(count()).toBe('Bundle, 1 resource')
+  })
+
+  it('adds nothing to a full bundle and says so', () => {
+    const full = Array.from({ length: BUNDLE_LIMIT - 1 }, (_, index) => index + 100)
+    window.localStorage.setItem(BUNDLE_KEY, JSON.stringify(full))
+    const error = vi.spyOn(toast, 'error')
+    renderPage(() => <AddToBundle ids={[1, 2]} />, { props: {} })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to bundle' }))
+    expect(stored()).toEqual(full)
+    expect(error).toHaveBeenCalledWith(`A bundle holds up to ${BUNDLE_LIMIT} resources. Remove some to add more.`, {
+      id: 'bundle-full',
+    })
   })
 
   it('works for the page when storage is blocked', () => {

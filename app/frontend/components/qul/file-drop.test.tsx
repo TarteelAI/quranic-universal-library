@@ -8,13 +8,21 @@ function file(name: string, size: number) {
   return new File([new Uint8Array(size)], name)
 }
 
-function Zone({ maxFiles = 3 }: { maxFiles?: number }) {
+function Zone({ maxFiles = 3, accept, disabled }: { maxFiles?: number; accept?: string; disabled?: boolean }) {
   const [files, setFiles] = React.useState<File[]>([])
   return (
-    <>
+    <fieldset disabled={disabled}>
       <label htmlFor="files">Source files</label>
-      <FileDrop id="files" files={files} onChange={setFiles} maxFiles={maxFiles} maxSize={2048} hint="PDF files" />
-    </>
+      <FileDrop
+        id="files"
+        files={files}
+        onChange={setFiles}
+        accept={accept}
+        maxFiles={maxFiles}
+        maxSize={2048}
+        hint="PDF files"
+      />
+    </fieldset>
   )
 }
 
@@ -44,5 +52,30 @@ describe('FileDrop', () => {
 
     expect(screen.getByRole('list', { name: 'Chosen files' }).textContent).toBe('a.pdf10 bytesb.pdf10 bytes')
     expect(screen.getByText('2 files were left out: at most 2 files, each up to 2 KB.')).toBeDefined()
+  })
+
+  it('leaves out dropped files that are not in the accept list', () => {
+    render(<Zone accept=".pdf,image/*" />)
+
+    fireEvent.drop(screen.getByText('Drop files here or choose them'), {
+      dataTransfer: {
+        files: [file('a.PDF', 10), file('notes.txt', 10), new File(['x'], 'scan', { type: 'image/png' })],
+      },
+    })
+
+    expect(screen.getByRole('list', { name: 'Chosen files' }).textContent).toBe('a.PDF10 bytesscan1 byte')
+    expect(
+      screen.getByText('One file was left out: only the listed types, at most 3 files, each up to 2 KB.'),
+    ).toBeDefined()
+  })
+
+  it('takes no dropped files inside a disabled fieldset', () => {
+    render(<Zone disabled />)
+
+    fireEvent.drop(screen.getByText('Drop files here or choose them'), {
+      dataTransfer: { files: [file('a.pdf', 10)] },
+    })
+
+    expect(screen.queryByRole('list', { name: 'Chosen files' })).toBeNull()
   })
 })

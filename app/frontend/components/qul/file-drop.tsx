@@ -19,30 +19,52 @@ export interface FileDropProps {
   'aria-invalid'?: boolean
 }
 
+// Whether `file` matches the `accept` list: extensions (".pdf"), MIME types ("application/pdf")
+// and wildcards ("image/*"). The picker applies the list itself; dropped files need this.
+function accepted(file: File, accept?: string) {
+  if (!accept) return true
+  const name = file.name.toLowerCase()
+  const type = file.type.toLowerCase()
+  return accept
+    .toLowerCase()
+    .split(',')
+    .map((token) => token.trim())
+    .some((token) => {
+      if (token.startsWith('.')) return name.endsWith(token)
+      if (token.endsWith('/*')) return type.startsWith(token.slice(0, -1))
+      return token !== '' && type === token
+    })
+}
+
 /**
  * A drop zone for several files: drop them on it or press it to choose, then see each one's name
- * and size with a button that removes it. Files past `maxFiles` or over `maxSize` are left out with
- * a message; the server checks the files again. Inside a disabled fieldset the input is disabled.
+ * and size with a button that removes it. Files not in `accept`, past `maxFiles` or over `maxSize`
+ * are left out with a message; the server checks the files again. Inside a disabled fieldset the
+ * input is disabled and the zone takes no dropped files.
  */
 export function FileDrop({ id, files, onChange, accept, maxFiles, maxSize, hint, ...aria }: FileDropProps) {
   const [over, setOver] = React.useState(false)
   const [refused, setRefused] = React.useState<string>()
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const disabled = () => inputRef.current?.matches(':disabled') ?? false
 
   const add = (chosen: File[]) => {
-    const fitting = chosen.filter((file) => file.size <= maxSize)
+    const fitting = chosen.filter((file) => file.size <= maxSize && accepted(file, accept))
     const next = [...files, ...fitting].slice(0, maxFiles)
     const left = chosen.length - (next.length - files.length)
     setRefused(
       left > 0
-        ? `${left === 1 ? 'One file was' : `${left} files were`} left out: at most ${maxFiles} files, each up to ${formatBytes(maxSize)}.`
+        ? `${left === 1 ? 'One file was' : `${left} files were`} left out: ${accept ? 'only the listed types, ' : ''}at most ${maxFiles} files, each up to ${formatBytes(maxSize)}.`
         : undefined,
     )
     onChange(next)
   }
 
   const drop = (event: React.DragEvent) => {
+    // Stop the browser from opening the file even when the zone is disabled.
     event.preventDefault()
     setOver(false)
+    if (disabled()) return
     add(Array.from(event.dataTransfer.files))
   }
 
@@ -52,7 +74,7 @@ export function FileDrop({ id, files, onChange, accept, maxFiles, maxSize, hint,
         htmlFor={id}
         onDragOver={(event) => {
           event.preventDefault()
-          setOver(true)
+          setOver(!disabled())
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
@@ -66,6 +88,7 @@ export function FileDrop({ id, files, onChange, accept, maxFiles, maxSize, hint,
         <span className="font-medium">Drop files here or choose them</span>
         <span className="text-muted-foreground">{hint}</span>
         <input
+          ref={inputRef}
           id={id}
           type="file"
           multiple

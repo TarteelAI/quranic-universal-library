@@ -251,7 +251,7 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   const [wanted, setWanted] = useState(false)
   const [input, setInput] = useState('')
   const [active, setActive] = useState(0)
-  const pages = useDocsIndex(wanted)
+  const { pages, failed } = useDocsIndex(wanted)
   const listId = useId()
   const query = input.trim()
   const hits = query && pages ? searchDocs(pages, query, SEARCH_LIMIT) : []
@@ -275,7 +275,8 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   let status: string | null = null
-  if (query && !pages) status = 'Loading the docs…'
+  if (query && failed) status = 'The docs did not load. Select the field again to retry.'
+  else if (query && !pages) status = 'Loading the docs…'
   else if (query && !hits.length) status = `No docs match “${query}”.`
 
   return (
@@ -296,6 +297,7 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
           className="ps-8"
           value={input}
           onFocus={() => setWanted(true)}
+          onBlur={() => failed && setWanted(false)}
           onChange={(event) => {
             setInput(event.target.value)
             setActive(0)

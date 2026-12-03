@@ -58,11 +58,11 @@ module Catalog
     end
 
     def tab
-      redirect_to_page(ResourcePage.find(params[:slug]), OLD_TABS.fetch(params[:tab]))
+      redirect_to_page(ResourcePage.find(params[:slug]), old_query(OLD_TABS.fetch(params[:tab])))
     end
 
     def copyright
-      redirect_to_page(ResourcePage.find(params[:slug]), tab: 'licence')
+      redirect_to_page(ResourcePage.find(params[:slug]), old_query(tab: 'licence'))
     end
 
     private
@@ -76,6 +76,11 @@ module Catalog
 
     def canonical?(resource)
       params[:type] == resource.resource_type && params[:slug] == resource.to_param
+    end
+
+    # The request's query with what an old URL's path named.
+    def old_query(query)
+      request.query_parameters.merge(query.stringify_keys)
     end
 
     def redirect_to_page(resource, query)

@@ -10,10 +10,11 @@ export interface AppIconProps {
   className?: string
 }
 
-// "Quran Reader for GNOME" → "QR", "QuranWBW" → "QW", "quran_library" → "QL".
+// "Quran Reader for GNOME" → "QR", "QuranWBW" → "QW", "quran_library" → "QL",
+// "Tarteel (Web) Reader (v2)" → "TR".
 function initials(name: string) {
   return name
-    .replace(/\(.*\)/g, '')
+    .replace(/\([^)]*\)/g, '')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)

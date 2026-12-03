@@ -61,26 +61,46 @@ export function FontFaces({
 
 export type FontStatus = 'loading' | 'loaded' | 'failed'
 
-// Whether a font face from FontFaces has loaded, for the text it is asked to draw. Loading
-// starts in the browser after the first render; on the server the status stays 'loading'.
-export function useFontStatus(family: string | null, text: string): FontStatus {
-  const [status, setStatus] = React.useState<{ key: string; value: FontStatus }>({ key: '', value: 'loading' })
-  const key = `${family}\n${text}`
+export type FontSample = { family: string; text: string }
+
+// Whether every font face from FontFaces has loaded, for the text it is asked to draw, and the
+// families that failed. Loading starts in the browser after the first render; on the server the
+// status stays 'loading'. No fonts at all counts as failed.
+export function useFontsStatus(samples: FontSample[]): { status: FontStatus; failed: string[] } {
+  const key = JSON.stringify(samples)
+  const [state, setState] = React.useState<{ key: string; status: FontStatus; failed: string[] }>({
+    key: '',
+    status: 'loading',
+    failed: [],
+  })
 
   React.useEffect(() => {
-    if (!family) return
+    const list = JSON.parse(key) as FontSample[]
+    if (list.length === 0) return
     let current = true
-    document.fonts
-      .load(`40px '${family}'`, text || undefined)
-      .then((faces) => current && setStatus({ key, value: faces.length > 0 ? 'loaded' : 'failed' }))
-      .catch(() => current && setStatus({ key, value: 'failed' }))
+    Promise.all(
+      list.map(({ family, text }) =>
+        document.fonts.load(`40px '${family}'`, text || undefined).then(
+          (faces) => faces.length > 0,
+          () => false,
+        ),
+      ),
+    ).then((loaded) => {
+      if (!current) return
+      const failed = list.filter((_, index) => !loaded[index]).map((sample) => sample.family)
+      setState({ key, status: failed.length > 0 ? 'failed' : 'loaded', failed })
+    })
     return () => {
       current = false
     }
-  }, [family, text, key])
+  }, [key])
 
-  if (!family) return 'failed'
-  return status.key === key ? status.value : 'loading'
+  if (samples.length === 0) return { status: 'failed', failed: [] }
+  return state.key === key ? state : { status: 'loading', failed: [] }
+}
+
+export function useFontStatus(family: string | null, text: string): FontStatus {
+  return useFontsStatus(family ? [{ family, text }] : []).status
 }
 
 export function FontFailed({ font }: { font: FontFiles }) {

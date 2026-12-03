@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ContentDocsSearchEntry } from '@/types/serializers'
 
-import { fold, searchDocs } from './docs-search'
+import { fold, forgetDocsIndex, searchDocs, useDocsIndex } from './docs-search'
 
 const page = (key: string, title: string, headings: string[], text: string): ContentDocsSearchEntry => ({
   key,
@@ -47,5 +48,26 @@ describe('searchDocs', () => {
   it('finds nothing for an empty query, and keeps to the limit', () => {
     expect(searchDocs(PAGES, '  ', 10)).toEqual([])
     expect(searchDocs(PAGES, 'e', 2)).toHaveLength(2)
+  })
+})
+
+describe('useDocsIndex', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    forgetDocsIndex()
+  })
+
+  it('reports a failed request, and asks again once it is wanted again', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('', { status: 500 })))
+    vi.stubGlobal('fetch', fetchMock)
+    const { result, rerender } = renderHook(({ wanted }) => useDocsIndex(wanted), { initialProps: { wanted: true } })
+    await waitFor(() => expect(result.current).toEqual({ pages: null, failed: true }))
+
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ pages: PAGES }))))
+    rerender({ wanted: false })
+    expect(result.current.failed).toBe(false)
+    rerender({ wanted: true })
+    await waitFor(() => expect(result.current).toEqual({ pages: PAGES, failed: false }))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

@@ -70,9 +70,15 @@ export function chooseTheme(preference: ThemePreference) {
   preferenceListeners.forEach((listener) => listener())
 }
 
-// Follows changes of the system setting while the visitor's choice is `system` (or none).
+// Follows changes of the system setting while the visitor's choice is `system` (or none), and a
+// choice made in another tab (the storage event).
 export function followSystemTheme() {
   window.matchMedia(SYSTEM_DARK).addEventListener('change', (event) => {
     if (currentPreference() === 'system') applyTheme(event.matches ? 'dark' : 'light')
+  })
+  window.addEventListener('storage', (event) => {
+    if (event.key !== null && event.key !== STORAGE_KEY) return
+    applyTheme(resolve(currentPreference()))
+    preferenceListeners.forEach((listener) => listener())
   })
 }

@@ -1,7 +1,7 @@
 import { plainText } from '@/lib/format'
 import type { PreviewsScript, PreviewsScriptAyah, PreviewsScriptToken } from '@/types/serializers'
 
-import { FontFaces, FontFailed, useFontStatus, V4_PALETTE } from './fonts'
+import { FontFaces, FontFailed, useFontsStatus, V4_PALETTE } from './fonts'
 import { AyahRangeToolbar, type PreviewNavigation } from './navigation'
 
 type Rendering = PreviewsScript['rendering']
@@ -55,13 +55,26 @@ function Ayah({ ayah, preview }: { ayah: PreviewsScriptAyah; preview: PreviewsSc
   )
 }
 
+// The first text the range draws in each family: glyph scripts use one font per mushaf page.
+function firstTexts(ayahs: PreviewsScriptAyah[]): Map<string, string> {
+  const texts = new Map<string, string>()
+  const add = (font: string | null, text: string | null) => {
+    if (font && text && !texts.has(font)) texts.set(font, plainText(text))
+  }
+  for (const ayah of ayahs) {
+    add(ayah.font, ayah.text)
+    for (const token of ayah.words) add(token.font, token.text)
+  }
+  return texts
+}
+
 // A Quran script: a range of ayahs of one surah in the script's own text and font, with the
 // surah picker and the previous and next range.
 export function ScriptPreview({ preview, navigation }: { preview: PreviewsScript; navigation: PreviewNavigation }) {
   const { surah, from, to, fonts, ayahs } = preview
   const { loading } = navigation
-  const firstText = ayahs[0]?.text ?? ayahs[0]?.words[0]?.text ?? ''
-  const status = useFontStatus(fonts[0]?.family ?? null, plainText(firstText))
+  const texts = firstTexts(ayahs)
+  const { status, failed } = useFontsStatus(fonts.map(({ family }) => ({ family, text: texts.get(family) ?? '' })))
   const v4 = preview.fontCode === 'v4-tajweed'
 
   return (
@@ -80,7 +93,11 @@ export function ScriptPreview({ preview, navigation }: { preview: PreviewsScript
       <p className="text-sm text-muted-foreground">
         Surah {surah.name}, {from === to ? `ayah ${from}` : `ayahs ${from}–${to}`} of {surah.versesCount}
       </p>
-      {fonts[0] && status === 'failed' && <FontFailed font={fonts[0]} />}
+      {fonts
+        .filter((font) => failed.includes(font.family))
+        .map((font) => (
+          <FontFailed key={font.family} font={font} />
+        ))}
 
       <ol
         dir="rtl"

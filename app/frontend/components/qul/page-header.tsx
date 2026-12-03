@@ -1,9 +1,10 @@
+import { Link } from '@inertiajs/react'
 import { Fragment, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
 export interface PageHeaderProps {
-  /** Breadcrumb trail; an item without `href` is the current page */
+  /** Breadcrumb trail of new pages (Inertia links); an item without `href` is the current page */
   breadcrumb?: { label: string; href?: string }[]
   eyebrow?: ReactNode
   /** A leading visual, e.g. the type icon (<ResourceIcon size="xl" />) */
@@ -36,9 +37,9 @@ export function PageHeader({
             <Fragment key={item.label}>
               {index > 0 && <span aria-hidden="true">›</span>}
               {item.href ? (
-                <a href={item.href} className="hover:text-foreground">
+                <Link href={item.href} className="hover:text-foreground">
                   {item.label}
-                </a>
+                </Link>
               ) : (
                 <span className="text-foreground">{item.label}</span>
               )}

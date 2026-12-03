@@ -64,4 +64,16 @@ describe('theme', () => {
     setSystemDark(false)
     expect(isDark()).toBe(false)
   })
+
+  it('applies a choice made in another tab', () => {
+    fakeSystem(false)
+    followSystemTheme()
+
+    localStorage.setItem('qul-theme', 'dark')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'qul-theme' }))
+    expect(isDark()).toBe(true)
+    localStorage.setItem('qul-theme', 'system')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'qul-theme' }))
+    expect(isDark()).toBe(false)
+  })
 })

@@ -21,7 +21,7 @@ export function PreviewToolbar({ children, loading }: { children: React.ReactNod
   return (
     <div
       className="flex flex-wrap items-center gap-2 text-sm"
-      role="toolbar"
+      role="group"
       aria-label="Preview navigation"
       aria-busy={loading}
     >
@@ -80,8 +80,8 @@ export function JumpTo({
 
   function submit(event: React.FormEvent) {
     event.preventDefault()
-    const number = Number.parseInt(draft, 10)
-    if (Number.isFinite(number)) onJump(number)
+    const number = Number(draft)
+    if (draft.trim() !== '' && Number.isInteger(number)) onJump(number)
   }
 
   return (
@@ -157,7 +157,9 @@ export function AyahRangeToolbar({
       />
       <StepButtons
         label="ayahs"
-        previous={from > 1 ? () => navigate({ surah: surah.number, from: Math.max(1, from - size) }) : null}
+        previous={
+          from > 1 ? () => navigate({ surah: surah.number, from: Math.max(1, from - size), to: from - 1 }) : null
+        }
         next={to < surah.versesCount ? () => navigate({ surah: surah.number, from: to + 1 }) : null}
       />
     </PreviewToolbar>

@@ -9,8 +9,8 @@ module Catalog
   # The answer is the same for every visitor, so the URL a card fetches (with the `v` of
   # Previews::Card.version) is public and kept by shared caches (DECISIONS.md). It reads nothing
   # of the visitor and writes no cookie: no session (a card's answer arriving after the sign-in
-  # page would also replace the return path), no XSRF cookie, no Warden. A URL without `v`, a
-  # restricted resource and a 404 stay out of shared caches.
+  # page would also replace the return path), no XSRF cookie, no Warden. A URL without the
+  # current `v`, a restricted resource and a 404 stay out of shared caches.
   class PreviewsController < ApplicationController
     MAX_AGE = 1.hour
     SHARED_MAX_AGE = 1.day
@@ -26,7 +26,7 @@ module Catalog
       preview = Previews::Card.for(resource) if params[:type] == resource.resource_type
       return head :not_found unless preview
 
-      cache(shared: params[:v].present? && !resource.restrict_download?)
+      cache(shared: params[:v] == Previews::Card.version(resource) && !resource.restrict_download?)
       render json: preview
     end
 

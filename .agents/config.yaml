@@ -10,6 +10,6 @@ package_test_cmd: "bundle exec rspec {files}"   # spec/ files; test/: ruby -Ites
 package_typecheck_cmd: "yarn -s typecheck"      # tsc on app/frontend
 browser_verify:                                 # Playwright against real Rails on the development clones
   doc: AGENTS.md                                # section "Browser tests"
-  affected_cmd: "yarn -s playwright test --list"
+  affected_cmd: "yarn -s playwright test --list"  # lists every spec on purpose: specs reach the app over HTTP, so a changed file maps to no subset
   spec_cmd: "yarn test:browser {files}"
   look_cmd: "LOOK_PATH={path} yarn test:browser look.spec.ts"

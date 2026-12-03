@@ -1,12 +1,9 @@
-# RuboCop 1.31 (Gemfile.lock) predates Ruby 3.3: it uses StringIO without requiring it, and its
-# newest TargetRubyVersion is 3.2. Drop both workarounds when the rubocop gems move.
 require:
-  - stringio
   - rubocop-rails
   - rubocop-performance
 
 AllCops:
-  TargetRubyVersion: 3.2
+  TargetRubyVersion: 3.3
   TargetRailsVersion: 8.0
   NewCops: enable
   SuggestExtensions: false

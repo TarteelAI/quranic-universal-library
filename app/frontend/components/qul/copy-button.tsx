@@ -17,7 +17,15 @@ export function CopyButton({ text, label = 'Copy code' }: { text: () => string; 
     <Button
       variant="ghost"
       size="sm"
-      onClick={() => navigator.clipboard.writeText(text()).then(() => setCopied(true))}
+      onClick={async () => {
+        // No clipboard outside a secure context, and writing can be refused: then nothing changes.
+        try {
+          await navigator.clipboard.writeText(text())
+          setCopied(true)
+        } catch {
+          // Leave the button as it is.
+        }
+      }}
       aria-label={copied ? 'Copied' : label}
     >
       {copied ? <CheckIcon /> : <CopyIcon />}

@@ -195,6 +195,20 @@ describe('Spotlight', () => {
         ),
       )
     })
+
+    it('says so when the docs index does not load', async () => {
+      fetchMock.mockImplementation((url: string) =>
+        Promise.resolve(url === '/docs/search-index' ? new Response('', { status: 500 }) : answer(url)),
+      )
+      openSpotlight(docsOn)
+
+      fireEvent.change(field(), { target: { value: 'zzz' } })
+      await waitFor(() =>
+        expect(within(dialog()).getByRole('status').textContent).toBe(
+          'The docs could not be loaded. Resources, pages and tools still work.',
+        ),
+      )
+    })
   })
 
   describe('the popular resources', () => {

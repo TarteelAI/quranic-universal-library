@@ -140,12 +140,15 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
       expect(preview[:text]).to be_present
     end
 
-    it 'is internal, and kept by the browser only without a version' do
+    it 'is internal, and kept by the browser only without the current version' do
       get preview_path(layout)
 
       expect(response.headers['X-Robots-Tag']).to eq('noindex')
       expect(response.headers['Cache-Control']).to eq('max-age=3600, private')
       expect(response.headers['Set-Cookie']).to be_nil
+
+      get preview_path(layout, version: 'x')
+      expect(response.headers['Cache-Control']).to eq('max-age=3600, private')
     end
 
     it 'gives each card the version of its preview URL, which changes with the resource and its content row' do

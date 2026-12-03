@@ -345,6 +345,27 @@ describe('site/HomePage', () => {
     expect(preview.getByRole('link', { name: 'KFGQPC V2' }).getAttribute('href')).toBe('/resources/mushaf-layout/v2')
   })
 
+  it('says there is no preview, with the type icon, when a font of the sample cannot be loaded', async () => {
+    Object.defineProperty(document, 'fonts', {
+      value: { add() {}, delete() {}, load: () => Promise.reject(new Error('NetworkError')) },
+      configurable: true,
+    })
+    renderPage(HomePage, {
+      props: {
+        ...homePageProps,
+        categories: [{ key: 'layout', label: 'Mushaf layouts', hint: 'Printed mushaf page layouts', count: 12 }],
+        samples: [{ type: 'mushaf-layout', category: 'layout', name: 'KFGQPC V2', toParam: 'v2' }],
+        mushafLayoutPreview: layoutPreview,
+      },
+    })
+    await fontsLoaded()
+
+    const [card] = screen.getAllByTestId('library-card')
+    expect(screen.queryByTestId('sample-preview')).toBeNull()
+    const placeholder = within(card).getByText('No preview')
+    expect(placeholder.querySelector('svg')).not.toBeNull()
+  })
+
   it('keeps the ayah just recited through the pause before the next, and fills its step through it', async () => {
     // jsdom plays nothing: the position is a clock the test sets, read on each animation frame.
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })

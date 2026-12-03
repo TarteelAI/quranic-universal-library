@@ -160,6 +160,44 @@ describe('CardPreview', () => {
     expect(well.firstElementChild!.className).toBe('h-14')
   })
 
+  it('takes a font that failed off the page, so the next card that needs it tries again', async () => {
+    const added: string[] = []
+    const removed: string[] = []
+    Object.defineProperty(document, 'fonts', {
+      value: {
+        add: (face: { family: string }) => added.push(face.family),
+        delete: (face: { family: string }) => removed.push(face.family),
+        load: () => Promise.reject(new Error('NetworkError')),
+      },
+      configurable: true,
+    })
+    // Every face fails to load.
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        loaded: Promise<unknown>
+        constructor(public family: string) {
+          this.loaded = Promise.reject(new Error('NetworkError'))
+          this.loaded.catch(() => {})
+        }
+      },
+    )
+    const font = { ...cardFontPreview, font: { ...cardFontPreview.font, family: 'retried-font' } }
+    respond(font)
+    const { unmount } = render(card('font'))
+    scrollOnScreen()
+    await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('empty'))
+    expect(added).toEqual(['retried-font'])
+    expect(removed).toEqual(['retried-font'])
+    unmount()
+
+    respond(font)
+    render(card('font'))
+    scrollOnScreen()
+    await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('empty'))
+    expect(added).toEqual(['retried-font', 'retried-font'])
+  })
+
   it('draws a layout thumbnail in the page font', async () => {
     respond(cardLayoutPreview)
     render(card('layout'))

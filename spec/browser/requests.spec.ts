@@ -125,7 +125,7 @@ test.describe('sending a request and voting', () => {
 
   const field = (page: Page, label: string) => dialog(page).getByLabel(label, { exact: true })
 
-  test('a signed-out visitor signs in, comes back to the dialog open and sends a request that is then listed', async ({
+  test('a signed-out visitor signs in, comes back to the dialog open and sends a request its sender then sees', async ({
     page,
   }, testInfo) => {
     await page.goto('/resources/tafsir')
@@ -150,12 +150,45 @@ test.describe('sending a request and voting', () => {
 
     const received = page.getByRole('dialog', { name: 'Request received' })
     await expect(received).toBeVisible()
+    await expect(received).toContainText('once we have reviewed it')
     await received.getByRole('link', { name: 'See all requests' }).click()
     await expect(page).toHaveURL(/\/requests\?sort=date$/)
     const first = page.getByRole('list', { name: 'Requests' }).getByRole('listitem').first()
     await expect(first.getByRole('heading')).toHaveText(title)
     await expect(first).toContainText('Tafsir · Bengali')
-    await expect(first).toContainText('Open')
+    // The reader's request waits for review; the admin's (phone) is reviewed when sent.
+    if (testInfo.project.name === 'desktop') {
+      await expect(first).toContainText('Awaiting review')
+      await expect(first.getByRole('button', { name: `Voting opens once ${title} is reviewed` })).toBeDisabled()
+    } else {
+      await expect(first).toContainText('Open')
+    }
+  })
+
+  test('a request awaiting review is hidden from others until an editor approves it', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'one width is enough for the review step')
+    const title = `Browser spec review ${Date.now()}`
+    rails(`ResourceRequest.create!(title: ${JSON.stringify(title)}, description: 'From the browser spec.',
+      resource_type: 'other', user: User.find_by!(email: 'reader@example.test'))`)
+
+    const visitor = await browser.newPage()
+    await visitor.goto('/requests?sort=date')
+    await expect(visitor.getByRole('heading', { name: 'Resource requests' })).toBeVisible()
+    await expect(visitor.getByText(title)).toHaveCount(0)
+
+    await page.goto('/users/sign_in?user_return_to=%2Fprofile%3Ftab%3Drequests')
+    await signIn(page, testInfo)
+    await expect(
+      page.getByRole('list', { name: 'Requests' }).getByRole('listitem').filter({ hasText: title }),
+    ).toContainText('Awaiting review')
+
+    rails(`ResourceRequest.find_by!(title: ${JSON.stringify(title)}).update!(reviewed: true)`)
+    await visitor.reload()
+    await expect(visitor.getByRole('heading', { name: title })).toBeVisible()
+    await visitor.close()
   })
 
   test('a font request shows its source fields first, takes a file and sends it', async ({ page }, testInfo) => {
@@ -229,7 +262,10 @@ test.describe('sending a request and voting', () => {
     await hydrated(page)
     await markDocument(page)
 
-    const vote: Locator = page.getByRole('list', { name: 'Requests' }).getByRole('button').first()
+    const vote: Locator = page
+      .getByRole('list', { name: 'Requests' })
+      .getByRole('button', { name: /^Vote for / })
+      .first()
     const pressed = (await vote.getAttribute('aria-pressed')) === 'true'
     const count = Number(await vote.textContent())
 
@@ -240,5 +276,35 @@ test.describe('sending a request and voting', () => {
     await expect(vote).toHaveAttribute('aria-pressed', String(pressed))
     await expect(vote).toHaveText(String(count))
     expect(await sameDocument(page)).toBe(true)
+  })
+
+  test('a vote shows at once and is put back with a message when it fails', async ({ page, stubs }, testInfo) => {
+    await page.goto('/users/sign_in?user_return_to=%2Frequests%3Fsort%3Ddate')
+    await signIn(page, testInfo)
+    await expect(page).toHaveURL(/\/requests\?sort=date$/)
+    await hydrated(page)
+
+    const vote = page
+      .getByRole('list', { name: 'Requests' })
+      .getByRole('button', { name: /^Vote for / })
+      .first()
+    const pressed = (await vote.getAttribute('aria-pressed')) === 'true'
+    const count = Number(await vote.textContent())
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await stubs.route(/\/requests\/\d+\/vote$/, async (route) => {
+      await held
+      await route.fulfill({ status: 500, body: 'Server error' })
+    })
+
+    await vote.click()
+    // Before the server answers.
+    await expect(vote).toHaveAttribute('aria-pressed', String(!pressed))
+    await expect(vote).toHaveText(String(count + (pressed ? -1 : 1)))
+    release()
+
+    await expect(page.getByText('Your vote did not go through. Try again.')).toBeVisible()
+    await expect(vote).toHaveAttribute('aria-pressed', String(pressed))
+    await expect(vote).toHaveText(String(count))
   })
 })

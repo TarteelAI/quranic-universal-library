@@ -12,6 +12,7 @@ import { CardPreview, cardPreviewUrl } from '@/components/previews/card-preview'
 import { ResourceCard } from '@/components/qul/resource-card'
 import { StatusBadge } from '@/components/qul/status-badge'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/input'
 import {
   Drawer,
   DrawerClose,
@@ -160,6 +161,7 @@ export default function CatalogPage({
 
   const groups = [
     {
+      key: 'type',
       title: 'Type',
       onToggle: (value: string) => toggle('type', value),
       options: vocabularies.types
@@ -173,6 +175,7 @@ export default function CatalogPage({
         .filter((option) => option.count > 0 || option.checked),
     },
     {
+      key: 'language',
       title: 'Language',
       onToggle: (value: string) => toggle('language', value),
       limit: 8,
@@ -184,6 +187,7 @@ export default function CatalogPage({
       })),
     },
     {
+      key: 'script',
       title: 'Script',
       onToggle: toggleScript,
       options: optionsFor(vocabularies.scriptFamilies, facets.script, (key) =>
@@ -191,23 +195,34 @@ export default function CatalogPage({
       ),
     },
     {
+      key: 'format',
       title: 'Format',
       onToggle: (value: string) => toggle('format', value),
       options: optionsFor(vocabularies.formats, facets.format, (key) => filters.format === key),
     },
     {
+      key: 'granularity',
       title: 'Granularity',
       onToggle: (value: string) => toggle('granularity', value),
       options: optionsFor(vocabularies.granularities, facets.granularity, (key) => filters.granularity === key),
     },
     {
+      key: 'status',
       title: 'Status',
       onToggle: (value: string) => toggle('status', value),
       options: optionsFor(vocabularies.statuses, facets.status, (key) => filters.status === key),
     },
-  ].filter((group) => group.options.length > 0)
+  ]
+  // With one type chosen, only the filters that fit it (Catalog::Taxonomy.filters), and only
+  // those that still split the results; a filter in use stays so it can be cleared.
+  const chosenType = vocabularies.types.find((type) => type.key === filters.type)
+  const visibleGroups = groups.filter((group) => {
+    if (group.options.some((option) => option.checked)) return true
+    if (chosenType && group.key !== 'type' && !(chosenType.filters as string[]).includes(group.key)) return false
+    return group.options.length > (chosenType ? 1 : 0)
+  })
 
-  const facetControls = groups.map((group) => <FacetGroup key={group.title} {...group} />)
+  const facetControls = visibleGroups.map(({ key, ...group }) => <FacetGroup key={key} {...group} />)
 
   const chips: { label: string; remove: () => void }[] = [
     ...(filters.q
@@ -317,7 +332,7 @@ export default function CatalogPage({
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <SearchInput
               aria-label="Search resources"
-              placeholder="Search by name, language or type…"
+              placeholder="Search"
               className="min-w-0 flex-1 basis-56"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -350,18 +365,20 @@ export default function CatalogPage({
             </Drawer>
             <label className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
               Sort
-              <select
+              <Select
                 value={filters.sort ?? ''}
                 onChange={(event) => apply({ sort: (event.target.value || null) as Filters['sort'] })}
-                className="h-9 rounded-lg border bg-card px-2 text-sm text-foreground shadow-xs"
               >
-                <option value="">Category</option>
-                {vocabularies.sorts.map((sort) => (
-                  <option key={sort.key} value={sort.key}>
-                    {sort.label}
-                  </option>
-                ))}
-              </select>
+                {/* Within one type the default order is most downloaded first, so it takes that name. */}
+                <option value="">{chosenType ? 'Most downloaded' : 'Category'}</option>
+                {vocabularies.sorts
+                  .filter((sort) => !(chosenType && sort.key === 'popular' && filters.sort !== 'popular'))
+                  .map((sort) => (
+                    <option key={sort.key} value={sort.key}>
+                      {sort.label}
+                    </option>
+                  ))}
+              </Select>
             </label>
             <div role="group" aria-label="View" className="flex rounded-lg border bg-card p-0.5 shadow-xs">
               {VIEWS.map(({ key, label, icon: Icon }) => (

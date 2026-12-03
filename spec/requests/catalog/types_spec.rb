@@ -293,7 +293,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     end
   end
 
-  describe 'search, language filter and pages on a type with many resources', page_groups: ['catalog'] do
+  describe 'search, filters, sort and pages on a searched type', page_groups: ['catalog'] do
     let(:translations) { DownloadableResource.published.where(resource_type: 'translation').to_a }
     let(:per_page) { Catalog::TypesController::PER_PAGE }
 
@@ -306,8 +306,9 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
 
       expect(inertia.props[:total]).to eq(translations.size)
       expect(inertia.props[:resources].size).to eq(per_page)
-      expect(inertia.props[:search]).to include(q: '', language: nil, page: 1, matches: translations.size,
+      expect(inertia.props[:search]).to include(q: '', sort: 'name', page: 1, matches: translations.size,
                                                 pages: (translations.size / per_page.to_f).ceil,)
+      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['language', 'granularity'])
     end
 
     it 'never shows a resource twice across the pages, and shows each one' do
@@ -345,7 +346,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       get '/resources/translation'
 
       languages = translations.filter_map { |resource| language_of(resource) }
-      offered = inertia.props[:search][:languages]
+      offered = inertia.props[:search][:filters].find { |filter| filter[:key] == 'language' }[:options]
       expect(offered.pluck(:key)).to match_array(languages.map(&:iso_code).uniq)
       expect(offered.find { |language| language[:key] == 'ur' }).to include(
         name: 'Urdu', count: languages.count { |language| language.iso_code == 'ur' },
@@ -353,23 +354,55 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
 
       get '/resources/translation', params: { language: 'ur' }
 
-      expect(inertia.props[:search]).to include(language: 'ur')
+      expect(inertia.props[:search][:filters].first).to include(key: 'language', value: 'ur')
       expect(inertia.props[:resources].pluck(:language)).to all(eq('Urdu'))
       expect(inertia.props[:search][:matches]).to eq(languages.count { |language| language.iso_code == 'ur' })
     end
 
-    it 'takes only the query, language and page from the query string' do
-      get '/resources/translation', params: { type: 'tafsir', format: 'docx', sort: 'updated' }
+    it 'takes only the query, the sort, the filters of the type and the page from the query string' do
+      get '/resources/translation', params: { type: 'tafsir', format: 'docx', script: 'madani' }
 
       expect(inertia.props[:search][:matches]).to eq(translations.size)
+
+      get '/resources/translation', params: { sort: 'updated' }
+
+      expect(inertia.props[:search][:sort]).to eq('updated')
     end
 
-    it 'sends no search state and every card for a type with few resources' do
-      get '/resources/font', params: { q: 'zzzz', page: 2 }
+    it 'filters recitations by granularity, not by language' do
+      recitations = DownloadableResource.published.where(resource_type: 'recitation').to_a
+      ayah_by_ayah = recitations.select { |resource| resource.cardinality_type == '1_ayah' }
+      skip 'needs ayah by ayah and surah by surah recitations' if ayah_by_ayah.empty? || ayah_by_ayah == recitations
+
+      get '/resources/recitation', params: { granularity: '1_ayah', language: 'ar' }
+
+      filter = inertia.props[:search][:filters].sole
+      expect(filter).to include(key: 'granularity', label: 'Granularity', value: '1_ayah')
+      expect(filter[:options].pluck(:key)).to include('1_ayah', '1_chapter')
+      expect(inertia.props[:search][:matches]).to eq(ayah_by_ayah.size)
+    end
+
+    it 'searches a smaller type with filters that fit it, on one page' do
+      fonts = DownloadableResource.published.where(resource_type: 'font').to_a
+      expect(fonts.size).to be <= Catalog::TypesController::SEARCH_ABOVE
+
+      get '/resources/font'
+
+      expect(inertia.props[:search]).to include(page: 1, pages: 1, matches: fonts.size)
+      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['script', 'format'])
+      expect(inertia.props[:resources].pluck(:id)).to match_array(fonts.map(&:id))
+
+      get '/resources/font', params: { script: 'madani' }
+
+      expect(inertia.props[:resources].pluck(:id))
+        .to match_array(fonts.select { |font| font.script_family == 'madani' }.map(&:id))
+    end
+
+    it 'sends no search state and every card for a type with few resources and no filter for it' do
+      get '/resources/quran-metadata', params: { q: 'zzzz', page: 2 }
 
       expect(inertia.props[:search]).to be_nil
-      published = DownloadableResource.published.where(resource_type: 'font')
-      expect(published.count).to be <= Catalog::TypesController::SEARCH_ABOVE
+      published = DownloadableResource.published.where(resource_type: 'quran-metadata')
       expect(inertia.props[:total]).to eq(published.count)
       expect(inertia.props[:resources].pluck(:id)).to match_array(published.ids)
     end

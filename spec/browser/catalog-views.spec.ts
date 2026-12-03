@@ -66,6 +66,37 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(page.locator('main [data-testid="card-preview"]')).toHaveCount(0)
   })
 
+  test('recitations filter by granularity, not language, and the search field clears with its own button', async ({
+    page,
+  }, testInfo) => {
+    await page.goto('/resources/recitation')
+    await hydrated(page)
+    await expect(page.getByRole('combobox', { name: 'Language' })).toHaveCount(0)
+    const granularity = page.getByRole('combobox', { name: 'Granularity' })
+    await expect(granularity.locator('option')).toContainText(['All', /^Ayah by ayah/, /^Surah by surah/])
+
+    await granularity.selectOption('1_ayah')
+    await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
+    await expect(page.locator('main article').first()).toBeVisible()
+
+    const search = page.getByRole('searchbox', { name: 'Search recitations' })
+    await expect(search).toHaveAttribute('placeholder', 'Search')
+    await search.fill('zzzz')
+    await expect(page).toHaveURL(/\/resources\/recitation\?q=zzzz&granularity=1_ayah$/)
+    await expect(page.getByText('Nothing matches this search')).toBeVisible()
+    await testInfo.attach('recitation-filter-bar', {
+      body: await search.locator('xpath=ancestor::div[1]').screenshot(),
+      contentType: 'image/png',
+    })
+
+    // The clear button sits at the field's end; clicking it searches again, like typing.
+    const box = (await search.boundingBox())!
+    await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
+    await expect(search).toHaveValue('')
+    await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
+    await expect(page.locator('main article').first()).toBeVisible()
+  })
+
   test("a type page's query, language and page survive a reload and Back", async ({ page }) => {
     await page.goto('/resources/translation')
     await hydrated(page)

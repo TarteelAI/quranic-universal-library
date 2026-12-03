@@ -198,6 +198,28 @@ module Catalog
       Option.new(key: 'updated', label: 'Recently updated'),
     ].freeze
 
+    # The search filters that fit each type, in the order its filter bar shows them, with their
+    # labels. A type page, and the catalog filtered to one type, show a filter only when the
+    # type's published resources have more than one value of it. Every recitation is Arabic, so
+    # recitations filter by granularity (ayah by ayah or surah by surah), not by language.
+    FILTERS = [
+      Option.new(key: 'language', label: 'Language'),
+      Option.new(key: 'script', label: 'Script'),
+      Option.new(key: 'format', label: 'Format'),
+      Option.new(key: 'granularity', label: 'Granularity'),
+    ].index_by(&:key).freeze
+    TYPE_FILTERS = {
+      'recitation' => ['granularity'],
+      'mushaf-layout' => ['script'],
+      'quran-script' => ['script', 'granularity'],
+      'font' => ['script', 'format'],
+      'translation' => ['language', 'granularity'],
+      'transliteration' => ['language', 'granularity'],
+      'tafsir' => ['language'],
+      'surah-info' => ['language'],
+      'morphology' => ['granularity'],
+    }.freeze
+
     # The resource guide (/docs/:key) of each type.
     GUIDES = {
       'recitation' => 'resource-recitations', 'mushaf-layout' => 'resource-mushaf-layouts',
@@ -242,6 +264,10 @@ module Catalog
 
     def self.pick(type)
       PICKS.fetch(type.key, PICK_DEFAULT)
+    end
+
+    def self.filters(type)
+      TYPE_FILTERS.fetch(type.key, []).map { |key| FILTERS.fetch(key) }
     end
 
     def self.comparison_columns(type)

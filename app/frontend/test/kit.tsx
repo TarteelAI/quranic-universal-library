@@ -125,7 +125,7 @@ const {
   DrawerTitle,
   DrawerTrigger,
 } = drawer
-const { Input, Label, Textarea } = input
+const { Input, Label, Select, Textarea } = input
 const { Checkbox, Kbd, Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } = misc
 const {
   Dialog,
@@ -445,6 +445,14 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   Input: { element: <Input defaultValue="Urdu" />, text: 'Urdu' },
   Textarea: { element: <Textarea defaultValue="A note" />, text: 'A note' },
   Label: { element: <Label>Language</Label>, text: 'Language' },
+  Select: {
+    element: (
+      <Select aria-label="Sort" defaultValue="name">
+        <option value="name">Name</option>
+      </Select>
+    ),
+    text: 'Name',
+  },
   Separator: { element: <Separator />, text: 'data-orientation="horizontal"' },
   Skeleton: { element: <Skeleton />, text: 'animate-pulse' },
   Checkbox: { element: <Checkbox defaultChecked aria-label="Madani" />, text: 'Madani' },

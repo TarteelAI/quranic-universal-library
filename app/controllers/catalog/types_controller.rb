@@ -3,12 +3,17 @@
 module Catalog
   # /resources/:type, while the `catalog` page group is on (PageGroups). An unknown type is a 404.
   #
-  # A type with more than SEARCH_ABOVE published resources is searched (Catalog::SearchQuery):
-  # the query string's `q`, `language` and `page` pick one page of PER_PAGE cards, older
-  # versions last, so the page's sections keep their order across pages.
+  # A type with more than SEARCH_ABOVE published resources, or with a filter that fits it
+  # (Catalog::Taxonomy.filters) and has more than one value among its resources, is searched
+  # (Catalog::SearchQuery): the query string's `q`, `sort`, those filters and `page` pick the
+  # cards, older versions last, so the page's sections keep their order across pages. Only a type
+  # with more than SEARCH_ABOVE resources is split into pages of PER_PAGE.
   class TypesController < InertiaController
     SEARCH_ABOVE = 48
     PER_PAGE = 24
+    VOCABULARIES = {
+      'script' => Taxonomy.script_families, 'format' => Taxonomy.formats, 'granularity' => Taxonomy.granularities,
+    }.freeze
 
     def show
       @type = Taxonomy.type(params[:type]) or raise ActiveRecord::RecordNotFound, "Unknown type #{params[:type]}"
@@ -16,7 +21,7 @@ module Catalog
       @resources = ResourcesQuery.new(type: @type.key).call
       @comparison = Comparison.new(@type, @resources).call
       @total = @resources.size
-      @search = (search if @total > SEARCH_ABOVE)
+      @search = search
 
       render_inertia 'catalog/TypePage', meta: page_meta(
         title: "#{@type.title} - QUL",
@@ -30,31 +35,63 @@ module Catalog
 
     private
 
-    # Narrows @resources to one page of matches and returns the search state.
-    def search
-      filters = SearchFilters.from(request.query_parameters.slice('q', 'language', 'page'))
-      result = SearchQuery.new(filters.with(type: @type.key, sort: 'name')).call
+    # Narrows @resources to one page of matches and returns the search state, or nil when the
+    # type is not searched.
+    def search # rubocop:disable Metrics/AbcSize -- one pipeline: the filters that fit, search, page
+      query = SearchQuery.new(SearchFilters.from({}).with(type: @type.key))
+      facets = facets_of(query.call)
+      return if facets.empty? && @total <= SEARCH_ABOVE
+
+      filters = SearchFilters.from(request.query_parameters.slice('q', 'sort', 'page', *facets.map(&:key)))
+      result = SearchQuery.new(filters.with(type: @type.key, sort: filters.sort || 'name'), rows: query.rows).call
       pages = pages_of(result.matches)
       page = filters.page.clamp(1, pages.size)
 
       @resources = pages[page - 1]
-      search_state(result, page, pages.size)
+      search_state(result, facets, page, pages.size)
     end
 
-    def search_state(result, page, pages)
-      names = result.languages.to_h { |language| [language.iso_code, language.name] }
+    # The filters that fit the type and have more than one value among its resources.
+    def facets_of(all)
+      Taxonomy.filters(@type).select { |facet| all.facets.fetch(facet.key.to_sym).size > 1 }
+    end
+
+    def search_state(result, facets, page, pages)
       {
-        q: result.filters.q, language: result.filters.language, page: page, pages: pages, matches: result.total,
-        languages: result.facets[:language].map { |key, count| { key: key, name: names.fetch(key), count: count } },
+        q: result.filters.q, sort: result.filters.sort, page: page, pages: pages, matches: result.total,
+        filters: facets.map { |facet| filter_state(result, facet) },
       }
     end
 
+    # A filter of the bar: the value applied and the values to choose from.
+    def filter_state(result, facet)
+      value = Array(result.filters.public_send(facet.key)).first
+      { key: facet.key, label: facet.label, value: value, options: filter_options(result, facet) }
+    end
+
+    # The values of a filter with the number of matches each gives: languages most resources
+    # first, the others in vocabulary order.
+    def filter_options(result, facet)
+      counts = result.facets.fetch(facet.key.to_sym)
+      return language_options(result, counts) if facet.key == 'language'
+
+      VOCABULARIES.fetch(facet.key).filter_map do |option|
+        { key: option.key, name: option.label, count: counts[option.key] } if counts.key?(option.key)
+      end
+    end
+
+    def language_options(result, counts)
+      names = result.languages.to_h { |language| [language.iso_code, language.name] }
+      counts.map { |key, count| { key: key, name: names.fetch(key), count: count } }
+    end
+
     # The type's resources (with what the cards read preloaded) in the order of the search rows,
-    # older versions last, in pages; one empty page when nothing matches.
+    # older versions last, in pages of PER_PAGE (one page for a type with SEARCH_ABOVE or fewer);
+    # one empty page when nothing matches.
     def pages_of(rows)
       cards = @resources.index_by(&:id)
       ranked = rows.map { |row| cards.fetch(row.resource.id) }.sort_by.with_index { |card, index| [rank(card), index] }
-      ranked.each_slice(PER_PAGE).to_a.presence || [[]]
+      ranked.each_slice(@total > SEARCH_ABOVE ? PER_PAGE : SEARCH_ABOVE).to_a.presence || [[]]
     end
 
     def rank(resource)

@@ -140,18 +140,20 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
         ])
       end
 
-      it 'lists the visible requests the user sent, with their votes' do
+      it 'lists the requests the user sent that are not hidden, awaiting review or not, with their votes' do
         fields = { description: 'For a study app.', resource_type: 'tafsir' }
-        mine = ResourceRequest.create!(title: 'Mine', user:, status: 'planned', **fields)
+        mine = ResourceRequest.create!(title: 'Mine', user:, status: 'planned', reviewed: true, **fields)
         ResourceRequestVote.create!(resource_request: mine, user: create_account)
+        ResourceRequest.create!(title: 'Pending', user:, created_at: 1.minute.ago, **fields)
         ResourceRequest.create!(title: 'Hidden', user:, hidden: true, **fields)
-        ResourceRequest.create!(title: 'Not mine', user: create_account, **fields)
+        ResourceRequest.create!(title: 'Not mine', user: create_account, reviewed: true, **fields)
 
         get '/profile', params: { tab: 'requests' }
 
-        expect(inertia.props[:counts]).to include(requests: 1)
+        expect(inertia.props[:counts]).to include(requests: 2)
         expect(inertia.props[:requests].map(&:symbolize_keys)).to match([
-          a_hash_including(title: 'Mine', status: 'planned', statusLabel: 'Planned', votes: 1),
+          a_hash_including(title: 'Mine', status: 'planned', statusLabel: 'Planned', reviewed: true, votes: 1),
+          a_hash_including(title: 'Pending', reviewed: false, votes: 0),
         ])
       end
 

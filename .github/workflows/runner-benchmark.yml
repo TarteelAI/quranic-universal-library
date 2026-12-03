@@ -55,6 +55,8 @@ jobs:
 
       - if: ${{ startsWith(matrix.runner, 'blacksmith') }}
         uses: useblacksmith/setup-docker-builder@v2
+        with:
+          cache-key: bench-${{ matrix.runner }}
       - if: ${{ startsWith(matrix.runner, 'blacksmith') }}
         uses: useblacksmith/build-push-action@v2
         with:
@@ -92,9 +94,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      # Tools deploy.yml and staging.yml expect on the image.
+      - run: kubectl version --client && gh --version && docker buildx version
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version-file: .ruby-version
-      - run: gem install minitest activesupport csv rubyzip sqlite3 nokogiri brakeman --no-document
+      - run: gem install minitest activesupport csv rubyzip sqlite3 nokogiri --no-document && gem install brakeman -v 8.1.0 --no-document
       - run: ruby -Itest -e 'Dir["test/**/*_test.rb"].sort.each { |f| require File.expand_path(f) }'
       - run: brakeman --confidence-level 3 --no-pager

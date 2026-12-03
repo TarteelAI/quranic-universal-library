@@ -274,7 +274,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
   const query = input.trim()
   const popular = usePopularResources()
   const answer = useSpotlightSearch(query)
-  const { pages: docsIndex } = useDocsIndex(nav.docsSearch && query !== '')
+  const { pages: docsIndex, failed: docsFailed } = useDocsIndex(nav.docsSearch && query !== '')
   const navItems = React.useMemo(() => navSearchItems(nav), [nav])
   const listId = React.useId()
   const listRef = React.useRef<HTMLUListElement>(null)
@@ -320,6 +320,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
   let status: string | null = null
   if (query && !answer) status = 'Searching…'
   else if (answer?.failed) status = 'Resources could not be loaded. Pages, tools and the full search still work.'
+  else if (query && docsFailed) status = 'The docs could not be loaded. Resources, pages and tools still work.'
   else if (query && items.length === 1) status = `No ${searched} match “${query}”.`
 
   const choose = (item: Item) => {

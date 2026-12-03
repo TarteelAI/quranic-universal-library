@@ -247,6 +247,7 @@ test('the first block of every tab sits at the same offset', async ({ page }) =>
     const offsets: Record<string, number> = {}
     for (const tab of await page.getByRole('tab').all()) {
       await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
       offsets[(await tab.textContent())!] = await firstBlockOffset(page)
     }
     expect(new Set(Object.values(offsets)).size, `${path}: ${JSON.stringify(offsets)}`).toBe(1)

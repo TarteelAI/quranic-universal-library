@@ -1,0 +1,318 @@
+{
+  "sprint": "003-agent-native-qul",
+  "branch": "sprint/003-agent-native-qul",
+  "generatedAt": "2026-12-03T21:45:00Z",
+  "ownerSteps": [
+    {
+      "id": "worktree-env",
+      "when": "before",
+      "what": "Ensure gitignored .env and .env.test.local are copied into qul-sprint-003 and snapshot Postgres + Docker (qul-dev) are available for RSpec, Playwright and image builds",
+      "command": "test -f .env && test -f .env.test.local && docker ps --filter name=qul-dev --format '{{.Names}}' | grep -q qul-dev"
+    },
+    {
+      "id": "merge-and-migrations",
+      "when": "end",
+      "what": "Review the CMS migrations (Chunk B) and PRs, mark ready and merge sprint/003-agent-native-qul into main (human-only per constitution)"
+    },
+    {
+      "id": "prod-backfill",
+      "when": "end",
+      "what": "Run the idempotent DownloadableFile SHA-256 backfill against production qul_exports storage after deploying the CMS migrations",
+      "command": "bin/rails catalog:backfill_file_versions"
+    },
+    {
+      "id": "cloudflare-rules",
+      "when": "end",
+      "what": "Apply the documented Cloudflare Cache Rules (s-maxage for /api/catalog/*, /llms.txt, /AGENTS.md, /skill/SKILL.md, /docs/*.md) and Rate Limiting Rules (/api/v1/*, /api/catalog/*, /api/cli/*, downloads)"
+    },
+    {
+      "id": "download-mode-decision",
+      "when": "end",
+      "what": "Decide whether and when to flip QUL_DOWNLOAD_MODE from sign_in to public in production (both modes are supported)"
+    },
+    {
+      "id": "publish-cli",
+      "when": "end",
+      "what": "Decide whether and when to publish cli/ externally (e.g. npm or GitHub Releases)"
+    }
+  ],
+  "stories": [
+    {
+      "id": "003-01",
+      "chunk": "A",
+      "title": "Spike S1: Raw Markdown docs (/docs/:key.md & Accept: text/markdown), cookie-free/CORS base & bin/gate base",
+      "description": "Protected existing-URL story answering integration spike S1 and establishing the cookie-free, edge-cacheable public endpoint base. Update bin/gate's RuboCop diff base from origin/qul-next to origin/main so every Sprint 003 chunk lints changed Ruby files cleanly. Add a shared cookie-free, session-skipping, wildcard GET/HEAD CORS base controller (following Catalog::PreviewsController: no session write, no XSRF cookie, no PaperTrail user, Cache-Control with public + s-maxage + stale-while-revalidate, ETag). Serve raw Markdown for every doc in app/views/docs/markdown via /docs/:key.md and Accept: text/markdown on /docs/:key without disturbing Inertia HTML pages, old ERB docs pages, partial-only keys, or XHR / Accept: */* help dialogs regardless of QUL_PAGE_GROUPS. Out of scope: /api/catalog/*.json (Chunk F) and /llms.txt, /AGENTS.md, /skill/SKILL.md (Chunk H).",
+      "deps": [],
+      "acceptanceCriteria": [
+        "GET /docs/:key.md and GET /docs/:key with Accept: text/markdown return 200 text/markdown with raw markdown, Cache-Control containing public and s-maxage, ETag (304 on matching If-None-Match), Access-Control-Allow-Origin: *, and no Set-Cookie header (even when the caller sends a session cookie) for every key in config/docs.yml, with both page_groups: %w[content] and page_groups: []. Evidence: request spec iterating DocsManifest.pages_in_order.",
+        "Existing HTML browser loads (Accept: text/html), Inertia visits (X-Inertia), XHR help dialogs (X-Requested-With: XMLHttpRequest), Accept: */* fetches, and partial-only keys (e.g. /docs/timestamp) keep their exact existing responses in both content page-group states; path traversal and unknown keys return 404. Evidence: request spec.",
+        "bin/gate's RuboCop step diffs against origin/main and passes on the branch; Spike S1 answer (or fallback /api/catalog/docs/:key.md) is recorded in the handoff."
+      ],
+      "difficulty": "high",
+      "needsOwner": [
+        "worktree-env"
+      ],
+      "passes": false,
+      "notes": "Protected surface (existing public URL /docs/:key). In config/routes.rb, the Inertia /docs/:key route sets format: false and Content::DocsRequest requires Accept to include text/html (or X-Inertia), whereas the old `get 'docs/:key'` accepts formats. Place Sprint 003's agent-native routes in one dedicated block ABOVE `constraints(PageGroups.constraint(:content))` (matching `.md` extension and a lightweight Accept: text/markdown constraint that rejects text/html and XHR) so it works regardless of QUL_PAGE_GROUPS and avoids merge conflicts with origin/qiraat/*. Resolve only safe slugs inside DocsPageService::DOCS_DIR. See Catalog::PreviewsController for the proven cookie-free caching setup."
+    },
+    {
+      "id": "003-02",
+      "chunk": "B",
+      "title": "Protected CMS migrations (versioning, changelog release metadata, CLI auth tables) & Spike S3 backfill",
+      "description": "Protected-surface-only PR holding all Sprint 003 CMS database migrations and the idempotent file-versioning backfill (answering integration spike S3), with zero auth controllers, zero UI, and zero QulQuranRecord or ApiClient edits. Add reversible CMS migrations for: (1) downloadable_files versioning columns (sha256:string, file_version:integer default 1 null:false, schema_version:integer default 1 null:false, content_updated_at:datetime); (2) change_logs optional release metadata (to_version:integer, breaking:boolean default false null:false); (3) cli_tokens (user_id FK on_delete cascade, name, token_digest unique index, token_prefix, scopes string array default ['read'], last_used_at, expires_at, revoked_at, timestamps) and cli_authorization_codes (user_id FK on_delete cascade, code_digest unique index, code_challenge, code_challenge_method, redirect_uri, state, client_name, expires_at, consumed_at, timestamps). Implement the idempotent Catalog::FileVersionBackfill service and bin/rails catalog:backfill_file_versions task that hashes readable local blobs with SHA-256, sets content_updated_at from blob created_at (fallback file updated_at), leaves already-hashed rows untouched (0 changes on a second run), and handles unreachable remote qul_exports blobs on snapshot clones gracefully without failing. Out of scope: CliToken/CliAuthorizationCode domain/security logic (003-03), exporter changes (003-05).",
+      "deps": [],
+      "acceptanceCriteria": [
+        "CMS migrations apply cleanly on a fresh snapshot clone, roll back cleanly, re-apply cleanly, touch zero QulQuranRecord tables and leave ApiClient untouched; git diff db/schema.rb contains only this story's columns, tables, indexes and version line. Evidence: migrate/rollback/migrate output and git diff db/schema.rb in handoff.",
+        "On local disk blobs, Catalog::FileVersionBackfill computes exact SHA-256 digests matching Digest::SHA256.file, sets content_updated_at, and changes 0 rows on a second run; on unreachable remote qul_exports blobs (snapshot clone rows), it completes without raising, sets content_updated_at when blank, leaves sha256 nil for online production backfill, enqueues 0 jobs, leaves download counters untouched, and reports exact counts. Evidence: RSpec service specs + fresh-clone replay log.",
+        "Handoff records Spike S3's answer and the exact production backfill command and runbook expectations."
+      ],
+      "difficulty": "high",
+      "needsOwner": [
+        "worktree-env"
+      ],
+      "passes": false,
+      "notes": "Protected surface (db/migrate/, db/schema.rb, lib/tasks/). Never run db:reset/db:prepare/maintain_test_schema! against the snapshot; use bin/snapshot-clones and commit only your own lines of db/schema.rb. See lib/tasks/storage.rake for how this repo safely inspects local vs S3 Active Storage services. Keep this chunk strictly to migrations, minimal ActiveRecord table declarations if needed, and the backfill task so maintainers get one clean migration PR."
+    },
+    {
+      "id": "003-03",
+      "chunk": "C",
+      "title": "Spike S2: CLI auth models, always-on /cli/authorize Inertia consent flow & /api/cli/* endpoints",
+      "description": "Answer integration spike S2 with the complete browser-to-CLI authentication flow, working regardless of QUL_PAGE_GROUPS. Build CliToken and CliAuthorizationCode (ApplicationRecord, zero Sidekiq/ActiveJob calls) with SHA-256 digest hashing (plaintext returned once, never stored), constant-time PKCE S256 verification, atomic single-use code consumption (5-min TTL), strict loopback-only redirect_uri validation (http://127.0.0.1:<port>/callback and http://localhost:<port>/callback, or explicit manual mode), DB-backed per-user caps (active tokens cap e.g. 20, hourly auth-code cap e.g. 30), and scopes defaulting to ['read'] (no scope-filtering ceremony in v1). Add always-on routes outside PageGroups: GET/POST /cli/authorize (Cli::AuthorizationsController + SSR-safe Inertia AuthorizePage.tsx) redirecting signed-out users through Devise (/users/sign_in?user_return_to=<fullpath>) and back to consent, then issuing a single-use code to the validated loopback callback (allow_other_host: true) or showing a copyable code in manual mode (mode=manual); plus CSRF-exempt, cookie-free JSON endpoints POST /api/cli/token (1-line Rails 8 rate_limit with explicit store so 429 is provable without Redis), GET /api/cli/me (user summary, token prefix, DownloadMode.current), and DELETE /api/cli/token (Bearer self-revocation). Out of scope: DownloadsController (003-04) and /profile/edit UI (003-11).",
+      "deps": [
+        "003-02"
+      ],
+      "acceptanceCriteria": [
+        "Model specs prove: CliToken.issue! stores only SHA-256 digest and non-secret prefix, authenticates active tokens, rejects revoked/expired/unknown tokens, enforces the per-user active token cap; CliAuthorizationCode enforces 5-min TTL, PKCE S256 matching, atomic single-use consume! (replay fails), hourly per-user cap, and rejects every non-loopback redirect_uri (off-site hosts, non-http schemes, wrong paths, userinfo tricks) while accepting http://127.0.0.1:<port>/callback and http://localhost:<port>/callback. Evidence: RSpec model specs.",
+        "End-to-end request specs prove (with page_groups: [] and all groups on): signed-out GET /cli/authorize -> Devise sign-in -> returns to /cli/authorize -> POST /cli/authorize redirects to loopback callback with code+state -> POST /api/cli/token exchanges code+code_verifier for plaintext token -> GET /api/cli/me returns 200 with user summary and download_mode -> DELETE /api/cli/token revokes it -> subsequent GET /api/cli/me returns 401. Manual mode renders copyable code and exchanges cleanly. Wrong code_verifier, replayed code, expired code and non-loopback redirect_uri fail; excessive POST /api/cli/token calls return 429; zero Set-Cookie headers on /api/cli/* and zero ActiveJob/Sidekiq jobs enqueued. Evidence: request specs.",
+        "AuthorizePage.tsx passes Vitest component + SSR render tests (`*.ssr.test.tsx`) and `bin/rails typelizer:check` is clean; Spike S2 answers are recorded in the handoff."
+      ],
+      "difficulty": "high",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Keep /cli/authorize and /api/cli/* outside PageGroups constraints. Remember config/initializers/hosts.rb allows 'localhost' for Rails itself; redirect out to http://127.0.0.1:<port>/callback with allow_other_host: true ONLY after CliAuthorizationCode validates the loopback URI. Keep rate_limit a single lean controller declaration with `store: Rails.env.production? ? Rails.cache : ActiveSupport::Cache::MemoryStore.new` (no custom wrapper class). Use ActiveSupport::SecurityUtils.secure_compare for PKCE verification and atomic UPDATE ... WHERE consumed_at IS NULL AND expires_at > NOW() for single-use consumption. Add route helper in config/initializers/typelizer.rb if AuthorizePage needs one."
+    },
+    {
+      "id": "003-04",
+      "chunk": "D",
+      "title": "Protected download URLs: Dual-mode Catalog::DownloadsController with Bearer auth & JSON 401",
+      "description": "Isolated protected-surface PR updating Catalog::DownloadsController (covering both /resources/:type/:slug/download/:file_id and /resources/:type/:token/download) so Bearer CLI auth and anonymous downloads work cleanly whether QUL_DOWNLOAD_MODE is sign_in or public. Authenticate Authorization: Bearer <token> via CliToken.authenticate (updating last_used_at via update_column, writing no session or cookie). Enforce: (1) an invalid, expired, or revoked Bearer token ALWAYS returns structured JSON 401 in both sign_in and public modes (never silently degrades to anonymous); (2) a valid Bearer token acts as that user in both modes, enforces ResourcePage.download_allowed? (403 for non-admins on restricted resources, JSON for CLI/JSON clients), increments user_downloads and download_count (not on HEAD), and redirects to the file storage URL; (3) in sign_in mode without auth, browser requests keep the existing Devise redirect while non-browser/CLI requests (Accept: application/json or X-QUL-Client header) receive a structured JSON 401 naming qul auth login, /cli/authorize and QUL_TOKEN; (4) in public mode without auth, anonymous downloads keep succeeding cookie-free and incrementing anonymous_download_count.",
+      "deps": [
+        "003-03"
+      ],
+      "acceptanceCriteria": [
+        "Request spec matrix covers both download routes across download_mode: 'sign_in' and download_mode: 'public': valid Bearer succeeds, updates last_used_at, increments user_downloads/download_count (0 on HEAD), sets no Set-Cookie; revoked/invalid Bearer returns JSON 401 in both modes; restricted resource returns 403 for non-admin Bearer and anonymous in both modes and succeeds for admin Bearer. Evidence: spec/requests/catalog/downloads_spec.rb.",
+        "In sign_in mode without auth: browser Accept: text/html keeps exact Devise sign-in redirect; CLI/JSON request (Accept: application/json or X-QUL-Client) returns 401 application/json with error code, download_mode: 'sign_in', authorize_url and login guidance. Evidence: request spec.",
+        "In public mode without auth: anonymous GET keeps returning 302 to storage URL, increments anonymous_download_count only, and sets no Set-Cookie header; zero Sidekiq jobs enqueued. Evidence: existing + new request specs."
+      ],
+      "difficulty": "high",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Protected surface (existing public download URLs). Keep all existing spec/requests/catalog/downloads_spec.rb assertions green. When an Authorization: Bearer header is present, skip session writes (`request.session_options[:skip] = true`) and do not fall back to Warden session auth if Bearer authentication fails."
+    },
+    {
+      "id": "003-05",
+      "chunk": "E",
+      "title": "Deterministic ZIP exports, content-hashed file_version bumping & ActiveAdmin release fields",
+      "description": "Isolated PR (minimizing conflict surface with unmerged origin/qiraat/*) making Exporter::DownloadableResources produce deterministic ZIP archives and version DownloadableFile rows by SHA-256 content diff (mirroring ExportedAssetVersioning), and exposing the new optional release metadata fields in ActiveAdmin so editors can maintain them. Normalize entry sort order and fixed DOS timestamps inside Exporter::DownloadableResources#zip so identical source files produce byte-identical archives across runs. In create_download_file, compute Digest::SHA256.file(zipped).hexdigest: when an existing DownloadableFile already has the same sha256 and an attached blob, skip re-attaching and leave file_version and content_updated_at unchanged; when new or bytes differ, attach the new archive, set sha256 and content_updated_at, and set file_version = 1 (new/unversioned) or previous file_version + 1 (changed bytes). Expose schema_version on ActiveAdmin DownloadableFile (app/admin/downloads/downloadable_file.rb) and to_version + breaking on ActiveAdmin ChangeLog so breaking schema changes can actually be marked by editors.",
+      "deps": [
+        "003-02"
+      ],
+      "acceptanceCriteria": [
+        "Exporting identical content twice at different wall-clock times produces byte-identical ZIP files with identical SHA-256 digests, skips re-attaching on the second run, and leaves file_version and content_updated_at unchanged. Evidence: RSpec spec on Exporter::DownloadableResources using temp files and local/test Active Storage disk service.",
+        "Modifying exported content and re-running create_download_file updates sha256 to match Digest::SHA256.file(zip_path).hexdigest, increments file_version by 1, updates content_updated_at, and attaches the new archive. Evidence: RSpec spec.",
+        "Git diff in lib/exporter/downloadable_resources.rb is localized to create_download_file and zip; ActiveAdmin DownloadableFile permits/displays schema_version (and read-only file_version/sha256) and ActiveAdmin ChangeLog permits/displays to_version and breaking. Evidence: RSpec or ActiveAdmin controller/resource check."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "In rubyzip, set fixed Zip::DOSTime.utc(2020, 1, 1, 0, 0, 0) on entries and sort directory paths lexicographically before adding to the ZIP. Attach with metadata: { analyzed: true } so running outside test never enqueues ActiveStorage::AnalyzeJob. Do not edit individual resource export methods in lib/exporter/downloadable_resources.rb."
+    },
+    {
+      "id": "003-06",
+      "chunk": "F",
+      "title": "Edge-cached catalog index, resource detail, kits & guided setup JSON endpoints",
+      "description": "Implement the public, read-only, cookie-free JSON catalog endpoints built on the base controller from 003-01 and existing domain services (Catalog::SearchQuery, Catalog::ResourcePage, Catalog::Derived, Catalog::FormatDoc, Kits, GuidedSetup): GET /api/catalog/index.json (all published resources across all 14 types with slug, type, name, summary, languages, script_family, rendering, status, superseded_by, formats, requires/pairs_with slugs, licence name, restricted, latest_file_version, updated_on), GET /api/catalog/resources/:type/:slug.json (resource metadata, published files with id, name, filename, format, file_type, file_version, schema_version, byte_size, sha256, md5, content_updated_at, download_url omitted when restricted, works_with groups, licence details, parsed FormatDoc schemas + code sample, guide_url pointing to /docs/:key.md, resource changelog entries including to_version and breaking), GET /api/catalog/kits.json (resolved published items + requires + guided setup answers), and GET /api/catalog/setup.json (GuidedSetup goals, platforms + preferred formats, features, scripts, needs, and live catalog languages). Key ETags on Catalog::Derived.fingerprint plus file version/SHA-256 and changelog freshness, explicitly excluding download_count and anonymous_download_count. Out of scope: /api/catalog/manifest.json (003-07).",
+      "deps": [
+        "003-01",
+        "003-02"
+      ],
+      "acceptanceCriteria": [
+        "All four endpoints return 200 application/json with Cache-Control (public, s-maxage, stale-while-revalidate), ETag (304 on matching If-None-Match), Access-Control-Allow-Origin: *, and zero Set-Cookie headers regardless of QUL_PAGE_GROUPS. Evidence: request specs.",
+        "index.json covers all 14 published resource types, excludes unpublished resources, marks restricted resources restricted: true, and runs with a bounded query count (no N+1 across resources). Evidence: request spec asserting query count and coverage.",
+        "resources/:type/:slug.json omits download_url on restricted resources, returns 404 for unpublished resources or wrong type, includes FormatDoc schemas/sample when present, guide_url pointing to /docs/:key.md, and changelog to_version/breaking fields; incrementing download_count or anonymous_download_count leaves ETag unchanged, while changing file_version or sha256 rotates ETag. Evidence: request specs."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Reuse Catalog::Derived, Catalog::SearchQuery, Catalog::ResourcePage, Catalog::FormatDoc, Kits and GuidedSetup directly; preload CMS and QulQuranRecord rows in separate queries (never SQL join across databases). Use canonical download_url paths (`/resources/:type/:slug/download/:file_id`) and pin the exact JSON field shapes in the handoff for Chunk G's CLI."
+    },
+    {
+      "id": "003-07",
+      "chunk": "F",
+      "title": "Compact edge-cached download manifest JSON endpoint (/api/catalog/manifest.json)",
+      "description": "Implement GET /api/catalog/manifest.json (full published manifest) with optional ?slugs=a,b,c filtering (capped to a safe maximum, unknown/unpublished slugs ignored cleanly) for single-request qul.lock update diffs. Top-level envelope includes manifest_version: 1 and resources keyed by slug, each carrying: type, name, status, superseded_by (slug or null), restricted, requires (array of slugs), files (per published file: id, format, file_type, filename, file_version, schema_version, sha256, md5, byte_size, content_updated_at, download_url omitted when restricted), and recent published changelog summaries (id, title, excerpt, date, to_version, breaking). Cookie-free, wildcard CORS, Cache-Control with s-maxage, ETag keyed on catalog + file versions + changelogs (excluding download counters), bounded query count.",
+      "deps": [
+        "003-06"
+      ],
+      "acceptanceCriteria": [
+        "GET /api/catalog/manifest.json returns all published resources keyed by slug with bounded query count, public s-maxage Cache-Control, ETag (304 on If-None-Match), Access-Control-Allow-Origin: *, and no Set-Cookie; restricted resources omit download_url and unpublished resources are absent. Evidence: request specs.",
+        "GET /api/catalog/manifest.json?slugs=a,b returns only the requested published slugs deterministically, ignoring unknown/unpublished slugs and capping oversized slug lists safely. Evidence: request specs.",
+        "Bumping a file's file_version/sha256 or publishing a ChangeLog rotates the manifest ETag and updates the entry immediately, while incrementing download counters leaves the ETag unchanged. Evidence: request spec."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Pin the exact manifest JSON schema in the handoff so 003-09 (`qul check` / `qul update`) matches it verbatim. Avoid wall-clock timestamps in the body (or derive from max content_updated_at/updated_at) so identical responses keep a stable ETag."
+    },
+    {
+      "id": "003-08",
+      "chunk": "G",
+      "title": "cli/ zero-dep Node 24 ESM scaffold, .dockerignore, qul auth & qul search + CI/gate wiring",
+      "description": "Create the standalone zero-dependency Node 24 ESM CLI package under cli/ (`cli/package.json` with `type: module`, `bin: { qul: ./bin/qul.mjs }`, zero runtime dependencies) and exclude `cli` from the Rails production image via `.dockerignore`. Implement credential storage (`~/.config/qul/credentials.json` with 0600 perms, overridable via `QUL_CONFIG_DIR`, `QUL_TOKEN`, `QUL_BASE_URL`), PKCE S256 + `state` generation, `qul auth login` (ephemeral `127.0.0.1:0` loopback callback + `--manual` headless/SSH fallback), `qul auth status` (`GET /api/cli/me`), `qul auth logout` (`DELETE /api/cli/token` + remove local credentials), and `qul search [query]` (`--type`, `--language`, `--format`, `--script`, `--json`, reading `/api/catalog/index.json`). Wire `node --test cli/test/*.test.mjs` into both `bin/gate` and `.github/workflows/qul-next.yml`. Out of scope: `qul add`, `qul.lock`, `qul check`, `qul update` (003-09).",
+      "deps": [
+        "003-03",
+        "003-06"
+      ],
+      "acceptanceCriteria": [
+        "cli/package.json declares zero runtime dependencies and runs cleanly under Node 24 (`node cli/bin/qul.mjs --help`); `.dockerignore` excludes `cli`. Evidence: file check + `node --test cli/test/*.test.mjs`.",
+        "Automated tests against a local HTTP server prove: `qul auth login` completes PKCE loopback callback and writes 0600 credentials; mismatched `state` is rejected; `qul auth login --manual` completes without binding a port; `QUL_TOKEN` overrides stored credentials in `qul auth status`; `qul auth logout` revokes on server and deletes local credentials; `qul search` filters by query, type, language, format and script and outputs valid JSON under `--json`. Evidence: `node --test` output.",
+        "`bin/gate` and `.github/workflows/qul-next.yml` include `node --test cli/test/*.test.mjs` and pass with zero extra dependencies."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Use only Node built-ins (`node:http`, `node:crypto`, `node:fs/promises`, `node:path`, `node:os`, `node:readline/promises`, `node:zlib`, `node:test`, `node:assert/strict`, global `fetch`). Never auto-open a browser when `QUL_NO_OPEN=1` or non-TTY. Send `X-QUL-Client: qul-cli/<version>` header on requests so QUL's download route always recognizes CLI requests and returns JSON 401 when auth is required."
+    },
+    {
+      "id": "003-09",
+      "chunk": "G",
+      "title": "qul.lock v1, qul add (kits, requires, dual-mode, SHA-256, pure-JS ZIP extract), qul check & qul update",
+      "description": "Implement the canonical `qul.lock` v1 schema and the download/update commands in `cli/`. `qul add <slug-or-kit>` (`--kit`, `--format`, `--dir`, `--extract`, `--yes`) resolves starter kits via `/api/catalog/kits.json`, resolves transitive `requires` dependencies (cycle-safe), warns on `superseded` resources naming `superseded_by`, refuses `restricted` resources cleanly, downloads in both `public` (anonymous) and `sign_in` (Bearer token; actionable `qul auth login` / `QUL_TOKEN` message on JSON 401) modes while stripping `Authorization` on cross-origin storage redirects, verifies downloaded bytes against expected `sha256` (deleting temp file and exiting non-zero on mismatch), optionally extracts ZIP archives via a pure-JS `node:zlib` extractor with zip-slip path-traversal protection, and writes deterministic `qul.lock` v1 (`version: 1`, `qul_base_url`, `resources` keyed by slug with `type`, `format`, `file_type`, `file_id`, `file_version`, `schema_version`, `sha256`, `byte_size`, `local_path`, `extracted`, `licence`, `updated_at`). `qul check` (`--json`, `--exit-code`) diffs `qul.lock` against `/api/catalog/manifest.json?slugs=...` separating up-to-date, safe content updates, breaking updates (`schema_version` bump or `breaking: true` changelog), and `superseded_by` notices. `qul update [slugs...]` (`--allow-breaking`) applies safe updates by default, refuses breaking updates without `--allow-breaking`, verifies SHA-256, re-extracts when `extracted: true`, and atomically updates `qul.lock`.",
+      "deps": [
+        "003-04",
+        "003-07",
+        "003-08"
+      ],
+      "acceptanceCriteria": [
+        "`qul add` resolves a kit and transitive `requires`, warns on `superseded` with `superseded_by`, rejects `restricted`, succeeds in both anonymous (`public`) and Bearer (`sign_in`) modes, strips `Authorization` header on cross-origin redirect targets, prints auth guidance on JSON 401, verifies SHA-256 (failing and leaving no corrupt file on mismatch), extracts Store/Deflate ZIPs while rejecting `../` zip-slip entries, and writes validated `qul.lock` v1. Evidence: `node --test` suite.",
+        "`qul check` accurately classifies up-to-date, safe update, breaking update (schema_version or breaking changelog), and superseded resources in human and `--json` output, and exits non-zero when updates exist under `--exit-code`. Evidence: `node --test` suite.",
+        "`qul update` applies safe updates, skips breaking updates unless `--allow-breaking` is passed, verifies SHA-256, re-extracts when previously extracted, updates `qul.lock`, and a second `qul check` reports 0 updates. Evidence: `node --test` suite; exact CLI command syntax and `qul.lock` v1 schema pinned in handoff for 003-10 and 003-11."
+      ],
+      "difficulty": "high",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Stream downloads to a temp file while hashing with `crypto.createHash('sha256')`, verify digest, then atomically rename into place. Never forward `Authorization` across origins when following the 302 redirect from `/resources/:type/:slug/download/:file_id` to storage URLs. Pure-JS ZIP reader should support standard local/central headers with Store (method 0) and Deflate (method 8 via `zlib.inflateRawSync`) and strictly normalize/verify every entry path stays inside the destination directory."
+    },
+    {
+      "id": "003-10",
+      "chunk": "H",
+      "title": "Root discovery files (/llms.txt, /AGENTS.md), updated api.md & hosted official /skill/SKILL.md",
+      "description": "Publish QUL's machine-readable discovery documents and official agent skill now that every endpoint, route, CLI command and `qul.lock` v1 contract exists on the branch. Serve `GET /llms.txt`, `GET /AGENTS.md`, and `GET /skill/SKILL.md` (cookie-free, edge-cached with `s-maxage` and `ETag`, wildcard CORS `*`, regardless of `QUL_PAGE_GROUPS`). Generate `/llms.txt` and `/AGENTS.md` from one server-side service reading live `config/docs.yml`, `config/kits.yml`, and `Catalog::Taxonomy`, steering builders to download-and-self-host rather than live `/api/v1`. Store the official `SKILL.md` in a tracked repo file (e.g. `config/agent/SKILL.md`, NOT gitignored `/docs/`) covering: repo inspection & platform/format inference, `qul.lock` check, asking only missing `GuidedSetup` questions, resolving transitive `requires` & avoiding `superseded` resources, confirming sizes/licences, dual-mode download handling (`sign_in` via `qul auth login` / `QUL_TOKEN` and `public` via direct download + SHA-256), reading per-resource schema JSON and `/docs/:key.md` tutorials before generating integration code, and safe vs breaking update checks. Update `app/views/docs/markdown/api.md` and `config/docs.yml` to document the download-first agent workflow alongside the existing REST API coming-soon notice; confirm `public/robots.txt` still disallows download URLs while allowing discovery and catalog JSON.",
+      "deps": [
+        "003-01",
+        "003-03",
+        "003-07",
+        "003-09"
+      ],
+      "acceptanceCriteria": [
+        "GET /llms.txt, GET /AGENTS.md and GET /skill/SKILL.md return 200 (text/plain or text/markdown) with Cache-Control (public, s-maxage), ETag, Access-Control-Allow-Origin: *, and zero Set-Cookie headers in both `page_groups: []` and all groups on. Evidence: request specs.",
+        "Automated spec verifies every `/api/...`, `/docs/...`, `/cli/...` and `/skill/...` route path referenced in `/llms.txt`, `/AGENTS.md` and `/skill/SKILL.md` resolves against live `Rails.application.routes`, and that `/skill/SKILL.md` YAML frontmatter, `qul` CLI commands/flags and `qul.lock` v1 fields match 003-08/003-09. Evidence: request/unit specs.",
+        "`app/views/docs/markdown/api.md` renders cleanly in HTML (`/docs/api`) and raw Markdown (`/docs/api.md`) and passes existing docs parity specs; `public/robots.txt` continues to pass `spec/requests/catalog/downloads_spec.rb` while allowing `/llms.txt`, `/AGENTS.md`, `/skill/SKILL.md` and `/api/catalog/`."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Root `/docs/` is gitignored (sprint 001 lessons.md), so store `SKILL.md` in `config/agent/SKILL.md`. Keep `/llms.txt` and `/AGENTS.md` backed by one `AgentDiscovery` service so there is no duplicated copy. Keep `/api/v1` untouched and describe policies neutrally without referencing live-site weaknesses."
+    },
+    {
+      "id": "003-11",
+      "chunk": "H",
+      "title": "Frontend UI: /profile/edit CLI token management & Use with an AI agent component",
+      "description": "Ship all remaining Sprint 003 React/Inertia UI surfaces in one cohesive frontend story: (1) On `/profile/edit` (`Account::ProfilesController#edit`, `app/frontend/pages/account/SettingsPage.tsx`, inside the `account` page group), list the signed-in user's active CLI tokens (name, non-secret `token_prefix`, created date, last-used date, expiry) with one-click Revoke backed by `DELETE /profile/cli_tokens/:id` (ownership-scoped, inside `PageGroups.constraint(:account)`), leaving old ERB `profiles/edit` completely untouched; (2) Add a compact, accessible 'Use with an AI agent' component (`app/frontend/components/qul/agent-prompt.tsx`, registered in `app/frontend/test/kit.tsx` for SSR + hydration tests) letting developers copy a ready-to-paste prompt (referencing `/skill/SKILL.md`) or the exact `qul add` CLI command from 003-09 on the three PRD pages: `/resources/:type/:slug` (`ResourcePage.tsx` sidebar; omitted or view-only note for restricted resources), `/kits/:key` (`KitPage.tsx` sidebar), and `/start` (`SetupPage.tsx`).",
+      "deps": [
+        "003-03",
+        "003-09",
+        "003-10"
+      ],
+      "acceptanceCriteria": [
+        "With `account` page group on, `GET /profile/edit` includes only the signed-in user's active CLI tokens (never `token_digest` or plaintext), `DELETE /profile/cli_tokens/:id` revokes the user's own token (subsequent Bearer requests return 401) and returns 404 for another user's token; with `account` off, `DELETE /profile/cli_tokens/:id` returns 404 and old ERB `/profile/edit` is untouched. Evidence: request specs.",
+        "`AgentPrompt` passes SSR and hydration tests in `kit.ssr.test.tsx` and `kit.test.tsx`; Vitest component + SSR tests for `SettingsPage`, `ResourcePage`, `KitPage` and `SetupPage` prove token revocation UI, tailored prompts/CLI commands matching 003-09 syntax, and that restricted resources do not advertise a downloadable `qul add` command. Evidence: Vitest output and clean `bin/rails typelizer:check`."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Do not edit `app/controllers/profiles_controller.rb` or `app/views/profiles/*.html.erb` (protected surface). Reuse existing Mizan primitives (`CopyButton`, `Button`, `Card`). Register every new export in `app/frontend/test/kit.tsx` and add `DELETE /profile/cli_tokens/:id` to `config/initializers/typelizer.rb`."
+    },
+    {
+      "id": "003-12",
+      "chunk": "H",
+      "title": "Playwright browser verification for CLI auth UI, token revocation & agent UI affordances",
+      "description": "Add a real-backend Playwright browser spec (`spec/browser/agent-native.spec.ts`) at desktop (1280px) and phone (Pixel 7) widths against development Rails clones verifying every new UI surface from Chunks C and H: (1) `/cli/authorize` signed-out redirect through Devise -> consent screen -> Approve (manual code display & loopback redirect) and Cancel; (2) `/profile/edit` active CLI token listing and one-click revocation; (3) 'Use with an AI agent' rendering (zero layout overflow) and copy actions on `/resources/:type/:slug`, `/kits/:key`, and `/start`. Confirm existing `docs.spec.ts` and `shell.spec.ts` remain green.",
+      "deps": [
+        "003-11"
+      ],
+      "acceptanceCriteria": [
+        "`spec/browser/agent-native.spec.ts` passes at both desktop (1280px) and phone widths against real Rails (`real backend` provenance), covering `/cli/authorize` sign-in return + approve + cancel, `/profile/edit` token list + revoke, and 'Use with an AI agent' copy actions on `/resources/:type/:slug`, `/kits/:key` and `/start`. Evidence: Playwright output.",
+        "`spec/browser/docs.spec.ts` and `spec/browser/shell.spec.ts` pass at both widths with zero regressions. Evidence: Playwright output."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Follow AGENTS.md browser test conventions (`spec/browser/support/test.ts`, no `page.route`). For `/cli/authorize` loopback testing inside Playwright, bind an ephemeral local `127.0.0.1:0` server in the test or verify both `mode=manual` copyable code and loopback redirect target cleanly."
+    },
+    {
+      "id": "003-13",
+      "chunk": "I",
+      "title": "End-to-end runtime validation (VALIDATION.md)",
+      "description": "Prove every sprint exit criterion end-to-end on fresh scratch snapshot clones and the locally built `linux/amd64` production Docker image (Sidekiq disabled, no SMTP, no master key) and record all captured evidence in `sprints/003-agent-native-qul/VALIDATION.md` (public-repo safe: counts, statuses, headers and timings only; no production user/download/admin rows, credentials or site weaknesses). Cover: (1) dual-mode download matrix in `QUL_DOWNLOAD_MODE=sign_in` AND `QUL_DOWNLOAD_MODE=public` (browser redirect, CLI JSON 401, localhost-callback login, `--manual` + `QUL_TOKEN` headless fallback, Bearer download + `user_downloads`, revocation -> 401, public anonymous cookie-free download + `anonymous_download_count`, restricted 403 in both modes); (2) full `qul` CLI + `qul.lock` lifecycle against live local Rails with real local disk blobs (`auth login`, `search`, `add` kit with `requires`, `check` 0 changes, simulated unchanged re-export + modified re-export, `check` detects update + changelog, `update` verifies SHA-256 and updates `qul.lock`); (3) discovery & docs parity across `/llms.txt`, `/AGENTS.md`, `/skill/SKILL.md`, `/api/catalog/*.json`, and every key in `config/docs.yml` as `.md` and `Accept: text/markdown` while preserving HTML and XHR/`*/*` fragments; (4) data replay on fresh clones (migrate, backfill run 1, backfill run 2 -> 0 changes, rollback, re-migrate); (5) `linux/amd64` Docker image smoke check (confirming `cli/` is absent from the image, SSR renders agent UI, new routes return 200, zero Redis/Sidekiq keys) + full Playwright suite at both widths + full `bin/gate`.",
+      "deps": [
+        "003-05",
+        "003-09",
+        "003-12"
+      ],
+      "acceptanceCriteria": [
+        "`sprints/003-agent-native-qul/VALIDATION.md` exists and captures pass evidence for all five validation suites (dual-mode matrix, live CLI + `qul.lock` lifecycle, discovery & docs parity, fresh-clone migration + backfill replay, `linux/amd64` production image + SSR + zero Redis/Sidekiq keys).",
+        "Full `bin/gate` (standalone tests, RuboCop against origin/main, `typelizer:check`, `yarn typecheck`, ESLint, Prettier, Vite SSR build, RSpec, Vitest, `node --test cli/test/*.test.mjs`) and Playwright browser suite pass with 0 failures; `VALIDATION.md` contains zero production data, credentials or weaknesses of the running site."
+      ],
+      "difficulty": "high",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add` and `qul update` download real bytes and verify SHA-256 end to end."
+    },
+    {
+      "id": "003-14",
+      "chunk": "I",
+      "title": "Docs, glossary, Cloudflare recipe & lessons write-back",
+      "description": "Bring every affected repository doc into alignment with shipped Sprint 003 reality and graduate durable cross-sprint lessons into `AGENTS.md`. Update `GLOSSARY.md` with the 7 new terms from PRD (`Catalog index`, `Download manifest`, `File version`, `Schema version`, `Lockfile (qul.lock)`, `CLI token`, `Agent skill (SKILL.md)`). Update `AGENTS.md` with: the new agent-native discovery/catalog/manifest endpoints and cookie-free CORS rules, the dual-mode Bearer auth and `/cli/authorize` conventions, the `cli/` package and `node --test cli/test/*.test.mjs` gate step, and the Cloudflare edge Cache Rule + Rate Limiting recipe (paths, `s-maxage`, rate-limit targets for `/api/v1/*`, `/api/catalog/*`, `/api/cli/*`, downloads) as a human deploy step. Verify `DECISIONS.md` matches shipped behaviour and list all human-only deploy steps clearly in the handoff.",
+      "deps": [
+        "003-13"
+      ],
+      "acceptanceCriteria": [
+        "`GLOSSARY.md` defines all 7 new terms in its existing bullet style; `AGENTS.md` documents the agent-native endpoints, CLI auth/download rules, `node --test cli/test/*.test.mjs` narrow check, and Cloudflare cache/rate-limit deploy recipe without naming live-site weaknesses or credentials. Evidence: git diff of GLOSSARY.md and AGENTS.md.",
+        "`DECISIONS.md` matches shipped Sprint 003 reality (any deviation updated) and cross-sprint entries in `sprints/003-agent-native-qul/lessons.md` are graduated into `AGENTS.md`. Evidence: git diff + final handoff listing all five end-of-sprint owner steps."
+      ],
+      "difficulty": "low",
+      "needsOwner": [],
+      "passes": false,
+      "notes": "Exact target files: `GLOSSARY.md` (append the 7 definitions from `sprints/003-agent-native-qul/PRD.md` ## Terms), `AGENTS.md` (add `node --test cli/test/*.test.mjs` under Quality gate narrow checks; update the Downloads section with Bearer auth & JSON 401; add an `Agent-native surface & CLI` section covering `/llms.txt`, `/AGENTS.md`, `/skill/SKILL.md`, `/docs/:key.md`, `/api/catalog/*`, `/cli/authorize`, `/api/cli/*`, `cli/` and the Cloudflare edge Cache/Rate-Limit rules for `/api/v1/*`, `/api/catalog/*`, `/api/cli/*` and `/resources/*/*/download`), `DECISIONS.md` (verify the 4 Sprint 003 ADRs match what shipped). Check `git status` and `bin/gate` stay clean and `main` is untouched."
+    }
+  ],
+  "interviewSummary": {
+    "scopeChanges": "None beyond PRD. Ratified five design forks: (1) standalone zero-dep Node 24 ESM CLI in cli/ excluded from Docker image via .dockerignore with pure-JS zlib ZIP extraction; (2) deterministic ZIP entry order and timestamps in Exporter::DownloadableResources#zip so one archive SHA-256 drives both file_version and download integrity; (3) DB-backed per-user caps + 1-line Rails 8 rate_limit with explicit store on token exchange + documented Cloudflare edge rate-limit recipe (no rack-attack gem); (4) always-on Inertia /cli/authorize consent screen, /profile/edit token management under account group, Bearer self-revoke DELETE /api/cli/token regardless of page groups, old ERB profile untouched; (5) wildcard GET/HEAD CORS on cookie-free discovery/catalog/markdown endpoints and bin/gate RuboCop base updated to origin/main.",
+    "risks": [
+      "Local snapshot clones lack remote qul_exports blob bytes; Spike S3 proves local disk SHA-256 hashing and safe remote-blob skip, while the production backfill stays a human post-deploy step.",
+      "rubyzip deterministic timestamps must be verified across runs at different wall-clock times so unchanged re-exports never bump file_version.",
+      "Catalog and manifest ETags must exclude download_count and anonymous_download_count so downloads never bust Cloudflare edge caches.",
+      "Unmerged origin/qiraat/* touches config/routes.rb and lib/exporter/; keeping Sprint 003 routes in one block and isolating exporter edits into Chunk E minimizes conflict risk.",
+      "Pure-JS ZIP extraction in cli/ must guard against zip-slip path traversal and handle Store/Deflate archives cleanly; Bearer Authorization headers must be stripped on cross-origin redirects to storage URLs."
+    ],
+    "decisions": [
+      "Applied Phase 4 review: cut 18 stories down to 14 across 9 single-outcome PR chunks (A-I) so every protected surface (existing /docs/:key in A, CMS migrations + backfill in B, existing DownloadsController in D) and the qiraat-overlapping exporter (E) each ship as their own isolated PR.",
+      "Applied Phase 4 review: dropped unrequested /docs.md, dropped half-built kits.json from 003-01 (all 5 /api/catalog/*.json endpoints now build once in Chunk F), trimmed unrequested SetupResultsPage from the agent UI story to match PRD (/start, /kits/:key, /resources/:type/:slug), moved CliToken/CliAuthorizationCode security logic out of the protected migration PR into Chunk C, and skipped scope-filtering ceremony for v1 (keeping scopes default ['read']).",
+      "Applied Phase 4 review: moved /llms.txt, /AGENTS.md, api.md and /skill/SKILL.md into Chunk H (003-10, merged from two stories) after routes and CLI exist, so route existence and CLI/qul.lock parity are genuinely verified against shipped code with zero broken deps.",
+      "Applied Phase 4 review partially on release metadata: kept PRD-required schema_version, change_logs.to_version, change_logs.breaking and --allow-breaking, and closed the reviewer's 'unwritable column' gap by exposing them in ActiveAdmin DownloadableFile and ChangeLog in 003-05.",
+      "Rejected Phase 4 suggestion to cut --extract pure-JS ZIP extraction and /AGENTS.md: both are explicit PRD outcomes and --extract pure-JS zlib was explicitly ratified by the owner in Phase 2; kept /AGENTS.md backed by the same AgentDiscovery service as /llms.txt so it adds negligible code.",
+      "Kept 1-line Rails 8 rate_limit with explicit MemoryStore/Rails.cache on POST /api/cli/token (owner-ratified in Phase 2) without a custom cache-store wrapper class."
+    ]
+  }
+}

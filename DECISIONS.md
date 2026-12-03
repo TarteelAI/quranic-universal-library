@@ -283,3 +283,66 @@ them is in [`AGENTS.md`](AGENTS.md).
   provider from settings, so it works on the current one as it is.
 - **Cost:** `R2Service` and `service: R2` keep a name that no longer says where files are, and
   neither does `amazon_s3`, which points at the storage endpoint, not AWS.
+
+## Sprint 003: Agent-native QUL
+
+### Agent-native QUL is download-first; no live ayah API v2 or MCP in v1
+
+- **Decision:** QUL's agent-native surface is built around discovery (`/llms.txt`, `/AGENTS.md`,
+  raw `/docs/:key.md`, edge-cached `/api/catalog/*.json` and `/api/catalog/manifest.json`),
+  versioned dataset downloads to self-host, an official `/skill/SKILL.md`, and a minimal `qul`
+  CLI with `qul.lock`. No live per-ayah REST API v2 and no MCP server ship in this sprint;
+  `/api/v1/*` remains unchanged and unpromoted for third-party app backends.
+- **Why:** Third-party apps querying live per-ayah endpoints would send production app traffic to
+  QUL's origin. Download-and-self-host fits QUL's existing catalog, formats, docs and storage model
+  while letting coding agents discover, verify and update datasets end to end.
+- **Cost:** Chat-only clients that require an MCP server wait for a thin follow-up wrapper over the
+  edge JSON, and apps needing live server-side ayah search must still index downloaded datasets
+  themselves.
+
+### CLI tokens and PKCE auth codes live in the CMS database, separate from `ApiClient`
+
+- **Decision:** CLI authentication uses new CMS-database (`ApplicationRecord`) tables
+  (`cli_tokens` and `cli_authorization_codes`) storing SHA-256 digests, PKCE `S256` challenges,
+  strict loopback-only `redirect_uri` validation (`http://127.0.0.1:<port>/callback` and
+  `http://localhost:<port>/callback`), an always-on Inertia `/cli/authorize` consent page, a
+  `--manual` / `QUL_TOKEN` fallback, and Bearer authentication on `Catalog::DownloadsController`
+  that works in both `QUL_DOWNLOAD_MODE=sign_in` and `QUL_DOWNLOAD_MODE=public`. In-app throttling
+  uses DB-backed per-user caps plus Rails 8 `rate_limit` with an explicit store on token exchange,
+  paired with Cloudflare edge rate-limit rules; zero ActiveJob/Sidekiq jobs are enqueued.
+  `ApiClient` (`QulQuranRecord`) is untouched.
+- **Why:** `ApiClient` lives in the Quran content database (never migrated) and enqueues Sidekiq
+  jobs; dev and test use `Rails.cache = null_store`, so DB caps and an explicit store stay locally
+  provable without Redis or new gems. Building the auth path regardless of `QUL_DOWNLOAD_MODE`
+  lets QUL toggle public downloads at deploy time and lays the foundation for future authenticated
+  CLI actions.
+- **Cost:** Two token models exist until legacy `ApiClient` is retired, and token revocation in the
+  browser lives on `/profile/edit` (`account` group) while `DELETE /api/cli/token` covers
+  revocation regardless of page groups.
+
+### Deterministic ZIP exports give `DownloadableFile` a single archive SHA-256
+
+- **Decision:** `Exporter::DownloadableResources#zip` normalizes ZIP entry sort order and
+  timestamps (fixed epoch) so identical source data produces identical archive bytes.
+  `create_download_file` hashes the resulting archive with SHA-256 and skips re-attaching (leaving
+  `file_version` unchanged) when the digest matches the existing `DownloadableFile`; otherwise it
+  attaches the new archive and increments `file_version`.
+- **Why:** `rubyzip` writes live file mtimes by default, which would bump `file_version` on every
+  unchanged re-export. Hashing the deterministic archive yields one `sha256` column that both
+  gates `file_version` increments and matches `sha256sum` on downloaded files.
+- **Cost:** Re-export determinism depends on normalized ZIP metadata, and offline local snapshot
+  clones cannot hash remote `qul_exports` blobs until the online backfill runs against production
+  storage.
+
+### The `qul` CLI is a standalone zero-dependency Node 24 ESM package in `cli/`
+
+- **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency ESM
+  Node package (`cli/package.json`, `cli/bin/qul.mjs`, `cli/src/`, tested with `node --test`),
+  using pure-JS `node:zlib` ZIP extraction and excluded from the Rails production image via
+  `.dockerignore`.
+- **Why:** Keeps the CLI independent of the monolith's root `package.json` and Yarn 1 resolutions,
+  keeps the Rails Docker image clean, and leaves `cli/` ready to publish cleanly when a human
+  decides to distribute it.
+- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip path
+  checks) and lives outside `app/frontend`'s TypeScript toolchain.
+

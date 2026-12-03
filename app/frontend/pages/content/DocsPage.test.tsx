@@ -110,6 +110,23 @@ describe('content/DocsPage', () => {
       expect((field() as HTMLInputElement).value).toBe('')
     })
 
+    it('asks again on the next focus after a failed request, even one that failed after blur', async () => {
+      let fail: () => void = () => {}
+      fetchMock.mockImplementationOnce(
+        () => new Promise<Response>((resolve) => (fail = () => resolve(new Response('', { status: 500 })))),
+      )
+      renderPage(DocsPage, { props: docsPageProps })
+
+      fireEvent.focus(field())
+      fireEvent.change(field(), { target: { value: 'sqlite' } })
+      fireEvent.blur(field())
+      await act(async () => fail())
+      fireEvent.focus(field())
+
+      await waitFor(() => expect(screen.getByRole('option').textContent).toBe('SQLite schemaDatasets'))
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
     it('says when nothing matches', async () => {
       renderPage(DocsPage, { props: docsPageProps })
 

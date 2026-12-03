@@ -245,7 +245,8 @@ function DocsNavLink({
 // At most this many docs pages are listed for a query.
 const SEARCH_LIMIT = 8
 
-// Search over the docs search index, which is fetched when the field first gets focus. A result
+// Search over the docs search index, which is fetched when the field first gets focus (and on a
+// later focus after a failed request). A result
 // opens its page, at the heading that matched when one did.
 function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
   const [wanted, setWanted] = useState(false)
@@ -297,7 +298,7 @@ function DocsSearch({ onNavigate }: { onNavigate?: () => void }) {
           className="ps-8"
           value={input}
           onFocus={() => setWanted(true)}
-          onBlur={() => failed && setWanted(false)}
+          onBlur={() => setWanted(false)}
           onChange={(event) => {
             setInput(event.target.value)
             setActive(0)

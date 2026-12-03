@@ -2,14 +2,15 @@
 
 Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 
-- **Page group**: a set of URLs that switch together between the old ERB pages and the new
-  Inertia pages. The groups are `home`, `catalog` (`/resources` and below), `apps`,
-  `content` (docs, FAQ, credits, the tools overview, the changelog), `start` (the guided setup
-  and kits), `requests` (resource requests) and `account` (the profile and account settings)
-  (`PageGroups` in `app/services/page_groups.rb`).
+- **Page group**: a set of URLs that the new Inertia pages serve together. The groups are
+  `home`, `catalog` (`/resources` and below), `apps`, `content` (docs, FAQ, credits, the tools
+  overview, the changelog), `start` (the guided setup and kits), `requests` (resource requests)
+  and `account` (the profile and account settings) (`PageGroups` in `app/services/page_groups.rb`).
+  `home`, `catalog`, `content` and `account` replace old ERB pages; `apps`, `start` and `requests`
+  are new and have no old page.
 - **Page group setting**: one deploy-time setting, `QUL_PAGE_GROUPS`, that lists the page groups
-  served by the new pages. A group that is not listed is served by the old views, which stay in
-  the code.
+  served by the new pages. When a group is not listed, its URLs are served by the old views, which
+  stay in the code, or are 404s for a group with no old page.
 - **Computed field**: a catalog field that no column holds: the display name, script family,
   rendering, status, replacement, the requires-link and the summary of a resource without one.
   It is computed from the catalog when a page is read (`Catalog::Derived`).
@@ -38,8 +39,9 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 - **Source details**: what a request says about where its resource comes from, asked by type
   (`ResourceRequest::DETAILS`): the author, book name, publisher and year of a written work, the
   licence, source files and a source link. For editors only.
-- **Position**: an app's place among the featured apps of the directory, set by a super admin in
-  the CMS. An app with a position is featured; one without is not.
+- **Position**: an app's place among the featured apps of the directory. An app with a position is
+  featured; one without is not. `bin/rails apps:import` copies the positions in `config/apps.yml`.
+  An app created in the CMS or sent from `/apps` has none until a super admin sets one in the CMS.
 - **App submission**: an `App` row a signed-in user sends from the form on `/apps`. It stays
   unpublished until an editor publishes it.
 - **Gated form**: a form only a signed-in user can send (`GatedForm`). A visitor who is not

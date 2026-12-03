@@ -17,7 +17,7 @@ const buttonVariants = cva(
         outline: 'border bg-card shadow-xs hover:border-foreground/25 hover:bg-accent',
         ghost: 'hover:bg-foreground/[0.05]',
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        link: 'h-auto px-0 text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground has-[>svg]:px-0',
+        link: 'text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground',
       },
       size: {
         default: 'h-10 px-4 has-[>svg]:px-3.5',
@@ -27,6 +27,8 @@ const buttonVariants = cva(
         'icon-sm': 'size-8 rounded-md',
       },
     },
+    // After the sizes, so a link keeps no height or padding of its own whatever its size.
+    compoundVariants: [{ variant: 'link', className: 'h-auto px-0 has-[>svg]:px-0' }],
     defaultVariants: { variant: 'default', size: 'default' },
   },
 )

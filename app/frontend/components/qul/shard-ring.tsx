@@ -51,7 +51,8 @@ function ShardRing({ className, fallbackSrc = '/shards.webp' }: ShardRingProps) 
     // Hydration renders with the server's value, so ask the browser itself.
     if (!supportsWebGL() || !root || !canvas) return
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let still = reducedMotion.matches
     let ring: ShardRingRenderer | null = null
     let loading: Promise<void> | null = null
     let disposed = false
@@ -91,11 +92,21 @@ function ShardRing({ className, fallbackSrc = '/shards.webp' }: ShardRingProps) 
       else if (visible) resume()
     }
     document.addEventListener('visibilitychange', onVisibility)
+    // The setting can change while the page is open.
+    const onMotionChange = () => {
+      still = reducedMotion.matches
+      if (!ring) return
+      setState(still ? 'still' : 'running')
+      if (still) ring.stop()
+      if (visible) resume()
+    }
+    reducedMotion.addEventListener('change', onMotionChange)
 
     return () => {
       disposed = true
       observer.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
+      reducedMotion.removeEventListener('change', onMotionChange)
       ring?.dispose()
     }
   }, [])

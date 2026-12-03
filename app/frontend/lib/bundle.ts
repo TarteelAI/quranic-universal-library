@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { toast } from 'sonner'
 
 import { catalogBundle } from '@/routes'
 import type { CatalogBundle, CatalogBundleItem } from '@/types/serializers'
@@ -69,9 +70,15 @@ function save(ids: number[]) {
   listeners.forEach((listener) => listener())
 }
 
+// A full bundle takes none of the ids and says so, rather than dropping some of them.
 export function addToBundle(ids: number[]) {
   const bundle = getSnapshot()
-  save([...bundle, ...ids.filter((id) => !bundle.includes(id))])
+  const added = ids.filter((id) => !bundle.includes(id))
+  if (bundle.length + added.length > BUNDLE_LIMIT) {
+    toast.error(`A bundle holds up to ${BUNDLE_LIMIT} resources. Remove some to add more.`, { id: 'bundle-full' })
+    return
+  }
+  save([...bundle, ...added])
 }
 
 export function removeFromBundle(id: number) {

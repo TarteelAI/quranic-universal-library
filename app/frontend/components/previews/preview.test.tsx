@@ -146,6 +146,45 @@ describe('Preview', () => {
       expect(nav.navigate).toHaveBeenLastCalledWith({ surah: 1 })
     })
 
+    it('steps back to the ayahs just before a shortened range, and jumps to the ayah typed', () => {
+      const nav = navigation()
+      const surah = { ...scriptPreview.surah, versesCount: 286 }
+      render(<Preview preview={{ ...scriptPreview, surah, from: 3, to: 4 }} navigation={nav} />)
+
+      fireEvent.click(screen.getByRole('button', { name: /Previous ayahs/ }))
+      expect(nav.navigate).toHaveBeenLastCalledWith({ surah: 112, from: 1, to: 2 })
+
+      const jump = screen.getByRole('spinbutton', { name: 'From ayah' })
+      fireEvent.change(jump, { target: { value: '1e2' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+      expect(nav.navigate).toHaveBeenLastCalledWith({ surah: 112, from: 100 })
+      vi.mocked(nav.navigate).mockClear()
+      fireEvent.change(jump, { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+      expect(nav.navigate).not.toHaveBeenCalled()
+    })
+
+    it('says so when the font of any page in the range cannot be loaded', async () => {
+      const load = vi.fn((font: string) =>
+        font.includes('v2-p605') ? Promise.reject(new Error('NetworkError')) : Promise.resolve([{}]),
+      )
+      Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
+      const twoPages = {
+        ...scriptPreview,
+        fonts: [...scriptPreview.fonts, { ...scriptPreview.fonts[0], family: 'v2-p605' }],
+        ayahs: [
+          scriptPreview.ayahs[0],
+          { ...scriptPreview.ayahs[1], words: [{ id: 3, text: 'ﱆ', font: 'v2-p605', imageUrl: null }] },
+        ],
+      }
+      render(<Preview preview={twoPages} navigation={navigation()} />)
+
+      expect(await screen.findByText(/The font v2-p605 could not be loaded/)).toBeDefined()
+      expect(screen.queryByText(/The font v2-p604/)).toBeNull()
+      expect(screen.getByTestId('script-text').dataset.fontStatus).toBe('failed')
+      expect(load).toHaveBeenCalledWith("40px 'v2-p605'", 'ﱆ')
+    })
+
     it('draws ayah text with tajweed rules, and word images', () => {
       const tajweed = {
         ...scriptPreview,

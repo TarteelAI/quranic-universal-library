@@ -7,7 +7,8 @@ import type { ContentDocsSearchEntry } from '@/types/serializers'
 export type DocsHit = { key: string; title: string; detail: string | null; href: string }
 
 // The index is asked for once per page load, on first use, and kept for every later search. A
-// failed request is not kept, so the next use asks again.
+// failed request is not kept: the hook reports the failure, and asks again once `wanted` has been
+// false and is true again.
 let request: Promise<ContentDocsSearchEntry[] | null> | null = null
 let loaded: ContentDocsSearchEntry[] | null = null
 
@@ -23,20 +24,24 @@ function loadDocsIndex() {
   return request
 }
 
-/** The docs index once `wanted` has been true on this page load, else null. */
+/** The docs index once `wanted` has been true on this page load, and whether the last request failed. */
 export function useDocsIndex(wanted: boolean) {
   const [pages, setPages] = React.useState(loaded)
+  const [failed, setFailed] = React.useState(false)
+  if (failed && !wanted) setFailed(false)
   React.useEffect(() => {
-    if (!wanted || pages) return
+    if (!wanted || pages || failed) return
     let mounted = true
     void loadDocsIndex().then((found) => {
-      if (mounted && found) setPages(found)
+      if (!mounted) return
+      if (found) setPages(found)
+      else setFailed(true)
     })
     return () => {
       mounted = false
     }
-  }, [wanted, pages])
-  return pages
+  }, [wanted, pages, failed])
+  return { pages, failed }
 }
 
 /** Forgets the index, as a new page load would. For tests. */

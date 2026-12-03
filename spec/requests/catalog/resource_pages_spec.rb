@@ -83,6 +83,11 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
         get "/resources/#{resource.id}/copyright"
         expect(response).to redirect_to("/resources/tafsir/#{resource.slug}?tab=licence")
+
+        get "/resources/tafsir/#{resource.id}/ligatures?page=3&tab=docs"
+        expect(response).to redirect_to("/resources/tafsir/#{resource.slug}?page=3&tab=docs&view=ligatures")
+        get "/resources/#{resource.id}/copyright?page=3&tab=docs"
+        expect(response).to redirect_to("/resources/tafsir/#{resource.slug}?page=3&tab=licence")
       end
 
       it 'serves a resource without a slug at its id URL' do

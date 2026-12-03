@@ -274,7 +274,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
   const query = input.trim()
   const popular = usePopularResources()
   const answer = useSpotlightSearch(query)
-  const docsIndex = useDocsIndex(nav.docsSearch && query !== '')
+  const { pages: docsIndex } = useDocsIndex(nav.docsSearch && query !== '')
   const navItems = React.useMemo(() => navSearchItems(nav), [nav])
   const listId = React.useId()
   const listRef = React.useRef<HTMLUListElement>(null)

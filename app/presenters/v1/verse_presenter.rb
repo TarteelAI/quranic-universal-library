@@ -54,9 +54,13 @@ module V1
     ]
 
     def verses
+      filter = params[:filter].to_s.strip.downcase
+      filter_id = params[:id]
+      filter_id = chapter_id_or_slug(filter_id) if filter == 'by_chapter'
+
       filters = {
-        filter: params[:filter].to_s.strip.downcase,
-        filter_id: params[:id],
+        filter: filter,
+        filter_id: filter_id,
         words: render_words?,
         mushaf_id: mushaf_id,
         translations: ayah_translation_ids
@@ -125,6 +129,21 @@ module V1
     end
 
     protected
+
+    # Accepts what /chapters/:id accepts: a number from 1 to 114 or a chapter
+    # slug. Anything else used to match no verse and answer 200 with an empty
+    # list (slugs too), while /chapters/:id answers 404.
+    def chapter_id_or_slug(value)
+      id = value.to_s.strip
+      return chapter_number(id) if id.match?(/\A-?\d+\z/)
+
+      find_chapter_id_by_slug(id) || invalid_chapter(value)
+    end
+
+    def find_chapter_id_by_slug(slug)
+      ::Chapter.find_using_slug(slug)&.id
+    end
+
     def finder
       @finder ||= VerseFinder.new(
         locale: api_locale,

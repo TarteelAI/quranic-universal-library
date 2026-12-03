@@ -38,6 +38,9 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
         expect_markdown(key)
         expect(response.headers['ETag']).to eq(etag)
 
+        get "/docs/#{key}", headers: { 'Accept' => 'Text/Markdown' }
+        expect_markdown(key)
+
         get "/docs/#{key}.md", headers: { 'If-None-Match' => etag }
         expect(response).to have_http_status(:not_modified), key
         expect(response.headers['Set-Cookie']).to be_nil
@@ -96,6 +99,10 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
 
       get '/docs/tutorials', headers: { 'Accept' => 'text/markdown, text/html' }
       expect(controller).to be_a(page)
+
+      get '/docs/tutorials', headers: { 'Accept' => 'text/markdown, TEXT/HTML' }
+      expect(controller).not_to be_a(Content::DocsMarkdownController)
+      expect(response.media_type).to eq('text/html')
 
       get '/docs/tutorials', headers: inertia_visit
       expect(controller).to be_a(page)

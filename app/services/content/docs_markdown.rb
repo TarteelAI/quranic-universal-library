@@ -13,7 +13,7 @@ module Content
     end
 
     def self.matches?(request)
-      accept = request.headers['Accept'].to_s
+      accept = request.headers['Accept'].to_s.downcase
       accept.include?('text/markdown') && accept.exclude?('text/html') && !request.xhr? &&
         find(request.path_parameters[:key]).present?
     end

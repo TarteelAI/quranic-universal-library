@@ -7,7 +7,8 @@
       "id": "worktree-env",
       "when": "before",
       "what": "Ensure gitignored .env and .env.test.local are copied into qul-sprint-003 and snapshot Postgres + Docker (qul-dev) are available for RSpec, Playwright and image builds",
-      "command": "test -f .env && test -f .env.test.local && docker ps --filter name=qul-dev --format '{{.Names}}' | grep -q qul-dev"
+      "command": "test -f .env && test -f .env.test.local && docker ps --filter name=qul-dev --format '{{.Names}}' | grep -q qul-dev",
+      "done": true
     },
     {
       "id": "merge-and-migrations",

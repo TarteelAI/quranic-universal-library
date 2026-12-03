@@ -1,3 +1,4 @@
+import { Select } from '@/components/ui/input'
 import type { FontFiles, MushafLayoutsLine, PreviewsMushafPage } from '@/types/serializers'
 
 import { FontFaces, FontFailed, useFontStatus, V4_PALETTE } from './fonts'
@@ -91,7 +92,7 @@ export function MushafPageView({ page, navigation }: { page: PreviewsMushafPage;
         />
         <label className="flex items-center gap-1.5 text-muted-foreground">
           Surah
-          <select
+          <Select
             className={selectClass}
             value={surah?.number ?? ''}
             onChange={(event) => {
@@ -104,7 +105,7 @@ export function MushafPageView({ page, navigation }: { page: PreviewsMushafPage;
                 {entry.number}. {entry.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </PreviewToolbar>
 

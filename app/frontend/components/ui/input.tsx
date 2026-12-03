@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from 'lucide-react'
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
@@ -41,4 +42,25 @@ function Label({ className, ...props }: React.ComponentProps<'label'>) {
   )
 }
 
-export { Input, Textarea, Label }
+// A native select with its own chevron, inset from the edge like the field's text. `className`
+// sizes the select (height, width, radius).
+function Select({ className, ...props }: React.ComponentProps<'select'>) {
+  return (
+    <span data-slot="select" className="relative inline-flex">
+      <select
+        className={cn(
+          'h-9 min-w-0 appearance-none rounded-lg border bg-card ps-2.5 pe-8 text-sm text-foreground shadow-xs outline-none',
+          'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
+          className,
+        )}
+        {...props}
+      />
+      <ChevronDownIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </span>
+  )
+}
+
+export { Input, Textarea, Label, Select }

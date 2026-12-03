@@ -109,6 +109,52 @@ describe('catalog/CatalogPage', () => {
     expect(get).toHaveBeenCalledWith('/resources?q=urdu&sort=popular', {}, expect.objectContaining({ replace: true }))
   })
 
+  it('searches again when the field is cleared', () => {
+    vi.useFakeTimers()
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    renderPage(CatalogPage, { props: filtered })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search resources' }), { target: { value: '' } })
+    act(() => vi.advanceTimersByTime(300))
+    expect(get).toHaveBeenCalledWith(
+      '/resources?script[]=madani&script[]=indopak&format=json&sort=name',
+      {},
+      expect.objectContaining({ replace: true }),
+    )
+  })
+
+  it('shows only the filters that fit the chosen type and still split its results', () => {
+    renderPage(CatalogPage, {
+      props: { ...catalogPageProps, filters: { ...catalogPageProps.filters, type: 'translation', sort: null } },
+    })
+
+    const rail = within(screen.getByRole('complementary', { name: 'Filters' }))
+    // Translations filter by language and granularity; the one language left does not split them.
+    expect(rail.getByText('Type')).toBeDefined()
+    expect(rail.getByText('Granularity')).toBeDefined()
+    for (const title of ['Language', 'Script', 'Format', 'Status']) expect(rail.queryByText(title)).toBeNull()
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Most downloaded', 'Name', 'Recently updated'])
+  })
+
+  it('lists Most downloaded once when a type is chosen and the URL asks for it', () => {
+    renderPage(CatalogPage, {
+      props: { ...catalogPageProps, filters: { ...catalogPageProps.filters, type: 'translation', sort: 'popular' } },
+    })
+
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
+    expect(sort.value).toBe('')
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Most downloaded', 'Name', 'Recently updated'])
+  })
+
   it('shows the empty state and the request card when nothing matches', () => {
     renderPage(CatalogPage, { props: { ...filtered, results: [], total: 0, pages: 1, page: 1 } })
 

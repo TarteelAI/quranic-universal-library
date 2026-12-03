@@ -243,9 +243,13 @@ groups, for every new page: the header's search button and ⌘K / Ctrl K open th
   pause and replaces the entry. Back restores the page from history and remounts it, so local
   state starts again from the props. With no sort and no query the results are ordered by
   category (taxonomy order, most downloaded first in each) and `groups` names the category runs
-  on the page; with either, they are one list. A type page with more than
-  `Catalog::TypesController::SEARCH_ABOVE` resources is searched the same way (`q`, `language`,
-  `page` in the query string, through `Catalog::SearchQuery`), 24 cards to a page.
+  on the page; with either, they are one list. A type page is searched the same way (`q`, `sort`,
+  `page` and the type's filters in the query string, through `Catalog::SearchQuery`) when it has
+  more than `Catalog::TypesController::SEARCH_ABOVE` resources (then 24 cards to a page) or a
+  filter that fits it: `Catalog::Taxonomy::TYPE_FILTERS` names them per type, and a filter shows
+  only when the type's resources have more than one value of it. The catalog filtered to one type
+  shows those filters in its rail, each only while it splits the current results (two or more
+  values under the query and the other filters) or has a value chosen.
   `category=<key>` filters the catalog to one category (the home page's category cards link
   there). The home page's library has one card per category; a card with a sample
   (`Catalog::Samples`) loads its preview as an optional prop (`recitationPreview`, …) once it

@@ -79,7 +79,7 @@ function SearchInput({ shortcut, size = 'default', className, ...props }: Search
       <SearchIcon className={size === 'lg' ? 'size-5' : 'size-4'} />
       <input
         type="search"
-        className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
         {...props}
       />
       {shortcut && <Kbd>{shortcut}</Kbd>}

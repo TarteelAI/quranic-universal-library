@@ -33,6 +33,13 @@ const toggleVote = (id: number, voted: boolean) => (props: RequestsRequestsIndex
   ),
 })
 
+type ListPage = { props: Record<string, unknown> }
+
+// Whether the server's answer has the user's vote on the request; undefined when it is not listed.
+function votedIn(page: ListPage, id: number) {
+  return (page.props.requests as RequestsListItem[] | undefined)?.find((item) => item.id === id)?.voted
+}
+
 /**
  * Votes for a request or takes the vote back as an optimistic update: the button and the count
  * change at once, and the server's answer (only the list) replaces them. When the visit fails,
@@ -96,9 +103,8 @@ function VoteButton({ request }: { request: RequestsListItem }) {
     const options = {
       only: ['requests'],
       preserveScroll: true,
-      onSuccess: (page: { props: Record<string, unknown> }) => {
-        const list = page.props.requests as RequestsListItem[] | undefined
-        answer = list?.find((item) => item.id === request.id)?.voted
+      onSuccess: (page: ListPage) => {
+        answer = votedIn(page, request.id)
       },
       onHttpException: fail,
       onNetworkError: fail,
@@ -106,8 +112,19 @@ function VoteButton({ request }: { request: RequestsListItem }) {
         sending.current = false
         const next = queuedRef.current
         queue(null)
-        if (failed) router.reload({ only: ['requests'], onHttpException: () => false, onNetworkError: () => false })
-        else if (next !== null && answer !== undefined && next !== answer) send(next)
+        // After a failure the list is reloaded, in case the vote was stored after all; a click made
+        // meanwhile is then sent if it still differs from the server.
+        const sendQueued = (voted: boolean | undefined) => {
+          if (next !== null && voted !== undefined && next !== voted) send(next)
+        }
+        if (failed)
+          router.reload({
+            only: ['requests'],
+            onSuccess: (page: ListPage) => sendQueued(votedIn(page, request.id)),
+            onHttpException: () => false,
+            onNetworkError: () => false,
+          })
+        else sendQueued(answer)
       },
     }
     const optimistic = router.optimistic(toggleVote(request.id, vote))

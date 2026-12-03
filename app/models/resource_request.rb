@@ -67,7 +67,8 @@ class ResourceRequest < ApplicationRecord
 
   # On the public list: reviewed and not hidden.
   scope :visible, -> { where(hidden: false, reviewed: true) }
-  # Sent and not hidden, but not reviewed yet: only its sender sees it.
+  # Sent and not hidden, but not reviewed yet: off the public list, shown to its sender and to
+  # editors in the CMS.
   scope :awaiting_review, -> { where(hidden: false, reviewed: false) }
 
   validates :title, presence: true, length: { maximum: 120 }

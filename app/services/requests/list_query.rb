@@ -3,13 +3,14 @@
 module Requests
   # The public list of resource requests: visible (reviewed) requests with their vote counts, most
   # votes or newest first, one page at a time. The given user also sees their own requests that
-  # are awaiting review; nobody else does, and they are in no one else's total. It depends on no controller, request or session, so the
-  # public API can reuse it.
+  # are awaiting review; nobody else does, and they are in no one else's total. It depends on no
+  # controller, request or session, so the public API can reuse it.
   #
   # A page is one query: the requests, their vote counts, whether `user` voted for each and the
-  # total of visible requests (a window count). It reads no author or voter, so nothing about
-  # who asked or voted can reach a page through it. A page past the last one is empty, with a
-  # total of 0.
+  # total of the requests listed (a window count: the visible ones, plus the user's own awaiting
+  # review). It selects no author or voter (the user's id only filters), so nothing about who
+  # asked or voted can reach a page through it. A page past the last one is empty, with a total
+  # of 0.
   class ListQuery
     PER_PAGE = 20
     SORTS = ['votes', 'date'].freeze

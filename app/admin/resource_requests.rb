@@ -10,6 +10,7 @@ ActiveAdmin.register ResourceRequest do
   menu parent: 'Settings', label: 'Resource requests'
   actions :index, :show, :edit, :update
   config.batch_actions = true
+  batch_action :destroy, false
 
   scope :all, default: true
   scope('Awaiting review', &:awaiting_review)

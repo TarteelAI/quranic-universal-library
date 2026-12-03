@@ -12,7 +12,8 @@ import RequestsPage from './RequestsPage'
 
 // The vote button through Inertia's real router, with a fake HTTP client that holds each request
 // until the test answers it. In a file of its own: the router keeps the first page it is given for
-// the whole file: the first test leaves Hausa translation as the props have it (1 vote, not voted).
+// the whole file: each test but the last leaves Hausa translation as the props have it (1 vote, not
+// voted).
 
 type Sent = { method: string; path: string; answer: (response: HttpResponse) => void }
 
@@ -69,6 +70,28 @@ it('sends a click made while a vote is in flight after it, one visit at a time',
   await act(async () => sent[1].answer(listPage(1, false)))
   await waitFor(() => expect(screen.getByRole('button', { name: hausa(1) }).getAttribute('aria-pressed')).toBe('false'))
   expect(sent).toHaveLength(2)
+})
+
+it('after a failed vote, sends a click made meanwhile when the reloaded list differs from it', async () => {
+  vi.spyOn(toast, 'error').mockImplementation(() => 'request-vote')
+  const sent = fakeServer()
+  renderPage(RequestsPage, {
+    props: requestsPageProps,
+    shared: { nav: requestsNav, auth: signedInAuth },
+    url: '/requests',
+  })
+
+  fireEvent.click(screen.getByRole('button', { name: hausa(1) }))
+  fireEvent.click(await screen.findByRole('button', { name: hausa(2) }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+
+  // The vote fails, but the reload shows it was stored: the undo clicked meanwhile is sent.
+  await act(async () => sent[0].answer({ status: 500, data: 'Server error', headers: {} }))
+  await waitFor(() => expect(sent).toHaveLength(2))
+  await act(async () => sent[1].answer(listPage(2, true)))
+  await waitFor(() => expect(sent.map(({ method }) => method)).toEqual(['post', 'get', 'delete']))
+  await act(async () => sent[2].answer(listPage(1, false)))
+  await waitFor(() => expect(screen.getByRole('button', { name: hausa(1) }).getAttribute('aria-pressed')).toBe('false'))
 })
 
 it('shows a vote at once, puts it back with a toast when it fails, and keeps the server answer', async () => {

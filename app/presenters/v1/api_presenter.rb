@@ -38,8 +38,14 @@ module V1
       return nil unless chapter.present?
 
       # Otherwise an unknown chapter matches no verse and the random endpoints raise a 500.
-      number = chapter.to_s.strip
-      invalid_chapter(chapter) unless number.match?(/\A\d+\z/) && (1..114).cover?(number.to_i)
+      chapter_number(chapter)
+    end
+
+    # Returns the chapter as an integer, or raises the 404 for anything that
+    # isn't a number from 1 to 114.
+    def chapter_number(value)
+      number = value.to_s.strip
+      invalid_chapter(value) unless number.match?(/\A\d+\z/) && (1..114).cover?(number.to_i)
 
       number.to_i
     end

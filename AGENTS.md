@@ -268,8 +268,11 @@ within 200 px of the viewport (`components/previews/card-preview.tsx`), so its f
 and downloaded only then. The JSON is the detail page's provider (`Previews.for`) asked for the
 start of the Quran and cut by a card serializer (`Previews::Card*Resource`): a layout's page 1,
 a recitation's Al-Fatihah, ayah 1:2 of a script, translation, transliteration or tafsir (text cut
-to `Previews::Card::TEXT_LIMIT`), and a line in a font. A 404 or an unexpected kind removes the
-preview well and the card shows without it. The record types have no entry in
+to `Previews::Card::TEXT_LIMIT`), and a line in a font. The well is a skeleton of its final size
+until the preview and every font it draws in have loaded (`usePreviewFonts`), then shows it whole.
+Each font is added to the page once (`document.fonts`), however many cards draw in it. A 404, an
+empty or unexpected answer, or a font that fails leaves "No preview" with the type icon in a well
+of the same size. The home page's sample wells wait for their fonts the same way. The record types have no entry in
 `Previews::Card::KINDS`: their cards show the type icon beside the title instead. Each card
 names its own V4 colour palette (`paletteName` of `FontFaces`), so the cards of one page do not
 replace each other's palette rule.

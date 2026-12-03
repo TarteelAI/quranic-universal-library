@@ -55,9 +55,15 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
       expect(response.body).to be_empty
     end
 
-    # Forgery protection is off in test; on, a controller could add an XSRF cookie.
+    # Forgery protection is off in test; on, a controller could add an XSRF cookie, which Inertia
+    # writes for a page or XHR request that has none.
     it 'writes no cookie for a visitor with a session, signed in or not' do
       ActionController::Base.allow_forgery_protection = true
+      get '/docs/tutorials.md', headers: html_page
+      expect_markdown('tutorials')
+      get '/docs/tutorials.md', xhr: true
+      expect_markdown('tutorials')
+
       get '/users/sign_in', params: { user_return_to: '/resources' }
       expect(cookies['_quran_com-community_session']).to be_present
 
@@ -71,6 +77,22 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
       expect_markdown('tutorials')
     ensure
       ActionController::Base.allow_forgery_protection = false
+    end
+
+    # A remembered visitor whose session has gone would be signed in again (and the sign-in
+    # recorded) by anything that asks Warden for the user.
+    it 'does not sign in a remembered visitor' do
+      user = create_account
+      post '/users/sign_in',
+           params: { user: { email: user.email, password: DownloadFiles::PASSWORD, remember_me: '1' } }
+      expect(cookies['remember_user_token']).to be_present
+      cookies.delete('_quran_com-community_session')
+      signed_in = user.reload.sign_in_count
+
+      get '/docs/tutorials.md'
+
+      expect_markdown('tutorials')
+      expect(user.reload.sign_in_count).to eq(signed_in)
     end
 
     it 'is a 404 for an unknown key and a path out of the docs folder' do

@@ -141,6 +141,20 @@ describe('catalog/CatalogPage', () => {
     ).toEqual(['Most downloaded', 'Name', 'Recently updated'])
   })
 
+  it('lists Most downloaded once when a type is chosen and the URL asks for it', () => {
+    renderPage(CatalogPage, {
+      props: { ...catalogPageProps, filters: { ...catalogPageProps.filters, type: 'translation', sort: 'popular' } },
+    })
+
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
+    expect(sort.value).toBe('')
+    expect(
+      within(sort)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Most downloaded', 'Name', 'Recently updated'])
+  })
+
   it('shows the empty state and the request card when nothing matches', () => {
     renderPage(CatalogPage, { props: { ...filtered, results: [], total: 0, pages: 1, page: 1 } })
 

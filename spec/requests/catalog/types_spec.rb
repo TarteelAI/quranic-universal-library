@@ -372,7 +372,8 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     it 'filters recitations by granularity, not by language' do
       recitations = DownloadableResource.published.where(resource_type: 'recitation').to_a
       ayah_by_ayah = recitations.select { |resource| resource.cardinality_type == '1_ayah' }
-      skip 'needs ayah by ayah and surah by surah recitations' if ayah_by_ayah.empty? || ayah_by_ayah == recitations
+      surah_by_surah = recitations.select { |resource| resource.cardinality_type == '1_chapter' }
+      skip 'needs ayah by ayah and surah by surah recitations' if ayah_by_ayah.empty? || surah_by_surah.empty?
 
       get '/resources/recitation', params: { granularity: '1_ayah', language: 'ar' }
 

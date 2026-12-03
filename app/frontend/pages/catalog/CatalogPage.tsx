@@ -366,13 +366,14 @@ export default function CatalogPage({
             <label className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
               Sort
               <Select
-                value={filters.sort ?? ''}
+                value={chosenType && filters.sort === 'popular' ? '' : (filters.sort ?? '')}
                 onChange={(event) => apply({ sort: (event.target.value || null) as Filters['sort'] })}
               >
-                {/* Within one type the default order is most downloaded first, so it takes that name. */}
+                {/* Within one type the default order is most downloaded first, so it takes that name
+                    and stands for `popular` too. */}
                 <option value="">{chosenType ? 'Most downloaded' : 'Category'}</option>
                 {vocabularies.sorts
-                  .filter((sort) => !(chosenType && sort.key === 'popular' && filters.sort !== 'popular'))
+                  .filter((sort) => !(chosenType && sort.key === 'popular'))
                   .map((sort) => (
                     <option key={sort.key} value={sort.key}>
                       {sort.label}

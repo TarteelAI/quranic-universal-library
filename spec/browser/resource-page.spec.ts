@@ -224,6 +224,35 @@ test('the Docs tab holds the format guide, opens from ?tab=docs on load and on B
   await expect(guide).toBeVisible()
 })
 
+// The first visible block of the open tab: down the first children (through wrappers and
+// `display: contents`) to a leaf block or a box with padding, such as a card. Its offset from
+// the tab panel is what a reader sees move between tabs.
+async function firstBlockOffset(page: Page) {
+  return page.getByRole('tabpanel').evaluate((panel) => {
+    let element = panel.firstElementChild
+    while (
+      element?.firstElementChild &&
+      getComputedStyle(element.firstElementChild).display !== 'inline' &&
+      parseFloat(getComputedStyle(element).paddingTop) === 0
+    )
+      element = element.firstElementChild
+    return element!.getBoundingClientRect().top - panel.getBoundingClientRect().top
+  })
+}
+
+test('the first block of every tab sits at the same offset', async ({ page }) => {
+  for (const path of [fixtures.plain.path, fixtures.changelog]) {
+    await page.goto(path)
+    await hydrated(page)
+    const offsets: Record<string, number> = {}
+    for (const tab of await page.getByRole('tab').all()) {
+      await tab.click()
+      offsets[(await tab.textContent())!] = await firstBlockOffset(page)
+    }
+    expect(new Set(Object.values(offsets)).size, `${path}: ${JSON.stringify(offsets)}`).toBe(1)
+  }
+})
+
 test('the copied file URL is the download route, and following it obeys the download mode', async ({
   page,
   context,

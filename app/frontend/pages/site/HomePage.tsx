@@ -387,7 +387,7 @@ function SampleWell({
   return (
     <div className={cn(WELL, 'row-[2/-1] min-w-0', WELL_HEIGHT[sample.type])}>
       <WhenVisible data={PREVIEW_PROPS[sample.type]} buffer={400} fallback={<WellSkeleton />}>
-        <WhenFontsLoaded fonts={sampleFonts(sample.type, preview)}>
+        <WhenFontsLoaded fonts={sampleFonts(sample.type, preview)} category={sample.category}>
           <div className={cn('flex flex-1 flex-col', REVEAL)} data-testid="sample-preview" data-type={sample.type}>
             <SamplePreview type={sample.type} preview={preview} source={source} />
           </div>
@@ -408,10 +408,25 @@ function sampleFonts(type: SampleType, preview: SiteHomeShow[(typeof PREVIEW_PRO
 }
 
 // The skeleton until every font the preview draws in has loaded, then the whole preview at once.
-function WhenFontsLoaded({ fonts, children }: { fonts: PreviewFonts; children: React.ReactNode }) {
+// A font that fails leaves "No preview" with the type icon, as on the resource cards.
+function WhenFontsLoaded({
+  fonts,
+  category,
+  children,
+}: {
+  fonts: PreviewFonts
+  category: SiteSample['category']
+  children: React.ReactNode
+}) {
   const status = usePreviewFonts(fonts)
   if (status === 'loading') return <WellSkeleton />
-  if (status === 'failed') return <p className="m-auto text-sm text-muted-foreground">No preview</p>
+  if (status === 'failed')
+    return (
+      <p className="m-auto flex items-center gap-2 text-sm text-muted-foreground">
+        <ResourceIcon category={category} variant="plain" />
+        No preview
+      </p>
+    )
   return children
 }
 

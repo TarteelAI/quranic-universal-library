@@ -272,6 +272,47 @@ class SegmentValidatorTest < Minitest::Test
     assert_empty validate(segments).select { |issue| issue[:category] == 'trailing_gap' }
   end
 
+  # Recitation 122, surah 2 (issue #1042): the audio file is 7247 s long, the
+  # last ayahs are timed past it, and the recitation has no word segments.
+  def test_ayah_past_audio_duration_without_word_segments
+    duration = 7_247_000
+    segments = [
+      segment(chapter: 2, verse: 282, from: 7_150_000, to: 7_212_443, words: [], words_count: 0, audio_duration_ms: duration),
+      segment(chapter: 2, verse: 283, from: 7_212_443, to: 7_247_870, words: [], words_count: 0, audio_duration_ms: duration),
+      segment(chapter: 2, verse: 284, from: 7_247_870, to: 7_276_241, words: [], words_count: 0, audio_duration_ms: duration)
+    ]
+    issues = validate(segments).select { |issue| issue[:category] == 'ayah_past_duration' }
+
+    assert_equal %w[2:283 2:284], issues.map { |issue| issue[:key] }
+    assert(issues.all? { |issue| issue[:severity] == 'bg-danger' })
+    assert_equal '2:283 ends at 7247870 which is 870 ms past the audio duration (7247000 ms).', issues[0][:text]
+    assert_equal '2:284 starts at 7247870, after the audio ends at 7247000 ms.', issues[1][:text]
+    refute_nil issues[0][:suggestion]
+  end
+
+  def test_ayah_ending_at_or_before_audio_duration_is_fine
+    segments = [
+      segment(verse: 1, from: 0, to: 4000, audio_duration_ms: 5000),
+      segment(verse: 2, from: 4000, to: 5000, audio_duration_ms: 5000)
+    ]
+    assert_empty validate(segments).select { |issue| issue[:category] == 'ayah_past_duration' }
+  end
+
+  def test_ayah_past_duration_needs_a_known_duration
+    [nil, 0].each do |duration|
+      segments = [segment(verse: 1, from: 0, to: 9000, audio_duration_ms: duration)]
+      assert_empty validate(segments).select { |issue| issue[:category] == 'ayah_past_duration' }
+    end
+  end
+
+  # Before this check, data that ran past the end of the file produced no
+  # duration issue at all: the trailing gap is negative and there are no words.
+  def test_past_duration_is_reported_where_trailing_gap_is_not
+    segments = [segment(verse: 1, from: 0, to: 9000, words: [], words_count: 0, audio_duration_ms: 8000)]
+
+    assert_equal ['ayah_past_duration'], categories(validate(segments))
+  end
+
   def test_clean_data_has_no_issues
     segments = [
       segment(verse: 1, from: 0, to: 5000, words: [[1, 0, 5000]], audio_duration_ms: 9200),

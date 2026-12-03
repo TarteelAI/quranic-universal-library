@@ -57,6 +57,7 @@ module Audio
 
       @segments.each do |segment|
         issues.concat(ayah_timing_issues(segment))
+        issues.concat(ayah_past_duration_issues(segment))
         issues.concat(ayah_boundary_issues(segment, lookup))
         issues.concat(word_count_issues(segment))
         issues.concat(word_order_issues(segment))
@@ -112,6 +113,26 @@ module Audio
       end
 
       issues
+    end
+
+    # word_past_duration only looks at word segments, so an ayah-only recitation
+    # (no word segments) could point past the end of its audio and pass. The
+    # trailing gap check skips it too, because the gap comes out negative.
+    def ayah_past_duration_issues(segment)
+      duration = segment.audio_duration_ms
+      to = segment.timestamp_to
+      return [] if blank?(duration) || blank?(to) || !duration.positive? || to <= duration
+
+      from = segment.timestamp_from
+      text =
+        if present?(from) && from >= duration
+          "#{segment.verse_key} starts at #{from}, after the audio ends at #{duration} ms."
+        else
+          "#{segment.verse_key} ends at #{to} which is #{to - duration} ms past the audio duration (#{duration} ms)."
+        end
+      suggestion = 'Check that these timings were made for this audio file. Ayahs that run past the end usually mean the segments drift against the audio.'
+
+      [issue(segment, text, 'bg-danger', 'ayah_past_duration', suggestion: suggestion)]
     end
 
     def ayah_boundary_issues(segment, lookup)

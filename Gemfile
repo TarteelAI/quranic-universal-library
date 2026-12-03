@@ -42,8 +42,10 @@ gem "redis", "~> 4.0"
 
 # Detect language from text
 
-# Image processing
+# Image processing. image_processing 2.x no longer pulls in ruby-vips, which Active Storage's
+# :vips variant processor and image analyzer need.
 gem 'image_processing', require: false
+gem 'ruby-vips', require: false
 
 # Admin panel
 gem 'activeadmin', '~> 3.2.3'

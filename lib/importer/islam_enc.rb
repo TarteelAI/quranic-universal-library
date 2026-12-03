@@ -2,13 +2,6 @@
 i=Importer::IslamEnc.new
 i.import_draft 'ur'
 i.import_draft 'ar'
-
-i.import_draft 'tr'
-i.import_draft 'ru'
-
-i.import_draft 'id'
-i.import_draft 'fa'
-
 =end
 
 module Importer
@@ -21,7 +14,58 @@ module Importer
       fa: 909, # persian_saadi
       id: 910,
       ru: 911,
-      ar: 912
+      ar: 912,
+      zh: 1685,
+      sw: 1686,
+    }
+
+    # classes: source css class => our class
+    # unwrap: drop these spans but keep their text
+    # text_replacements: fixes for the text
+    BLOCK_PARSERS = {
+      zh: {
+        classes: { c2: 'green', c3: 'brown', c4: 'brown', c5: 'brown', c6: 'blue' },
+        # c1 is the highlight for quoted speech. In Chinese it often starts
+        # at one quote and ends at another one far away
+        unwrap: '.c1',
+        join_lines_with: ''
+      },
+      sw: {
+        classes: { c1: 'brown', c2: 'green', c3: 'brown', c4: 'brown', c5: 'brown', c6: 'blue' }
+      },
+      ur: {
+        classes: { c2: 'green', c3: 'brown', c4: 'arabic qpc-hafs brown', c5: 'brown', c6: 'blue' },
+        # Source has a symbol font for Urdu, a single latin letter after a
+        # name is shown as the honorific
+        text_replacements: {
+          /(?<![A-Za-z])e(?![A-Za-z])/ => 'ﷺ',
+          /(?<![A-Za-z])u(?![A-Za-z])/ => ' علیہ السلام ',
+          /(?<![A-Za-z])i(?![A-Za-z])/ => ' علیہما السلام ',
+          /(?<![A-Za-z])o(?![A-Za-z])/ => ' علیہم السلام ',
+          /(?<![A-Za-z])t(?![A-Za-z])/ => ' رضی اللہ عنہ ',
+          /(?<![A-Za-z])r(?![A-Za-z])/ => ' رضی اللہ عنہا ',
+          /(?<![A-Za-z])w(?![A-Za-z])/ => ' رضی اللہ عنہما ',
+          /(?<![A-Za-z])y(?![A-Za-z])/ => ' رضی اللہ عنہم ',
+          /(?<![A-Za-z])g(?![A-Za-z])/ => ' رضی اللہ عنہن ',
+          /(?<![A-Za-z])a(?![A-Za-z])/ => ' رحمہ اللہ ',
+          /(?<![A-Za-z])S(?![A-Za-z])/ => ' رحمہم اللہ '
+        }
+      },
+      fa: {
+        classes: { c2: 'green', c3: 'brown', c4: 'arabic qpc-hafs brown', c5: 'brown', c6: 'blue' }
+      },
+      ar: {
+        classes: { c3: 'brown', c4: 'arabic qpc-hafs brown', c5: 'brown', c6: 'blue' }
+      },
+      id: {
+        classes: { c2: 'green', c3: 'brown', c4: 'brown', c5: 'brown', c6: 'blue' }
+      },
+      ru: {
+        classes: { c1: 'brown', c2: 'green', c3: 'brown', c4: 'brown', c5: 'brown', c6: 'blue' }
+      },
+      tr: {
+        classes: { c1: 'brown', c2: 'green', c3: 'brown', c4: 'brown', c5: 'brown', c6: 'blue' }
+      }
     }
 
     def import_albainin_saadi
@@ -91,6 +135,11 @@ module Importer
                    ).first_or_initialize
                  end
 
+      if resource.new_record?
+        resource.slug = "#{lang}-tafsir-as-saadi"
+        resource.approved = false
+      end
+
       resource.cardinality_type = ResourceContent::CardinalityType::NVerse
       resource.resource_type = 'content'
       resource.language_name = language.name.downcase
@@ -100,7 +149,7 @@ module Importer
 
       if chapter_number
         chapter = Chapter.find(chapter_number)
-        groups = send("process_#{lang}_tafsir", "data/islam_enc/#{lang}/#{chapter_number}.html")
+        groups = parse_tafsir("data/islam_enc/#{lang}/#{chapter_number}.html", lang)
         new_tafsir_ids += import_groups(resource, groups, chapter, lang)
       else
         files = Dir["data/islam_enc/#{lang}/*.html"].sort_by do |file|
@@ -109,16 +158,23 @@ module Importer
 
         files.each do |file|
           chapter = Chapter.find file[/\d+/].to_i
-          groups = send("process_#{lang}_tafsir", file)
+          groups = parse_tafsir(file, lang)
           new_tafsir_ids += import_groups(resource, groups, chapter, lang)
         end
+
+        # Drafts left from an older run have different ayah groups and would
+        # overlap with the new ones. Fixes suggested by users are kept.
+        Draft::Tafsir
+          .where(resource_content_id: resource.id, user_id: nil)
+          .where.not(id: new_tafsir_ids)
+          .delete_all
       end
 
       resource.run_draft_import_hooks
     end
 
     def download_all
-      ['ar', 'ru', 'ur', 'id', 'fa', 'tr'].each do |language|
+      ['ar', 'ru', 'ur', 'id', 'fa', 'tr', 'zh', 'sw'].each do |language|
         download(language)
       end
     end
@@ -274,6 +330,14 @@ module Importer
     end
 
     protected
+
+    def parse_tafsir(file, lang)
+      if BLOCK_PARSERS[lang.to_sym]
+        process_tafsir_blocks(file, lang)
+      else
+        send("process_#{lang}_tafsir", file)
+      end
+    end
 
     def process_ru_tafsir(file)
       css_class_mapping = {
@@ -767,6 +831,119 @@ module Importer
       tafsir_groups
     end
 
+    # The page is a flat list of blocks. A block with the yellow ayah range
+    # header starts a group, every block after it belongs to that group.
+    # Layout is the same for all languages, only the css classes and few
+    # text fixes differ, see BLOCK_PARSERS.
+    def process_tafsir_blocks(file, lang)
+      config = BLOCK_PARSERS.fetch(lang.to_sym)
+      css_class_mapping = config[:classes]
+
+      docs = Nokogiri::HTML::DocumentFragment.parse(File.read(file))
+      container = docs.search(".container .col").first
+      first_verse_id = Verse.where(chapter_id: File.basename(file).to_i, verse_number: 1).pick(:id)
+      # Ayahs of the group, Quran quotes of a tafsir are mostly from its ayahs
+      verse_ids = lambda do |group|
+        (first_verse_id + group.first - 1)..(first_verse_id + group.last - 1)
+      end
+
+      if config[:unwrap].present?
+        container.search(config[:unwrap]).each { |span| span.replace(span.children) }
+      end
+
+      tafsir_groups = {}
+      current_group = nil
+      # Text before the first group, like "this surah is Makki"
+      intro = []
+
+      start_group = lambda do |group|
+        texts = intro
+        intro = []
+
+        # Source repeats an ayah in two headers, like 18:99 and 18:99-101.
+        # Ayah can have only one tafsir, merge them.
+        tafsir_groups.keys.each do |existing|
+          next if existing.last < group.first || existing.first > group.last
+
+          texts = tafsir_groups.delete(existing)[:texts] + texts
+          group = [[existing.first, group.first].min, [existing.last, group.last].max]
+        end
+
+        group = group.uniq
+        tafsir_groups[group] = { texts: texts }
+        current_group = group
+      end
+
+      container.element_children.each do |block|
+        # Surah title with the next/prev surah buttons
+        next if block.at('.alert.text-center')
+
+        if (group_dom = block.at('.alert.alert-warning'))
+          start_group.call parse_ayah_group(group_dom)
+          group_dom.remove
+          # Arabic ayah text. It has a wrapper in translated pages, Arabic
+          # page has it directly in the block
+          block.search('.hafs').each do |ayah|
+            ayah.parent == block ? ayah.remove : ayah.parent.remove
+          end
+
+          translation = block_html(block, config)
+          # Arabic has no translation, only a "." is left after the ayah text
+          if translation.match?(/\p{L}/)
+            tafsir_groups[current_group][:texts].push block_text("<p class=translation>#{translation}</p>", css_class_mapping, lang, verse_ids.call(current_group))
+          end
+        else
+          # Each tafsir block links to its ayahs with <a id="aya-29">.
+          # Few ayahs have no header (2:29, 4:77 in Chinese), without this
+          # their text would go into the previous ayah's group.
+          ayahs = block.search('a.aya-anchor[id]').map { |a| a['id'][/\d+/].to_i }
+          if ayahs.present? && (current_group.nil? || ayahs.min > current_group.last)
+            start_group.call [ayahs.min, ayahs.max]
+          end
+
+          # Arabic saadi shown above the translated one, and the link to ayah
+          block.search('._ar, .aya-anchor').remove
+          text = block_html(block, config)
+          next if text.blank?
+
+          text = block_text("<div>#{text}</div>", css_class_mapping, lang, current_group && verse_ids.call(current_group))
+
+          if current_group
+            tafsir_groups[current_group][:texts].push text
+          else
+            intro.push text
+          end
+        end
+      end
+
+      tafsir_groups
+    end
+
+    def block_text(html, css_class_mapping, lang, verse_ids)
+      fix_ayah_text sanitize_text(html, css_class_mapping, lang, verse_ids)
+    end
+
+    # Source wraps long text with line breaks. One after the end of a
+    # sentence is a new paragraph, others are in the middle of a sentence.
+    def block_html(block, config)
+      if config[:text_replacements]
+        block.xpath('.//text()').each do |node|
+          text = node.content
+          config[:text_replacements].each { |from, to| text = text.gsub(from, to) }
+          node.content = text
+        end
+      end
+
+      # Chinese has no space between words
+      joiner = config[:join_lines_with] || ' '
+
+      block
+        .inner_html
+        .strip
+        .gsub(/(?<=[。！？；：”）｝}.!?؟۔:;؛»’)\]﴾﴿"])\s*\n\s*/, '<br>')
+        .gsub(/\s*\n\s*/, joiner)
+    end
+
     def import_groups(resource, groups, chapter, lang)
       ids = []
 
@@ -775,12 +952,31 @@ module Importer
 
         text = groups[group][:texts].join('')
         tafsir = create_draft_tafsir(text, verses.first, resource, verses)
+        tafsir.update_columns(
+          need_review: draft_changed?(tafsir),
+          imported: false,
+          reviewed: false
+        )
 
         puts "#{resource.name} #{verses.first.verse_key} - #{tafsir.id}"
         ids.push(tafsir.id)
       end
 
       ids
+    end
+
+    # Html of a draft is never the same as the live tafsir (whitespaces, lang
+    # classes), need_review is for the drafts with different text or ayahs.
+    def draft_changed?(draft)
+      existing = draft.tafsir
+      return true if existing.nil?
+      return true if existing.start_verse_id != draft.start_verse_id || existing.end_verse_id != draft.end_verse_id
+
+      plain_text(existing.text) != plain_text(draft.draft_text)
+    end
+
+    def plain_text(html)
+      sanitize(html.to_s).gsub(/[[:space:]]+/, '')
     end
 
     def find_group(tafsir_groups, ayah)
@@ -798,8 +994,14 @@ module Importer
       ayah_group
     end
 
-    def sanitize_text(text, class_mapping)
-      TAFSIR_SANITIZER.sanitize(text, class_mapping: class_mapping, split_text: false).html
+    def sanitize_text(text, class_mapping, language = nil, verse_ids = nil)
+      TAFSIR_SANITIZER.sanitize(
+        text,
+        class_mapping: class_mapping,
+        split_text: false,
+        resource_language: language,
+        verse_ids: verse_ids
+      ).html
     end
 
     def fix_ayah_text(text)
@@ -813,7 +1015,8 @@ module Importer
       }
 
       docs = Nokogiri::HTML::DocumentFragment.parse(text)
-      docs.search(".qpc-hafs").each do |dom|
+      # Sanitizer turns a Quran quote into <quran-text>
+      docs.search(".qpc-hafs, quran-text").each do |dom|
         content = dom.content
         char_mapping.each do |k, v|
           content = content.gsub k.to_s, v.to_s

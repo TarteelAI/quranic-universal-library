@@ -9,6 +9,10 @@ import type { SiteSampleCard } from '@/types/serializers'
 
 import HomePage from './HomePage'
 
+// A sample's preview shows once its fonts have loaded, which the test setup's font stub answers
+// at once.
+const fontsLoaded = () => act(async () => {})
+
 function translationCard(
   label: string,
   name: string,
@@ -98,7 +102,7 @@ describe('site/HomePage', () => {
     ])
   })
 
-  it('plays the recitation an ayah at a time, steps through the translation and shows a topic with its ayahs', () => {
+  it('plays the recitation an ayah at a time, steps through the translation and shows a topic with its ayahs', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
     renderPage(HomePage, {
       props: {
@@ -142,6 +146,7 @@ describe('site/HomePage', () => {
         },
       },
     })
+    await fontsLoaded()
 
     const audio = within(screen.getAllByTestId('library-card')[0])
     expect(audio.getByText('بِسْمِ')).toBeDefined()
@@ -173,7 +178,7 @@ describe('site/HomePage', () => {
     expect(ayahs.map((ayah) => ayah.textContent)).toEqual(['2:45', '2:153', '3:200'])
   })
 
-  it('goes through the translations on its own, and stops while the card is hovered or once one is picked', () => {
+  it('goes through the translations on its own, and stops while the card is hovered or once one is picked', async () => {
     vi.useFakeTimers()
     renderPage(HomePage, {
       props: {
@@ -188,6 +193,7 @@ describe('site/HomePage', () => {
         },
       },
     })
+    await fontsLoaded()
     const card = screen.getAllByTestId('library-card')[1]
     const language = () => card.querySelector('[data-language]')!.getAttribute('data-language')
     expect(language()).toBe('en')
@@ -207,7 +213,7 @@ describe('site/HomePage', () => {
     vi.useRealTimers()
   })
 
-  it('shows the scripts side by side, a tafsir excerpt and three surahs with their data', () => {
+  it('shows the scripts side by side, a tafsir excerpt and three surahs with their data', async () => {
     const scriptCard = (label: string, toParam: string, rendering: 'text' | 'html', text: string): SiteSampleCard => ({
       label,
       name: `${label} script`,
@@ -222,6 +228,11 @@ describe('site/HomePage', () => {
         ],
         ayah: { key: '1:2', number: 2, text, font: toParam, words: [] },
       },
+    })
+    const add = vi.fn<(face: { source: string }) => void>()
+    Object.defineProperty(document, 'fonts', {
+      value: { add, load: () => Promise.resolve([{}]) },
+      configurable: true,
     })
     renderPage(HomePage, {
       props: {
@@ -286,17 +297,18 @@ describe('site/HomePage', () => {
         },
       },
     })
+    await fontsLoaded()
 
     const [script, tafsir, metadata] = screen.getAllByTestId('library-card')
     // All three are one column wide.
     for (const card of [script, tafsir, metadata]) expect(card.parentElement!.className).not.toContain('md:col-span-2')
 
-    // Each script in its own font, the tajweed rules kept for their colours; the fonts' rules on the page.
+    // Each script in its own font, the tajweed rules kept for their colours; the fonts added to the page.
     const lines = script.querySelectorAll('[data-script]')
     expect([...lines].map((line) => line.getAttribute('data-script'))).toEqual(['Madani', 'Tajweed', 'Surah names'])
     expect(lines[0].querySelector('span[style]')!.getAttribute('style')).toContain('qpc-hafs')
     expect(lines[1].querySelector('.tajweed rule.ham_wasl')).not.toBeNull()
-    expect(script.querySelector('style')!.textContent).toContain('https://cdn.test/qpc-tajweed.woff2')
+    expect(add.mock.calls.map(([face]) => face.source).join()).toContain('https://cdn.test/qpc-tajweed.woff2')
     // A font's line is its sample text, drawn in the font.
     const name = lines[2].querySelector('p')!
     expect(name.textContent).toBe('surah001')
@@ -314,7 +326,7 @@ describe('site/HomePage', () => {
     ])
   })
 
-  it('shows a layout in a card as high as the others: the page, its count, and the sample it is from', () => {
+  it('shows a layout in a card as high as the others: the page, its count, and the sample it is from', async () => {
     renderPage(HomePage, {
       props: {
         ...homePageProps,
@@ -323,6 +335,7 @@ describe('site/HomePage', () => {
         mushafLayoutPreview: layoutPreview,
       },
     })
+    await fontsLoaded()
 
     const [card] = screen.getAllByTestId('library-card')
     expect(card.parentElement!.className).toContain('md:col-span-2')
@@ -332,7 +345,7 @@ describe('site/HomePage', () => {
     expect(preview.getByRole('link', { name: 'KFGQPC V2' }).getAttribute('href')).toBe('/resources/mushaf-layout/v2')
   })
 
-  it('keeps the ayah just recited through the pause before the next, and fills its step through it', () => {
+  it('keeps the ayah just recited through the pause before the next, and fills its step through it', async () => {
     // jsdom plays nothing: the position is a clock the test sets, read on each animation frame.
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
     let position = 0
@@ -360,6 +373,7 @@ describe('site/HomePage', () => {
         },
       },
     })
+    await fontsLoaded()
     const card = screen.getAllByTestId('library-card')[0]
     const at = (ms: number) => {
       position = ms

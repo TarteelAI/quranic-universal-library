@@ -4,7 +4,8 @@ import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
 import { LayoutThumbnail } from '@/components/previews/card-preview'
-import { FontFaces } from '@/components/previews/fonts'
+import { previewFonts, REVEAL, usePreviewFonts, type PreviewFonts } from '@/components/previews/fonts'
+import { pageFonts } from '@/components/previews/mushaf-page'
 import { usePlayer } from '@/components/previews/recitation-player'
 import { AyahText } from '@/components/previews/script-preview'
 import { Html } from '@/components/previews/text-preview'
@@ -386,12 +387,31 @@ function SampleWell({
   return (
     <div className={cn(WELL, 'row-[2/-1] min-w-0', WELL_HEIGHT[sample.type])}>
       <WhenVisible data={PREVIEW_PROPS[sample.type]} buffer={400} fallback={<WellSkeleton />}>
-        <div className="flex flex-1 flex-col" data-testid="sample-preview" data-type={sample.type}>
-          <SamplePreview type={sample.type} preview={preview} source={source} />
-        </div>
+        <WhenFontsLoaded fonts={sampleFonts(sample.type, preview)}>
+          <div className={cn('flex flex-1 flex-col', REVEAL)} data-testid="sample-preview" data-type={sample.type}>
+            <SamplePreview type={sample.type} preview={preview} source={source} />
+          </div>
+        </WhenFontsLoaded>
       </WhenVisible>
     </div>
   )
+}
+
+// The fonts a sample's preview draws in: a layout's page fonts, the scripts' fonts, and for the
+// others the interface's Arabic font, which their ayah text is set in.
+function sampleFonts(type: SampleType, preview: SiteHomeShow[(typeof PREVIEW_PROPS)[SampleType]]): PreviewFonts {
+  if (preview?.kind === 'layout') return previewFonts(pageFonts(preview.page))
+  if (preview?.kind === 'cards' && type === 'quran-script') return previewFonts(scriptFonts(preview))
+  return previewFonts([], preview && preview.kind !== 'unavailable' ? 'بسم' : '')
+}
+
+// The skeleton until every font the preview draws in has loaded, then the whole preview at once.
+function WhenFontsLoaded({ fonts, children }: { fonts: PreviewFonts; children: React.ReactNode }) {
+  const status = usePreviewFonts(fonts)
+  if (status === 'loading') return <WellSkeleton />
+  if (status === 'failed')
+    return <p className="m-auto text-sm text-muted-foreground">The font of this preview could not be loaded.</p>
+  return children
 }
 
 // The lines of a preview that is still loading. The well is the surface colour, which `muted`
@@ -757,22 +777,28 @@ function TopicAyahs({ preview }: { preview: PreviewsRecords }) {
   )
 }
 
+function scriptCards(preview: SiteSampleCards) {
+  return preview.cards.flatMap((card) =>
+    card.preview.kind === 'script' || card.preview.kind === 'font' ? [{ ...card, preview: card.preview }] : [],
+  )
+}
+
+function scriptFonts(preview: SiteSampleCards) {
+  return scriptCards(preview).flatMap((script) =>
+    script.preview.kind === 'font' ? [script.preview.font] : script.preview.fonts,
+  )
+}
+
 // Ayah 1:2 in a Madani and an IndoPak script, each in its own font, and a surah's name in a
 // surah name font, as the catalog's script and font cards show them. The fonts load with the
 // preview, once the card is near the screen.
 function ScriptLines({ preview }: { preview: SiteSampleCards }) {
-  const scripts = preview.cards.flatMap((card) =>
-    card.preview.kind === 'script' || card.preview.kind === 'font' ? [{ ...card, preview: card.preview }] : [],
-  )
-  const fonts = scripts
-    .flatMap((script) => (script.preview.kind === 'font' ? [script.preview.font] : script.preview.fonts))
-    .filter((font, at, all) => all.findIndex((other) => other.family === font.family) === at)
+  const scripts = scriptCards(preview)
 
   return (
     // A size container: in a narrow card each label is over its line, and the lines' type
     // shrinks to fit (an ayah is about 8.6 times as wide as its type size).
     <div className="my-auto flex flex-col gap-1 @container">
-      <FontFaces fonts={fonts} />
       {scripts.map((script) => (
         <div
           key={script.toParam}

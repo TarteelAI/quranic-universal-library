@@ -1,5 +1,5 @@
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach } from 'vitest'
 
 afterEach(cleanup)
 
@@ -24,3 +24,19 @@ globalThis.IntersectionObserver ??= class {
     return []
   }
 }
+
+// jsdom has no font loading. Previews wait for their fonts; by default every font loads at once
+// (a test that needs a font to fail or to stay loading defines document.fonts itself).
+globalThis.FontFace ??= class {
+  constructor(
+    public family: string,
+    public source: string,
+  ) {}
+} as unknown as typeof FontFace
+beforeEach(() => {
+  if (typeof document === 'undefined') return
+  Object.defineProperty(document, 'fonts', {
+    value: { add() {}, load: () => Promise.resolve([{}]) },
+    configurable: true,
+  })
+})

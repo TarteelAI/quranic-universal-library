@@ -143,7 +143,7 @@ gem 'vite_rails', '~> 3.11.1'
 gem 'inertia_rails', '~> 3.23.0'
 gem 'alba', '~> 4.0'
 gem 'alba-inertia', '~> 0.1.4'
-gem 'typelizer', '~> 0.14.0'
+gem 'typelizer', '~> 0.15.0'
 
 gem 'sassc-rails', '2.1.2'
 

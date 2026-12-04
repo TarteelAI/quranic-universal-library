@@ -31,6 +31,9 @@ import type {
 } from '@/types/serializers'
 
 const SEARCH_PROPS = ['resources', 'search']
+
+// The start and finish of a visit that reloads the results, so the page can fade the old ones.
+type LoadingEvents = { onStart: () => void; onFinish: () => void }
 const TYPING_DEBOUNCE_MS = 300
 // A filter with this many values or fewer over the whole type shows them as pills, which fit one
 // row on a desktop and a short swipe on a phone; a longer list (languages) is a dropdown. The count is the type's, not the search's, so typing never swaps one for the other.
@@ -241,17 +244,15 @@ function TypeSearch({
   type,
   search,
   sorts,
-  onLoading,
+  loadingEvents,
 }: {
   type: CatalogType
   search: CatalogTypeSearch
   sorts: CatalogOption[]
-  onLoading: (loading: boolean) => void
+  loadingEvents: LoadingEvents
 }) {
   const [query, setQuery] = React.useState(search.q)
   const [sent, setSent] = React.useState(search.q)
-  // A new visit cancels the one in flight, whose finish can come after the new one starts.
-  const inFlight = React.useRef(0)
   const visit = (next: SearchState, replace = false) =>
     router.get(
       searchUrl(type, next),
@@ -273,8 +274,7 @@ function TypeSearch({
             },
           }
         },
-        onStart: () => onLoading(++inFlight.current > 0),
-        onFinish: () => onLoading(--inFlight.current > 0),
+        ...loadingEvents,
       },
     )
   const apply = (patch: Partial<SearchState>) => {
@@ -367,11 +367,20 @@ function TypeSearch({
   )
 }
 
-function Pages({ type, search }: { type: CatalogType; search: CatalogTypeSearch }) {
+function Pages({
+  type,
+  search,
+  loadingEvents,
+}: {
+  type: CatalogType
+  search: CatalogTypeSearch
+  loadingEvents: LoadingEvents
+}) {
   const link = (page: number) => ({
     href: searchUrl(type, { ...stateOf(search), page }),
     only: SEARCH_PROPS,
     preserveState: true,
+    ...loadingEvents,
   })
 
   return (
@@ -422,6 +431,12 @@ export default function TypePage({
   const older = pick ? resources.filter(isOlder) : []
   const current = resources.filter((resource) => !older.includes(resource))
   const [loading, setLoading] = React.useState(false)
+  // A new visit cancels the one in flight, whose finish can come after the new one starts.
+  const inFlight = React.useRef(0)
+  const loadingEvents: LoadingEvents = {
+    onStart: () => setLoading(++inFlight.current > 0),
+    onFinish: () => setLoading(--inFlight.current > 0),
+  }
 
   return (
     <SiteShell>
@@ -458,7 +473,7 @@ export default function TypePage({
 
         {comparison && <ComparisonTable type={type} comparison={comparison} statuses={statuses} />}
 
-        {search && <TypeSearch type={type} search={search} sorts={sorts} onLoading={setLoading} />}
+        {search && <TypeSearch type={type} search={search} sorts={sorts} loadingEvents={loadingEvents} />}
 
         {/* While a search loads, the old results fade, after a short delay so a fast answer does not flash. */}
         <div
@@ -494,7 +509,7 @@ export default function TypePage({
             </details>
           )}
 
-          {search && search.pages > 1 && <Pages type={type} search={search} />}
+          {search && search.pages > 1 && <Pages type={type} search={search} loadingEvents={loadingEvents} />}
         </div>
 
         <RequestCard link={nav.request} />

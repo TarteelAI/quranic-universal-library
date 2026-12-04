@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { layoutPageProps, typePageProps } from '@/test/catalog'
 import { renderPage } from '@/test/inertia'
-import type { CatalogTypeSearch, CatalogTypesShow } from '@/types/serializers'
+import type { CatalogTypesShow } from '@/types/serializers'
 
 import TypePage from './TypePage'
 
@@ -292,25 +292,36 @@ describe('catalog/TypePage', () => {
       )
     })
 
-    it('shows a change on the controls at once and fades the old cards while they load', () => {
+    it('shows a filter change on the pill at once and fades the old cards while they load', () => {
       const get = vi.spyOn(router, 'get').mockImplementation(() => {})
-      renderPage(TypePage, { props: searched })
+      const { unmount } = renderPage(TypePage, { props: searched })
+      const busy = () => document.querySelector('[aria-busy]')!
 
       fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
       const options = get.mock.lastCall![2]!
-      const update = options.optimistic!({ search: searched.search } as never) as { search: CatalogTypeSearch }
-      expect(update.search.filters.map((filter) => [filter.key, filter.value])).toEqual([
-        ['language', 'en'],
-        ['granularity', '1_word'],
-      ])
-      expect(update.search.page).toBe(1)
-
-      const busy = () => document.querySelector('[aria-busy]')!.getAttribute('aria-busy')
-      expect(busy()).toBe('false')
       act(() => options.onStart!({} as never))
-      expect(busy()).toBe('true')
+      expect(busy().getAttribute('aria-busy')).toBe('true')
+      expect(busy().className).toContain('opacity-50')
       act(() => options.onFinish!({} as never))
-      expect(busy()).toBe('false')
+      expect(busy().getAttribute('aria-busy')).toBe('false')
+
+      // What Inertia renders before the server answers (a mocked router cannot apply it itself).
+      const update = options.optimistic!({ search: searched.search } as never) as Pick<CatalogTypesShow, 'search'>
+      unmount()
+      renderPage(TypePage, { props: { ...searched, ...update } })
+      expect(screen.getByRole('button', { name: /^Word by word/ }).getAttribute('aria-pressed')).toBe('true')
+      expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe('en')
+      expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByText('Page 1 of 3')).toBeDefined()
+    })
+
+    it('fades the old cards while another page loads', () => {
+      vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(() => {})
+      renderPage(TypePage, { props: searched })
+
+      act(() => {
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Next' }))
+      })
+      expect(document.querySelector('[aria-busy]')!.getAttribute('aria-busy')).toBe('true')
     })
 
     it('marks the chosen pill, and clears it with a second tap', () => {

@@ -32,9 +32,8 @@ import type {
 
 const SEARCH_PROPS = ['resources', 'search']
 const TYPING_DEBOUNCE_MS = 300
-// A filter with this many values or fewer over the whole type shows them as pills, which with
-// "All" still fit one row on a desktop and a short swipe on a phone; a longer list (languages) is
-// a dropdown. The count is the type's, not the search's, so typing never swaps one for the other.
+// A filter with this many values or fewer over the whole type shows them as pills, which fit one
+// row on a desktop and a short swipe on a phone; a longer list (languages) is a dropdown. The count is the type's, not the search's, so typing never swaps one for the other.
 const PILL_LIMIT = 6
 // 44 px tall on a phone, the chip's own size from sm.
 const PILL_SIZE = 'h-11 px-4 sm:h-8 sm:px-3'
@@ -306,22 +305,15 @@ function TypeSearch({ type, search, sorts }: { type: CatalogType; search: Catalo
         </Select>
       </div>
       {pills.map((filter) => (
-        // On a phone a row too long for the screen scrolls sideways, edge to edge; wider, it wraps.
+        // Each pill toggles its value on and off, so no row needs an "All" or a visible label: the
+        // values name the filter. On a phone a row too long for the screen scrolls sideways, edge
+        // to edge; wider, it wraps.
         <div
           key={filter.key}
           role="group"
-          aria-labelledby={`filter-${filter.key}`}
+          aria-label={filter.label}
           className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
         >
-          <span id={`filter-${filter.key}`} className="shrink-0 pe-1 text-sm text-muted-foreground sm:w-20">
-            {filter.label}
-          </span>
-          <FilterChip
-            option={{ key: '', label: 'All' }}
-            selected={!filter.value}
-            onClick={() => setFilter(filter.key, null)}
-            className={PILL_SIZE}
-          />
           {filter.options.map((option) => (
             <FilterChip
               key={option.key}

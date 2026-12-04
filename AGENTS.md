@@ -26,6 +26,14 @@ typelizer:check`, `bundle exec rubocop <files>`, `VITE_RUBY_AUTO_BUILD=false bun
 rspec`) and the yarn steps plus `node_modules/.bin/vite build --ssr` on the host, the SSR build
 before RSpec.
 
+- RuboCop lints each changed Ruby file whole, and some old files carry many offenses: touching
+  one fails the gate until the file is clean. Put new code in a new file, or correct the old
+  file's offenses in their own commit.
+- RSpec's SSR specs (`SsrServer.with_ssr`) start their own SSR server on port 13714 and fail with
+  "Port 13714 is in use" while a development SSR process (`node public/vite-ssr/ssr.mjs`) runs in
+  the same container: stop it first. When other checkouts share the Postgres server, give RSpec
+  its own clone names (`QUL_CMS_CONTENT_TEST_DB_NAME`, `QUL_QURAN_CONTENT_TEST_DB_NAME`).
+
 Narrow checks while working:
 
 ```bash
@@ -128,6 +136,12 @@ Install the platform gem inside the container only
 run its `exe/aarch64-linux/tailwindcss -i app/assets/stylesheets/application.tailwind.css
 -o app/assets/builds/tailwind.css -c config/tailwind.config.js --minify`. Do not add platforms
 to the lockfile.
+
+From a git worktree, `git` fails inside the container (the worktree's `.git` names a host path):
+list files on the host, for example the changed files RuboCop needs, and pass them to
+`docker exec`. Right after an edit on the host the bind mount can briefly show a truncated file;
+a `SyntaxError … unexpected end-of-input` in a file that is fine is that, so wait until
+`ruby -c <file>` passes in the container.
 
 ## Inertia pages (app/frontend)
 
@@ -309,6 +323,20 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   of requests: a repeated request or a script counts every time. HEAD requests count nothing, and
   `robots.txt` and `X-Robots-Tag: noindex` keep well-behaved crawlers out.
   `DownloadableFile#total_download_count` is the combined total popular sorting reads.
+- **The qul CLI** sends `Authorization: Bearer <token>` (a `CliToken`) and is that token's user in
+  both modes: its downloads count as the user's. The session is never read for it, and a token
+  that is unknown, expired or revoked is a 401 with `WWW-Authenticate: Bearer`, never an anonymous
+  download. A CLI request (a Bearer token, the `X-QUL-Client` header or `Accept:
+  application/json`) gets its 401 (`sign_in_required`, `invalid_token`), 403 (`restricted`) and
+  429 (`slow_down`) as JSON; a browser gets the sign-in redirect and plain text.
+- **File version headers.** The redirect carries the blob's `X-QUL-File-MD5`, `-Byte-Size` and
+  `-Updated-At`. The manifest is cached at the edge and the redirect is not, so the CLI checks the
+  file against these headers, not the manifest. A file's version is its Active Storage blob (MD5,
+  size, `created_at`): no version column, no exporter change (DECISIONS.md).
+- **Rate limits.** Downloads are limited per IP (`QUL_DOWNLOAD_RATE_LIMIT` a minute, 60 by
+  default) with Rails `rate_limit`, stored by `RateLimits::STORE`: `Rails.cache` (Memcached) in
+  production, a memory store elsewhere, because development and test use `null_store` and would
+  never limit. The same store limits `/cli/authorize` and `/api/cli/token`.
 
 ### Conventions for a new page (example: `/resources/:type`)
 
@@ -438,6 +466,68 @@ docker exec -e VITE_RUBY_AUTO_BUILD=false qul-dev bundle exec rspec
 Install `socat` in the container (`apt-get install -y socat`). The forward lets Rails reach the
 dev server as `localhost:3036`, which Vite's host check accepts.
 
+## Agent-native surface and the qul CLI
+
+Sprint 003 (DECISIONS.md): coding agents find, download and update QUL datasets to self-host;
+there is no live ayah API or MCP server. Every route below works whatever `QUL_PAGE_GROUPS`
+says: they sit in their own block of `config/routes.rb`, above the page-group constraints.
+
+| Path | Controller | What |
+| --- | --- | --- |
+| `/llms.txt`, `/skill/SKILL.md` | `Content::AgentController` | the agent index and the [agent skill](GLOSSARY.md) (`config/agent/SKILL.md`) |
+| `/docs/:key.md`; `/docs/:key` with `Accept: text/markdown` | `Content::DocsMarkdownController` | a docs page's Markdown source |
+| `/api/catalog/index.json`, `resources/:type/:slug.json`, `kits.json`, `setup.json`, `manifest.json` | `Api::CatalogController` (`Catalog::PublicApi`) | the [catalog index](GLOSSARY.md), one resource, the kits, the guided setup's vocabulary, the [download manifest](GLOSSARY.md) |
+| `/cli/authorize` (GET, POST) | `Cli::AuthorizationsController` | the CLI sign-in's consent page (Inertia, `pages/cli`) |
+| `/api/cli/token` (POST, DELETE), `/api/cli/me` | `Api::Cli::TokensController` | code-for-token exchange, revocation, who a token is |
+
+- **Edge-cached answers** (`EdgeCachedController`, like `Catalog::PreviewsController`): the same
+  for every visitor, `public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400`, an
+  ETag and `Access-Control-Allow-Origin: *`; no session, no cookie, no Warden, no PaperTrail
+  user. Anything added there must not read the visitor. The catalog ETag
+  (`Catalog::PublicApi.freshness`) digests the derived-field fingerprint, the published files'
+  blobs, the published changelog, permissions, licences and the build, never the download
+  counters, or every download would empty
+  the edge cache. No catalog answer reads its query string (no `?slugs=`): one cache key each.
+- A restricted resource is listed with `restricted: true` and no download URL.
+- `/docs/:key` keeps its other answers: HTML is the new page, and an XHR or `Accept: */*` request
+  gets the old fragment the help dialogs load.
+- Agent files go under `config/agent/`: the root `/docs/` is gitignored.
+- **CLI sign-in** (RFC 8252 style). `qul auth login` opens `/cli/authorize` with a PKCE `S256`
+  challenge, a `state` and a `redirect_uri` that must be `http://127.0.0.1:<port>/callback` or
+  `http://localhost:<port>/callback`; only then does the consent redirect off the site
+  (`allow_other_host`). `--manual` (`mode=manual`, no `redirect_uri`) shows the code on the page
+  to paste. A code lasts 5 minutes and works once; `POST /api/cli/token` trades it with the
+  verifier for a [CLI token](GLOSSARY.md). Only SHA-256 digests are stored (`CliToken`,
+  `CliAuthorizationCode`, CMS database). A user has at most 20 active tokens and 30 codes an hour;
+  `rate_limit` allows 10 consent POSTs a minute per user and 10 token exchanges a minute per IP
+  (`RateLimits::STORE`). Tokens are listed and revoked on `/profile/edit` (`account` group).
+  Nothing here enqueues a job or sends mail. `ApiClient` (`/api/v1`) is a separate thing.
+- **`cli/`** is the `qul` CLI: a Node 24 ESM package with no dependencies, outside the root
+  `package.json` and out of the image (`.dockerignore`). `node --test cli/test/*.test.mjs` tests
+  it against a fake catalog (in `bin/gate` and `qul-next.yml`). Run it as
+  `node cli/bin/qul.mjs`; `QUL_BASE_URL` points it at another server (https, or http for
+  `localhost` only), `QUL_TOKEN` gives a token without signing in, `QUL_CONFIG_DIR` moves
+  `credentials.json`, `QUL_NO_OPEN=1` prints the sign-in URL instead of opening a browser. It
+  follows a download's redirect itself, so it reads the `X-QUL-File-*` headers and drops the
+  `Authorization` header before going to storage.
+
+### Cloudflare rules (a human deploy step)
+
+The origin sends the cache headers and limits requests itself; Cloudflare adds the shared cache
+and a per-IP limit in front. Applying them is a production change, so a person does it.
+
+- **Cache Rules**, Eligible for cache, Edge TTL "Use cache-control header if present"
+  (`respect_origin`), Browser TTL respecting the origin: `/llms.txt`, `/skill/SKILL.md`,
+  `/docs/*.md` and `/api/catalog/*`. Query string excluded from the cache key on
+  `/api/catalog/*`: no catalog answer reads it.
+- Never cache `/api/cli/*`, `/cli/authorize` or the download URLs (`/resources/*/*/download/*`,
+  `/resources/*/*/download`): their answers depend on who asks.
+- **Rate Limiting Rules**, counted per IP (`ip.src`), Block: `/api/cli/*`, `/api/catalog/*`,
+  `/api/v1/*` and the download URLs. Set each above the origin's own limit (downloads 60 a
+  minute, token exchange 10), so a normal client meets the origin's JSON 429 first and the edge
+  rule stops only floods. Catalog requests mostly end at the edge cache; their rule guards the
+  origin against cache misses.
+
 ## Browser tests
 
 Playwright (`playwright.config.ts`, specs in `spec/browser`) runs against real Rails in
@@ -478,6 +568,17 @@ LOOK_PATH=/resources/font yarn test:browser look.spec.ts   # screenshots of one 
   `QUL_BROWSER_RAILS_RUNNER`. App icons are stored on `qul_exports` in production, so the icon
   tests need development Rails (local disk); the whole suite runs there, and the new-page specs
   also run against the production image.
+- A fresh clone has no slugs and no app rows: run the cutover's `bin/rails catalog:backfill` and
+  `bin/rails apps:import` on it first, and `bin/rails dev:fake_accounts` for the signed-in specs.
+  Without a host Ruby, `QUL_BROWSER_RAILS_RUNNER="docker exec -e QUL_CMS_CONTENT_DB_NAME=… -e
+  QUL_QURAN_CONTENT_DB_NAME=… <container> bin/rails runner"`, or every spec with a Rails fixture
+  fails in `beforeAll`.
+- **From a worktree's own container** (not `qul-dev`), Rails cannot reach a Vite dev server, and
+  the one on host port 3036 may belong to another checkout. Build this checkout's assets with
+  `RAILS_ENV=development node_modules/.bin/vite build` (into `public/vite-dev`), start Rails with
+  `VITE_RUBY_AUTO_BUILD=false`, start the SSR bundle in the container (`node
+  public/vite-ssr/ssr.mjs`), then `QUL_BROWSER_BASE_URL=http://localhost:<published port> yarn
+  test:browser …`.
 
 ## Production image
 
@@ -485,7 +586,22 @@ LOOK_PATH=/resources/font yarn test:browser look.spec.ts   # screenshots of one 
 the development clones, with Sidekiq disabled and no SMTP variables, and how the Inertia SSR
 service is run, logged and restarted. The image boots without the master key
 (`SECRET_KEY_BASE` is enough). `.dockerignore` keeps `.env` files, `sprints/`, `.agents/`,
-this file and local Vite builds out of the image.
+this file, `cli/` and local Vite builds out of the image.
+
+- **`linux/amd64` under OrbStack.** OrbStack runs `amd64` through Rosetta, where the image's
+  Ubuntu 26.04 GNU tar cannot extract any archive (`tar: …: Cannot open: Function not
+  implemented`), so the build stops at the Dockerfile's Ruby step. Check with
+  `docker run --rm --platform linux/amd64 phusion/passenger-customizable:3.2.3 bash -c 'cd /tmp &&
+  mkdir a && echo hi > a/x && tar czf a.tgz a && mkdir b && tar xzf a.tgz -C b'`. Then build
+  `linux/arm64` natively from a copy of the tree outside the checkout (`git archive HEAD`) whose
+  `Gemfile.lock` alone gets `bundle lock --add-platform aarch64-linux`; never commit that
+  platform. GitHub Actions builds `amd64` on `amd64` runners. Turning Rosetta off
+  (`orb config set rosetta false`) restarts every container, the snapshot Postgres included.
+- **Signing in on the local image.** Production assumes TLS (`assume_ssl`, `force_ssl`), so over
+  plain http every form post fails the CSRF origin check (`HTTP Origin header … didn't match
+  request.base_url`). Put a local TLS proxy with a throwaway self-signed certificate in front
+  of the container, and run Playwright with `ignoreHTTPSErrors` (and Node with
+  `NODE_TLS_REJECT_UNAUTHORIZED=0` for its global setup and the CLI), for that run only.
 
 ## Code and build rules
 
@@ -516,6 +632,11 @@ this file and local Vite builds out of the image.
   one; rows on a service that is no longer configured are listed, not failed.
   `bin/rails storage:fix_sizes[service …]` sets `byte_size` and `checksum` from the object on a
   row whose size differs.
+- **File blobs.** `DownloadableFile` stores on `:local` in development and on `qul_exports`
+  elsewhere; the spec helpers attach blobs without bytes. A run that must download real bytes
+  (the CLI end to end) attaches a local-disk blob with `metadata: { analyzed: true }`, so no
+  `ActiveStorage::AnalyzeJob` is enqueued. A blob without a checksum has no MD5
+  (`Catalog::ResourcePage.md5` gives `nil`, never `""`), and the CLI checks its byte size instead.
 - **`Word` order.** `Word` has a default scope ordered by `position`, so `order(...)` still sorts
   by position first. Use `reorder` whenever the order matters.
 - **Font palettes.** `@font-palette-values` rules with the same name do not merge per family: the

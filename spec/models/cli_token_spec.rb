@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require 'clone_helper'
+require_relative '../support/download_files'
+
+RSpec.describe CliToken do
+  include DownloadFiles
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:user) { create_account }
+
+  describe '.issue!' do
+    it 'stores only the SHA-256 digest and a non-secret prefix, and returns the token once' do
+      record, token = described_class.issue!(user:, name: 'qul on laptop')
+
+      expect(token).to match(/\Aqul_[1-9A-HJ-NP-Za-km-z]{40}\z/)
+      expect(record.reload).to have_attributes(
+        user:, name: 'qul on laptop', scopes: ['read'], token_digest: OpenSSL::Digest::SHA256.hexdigest(token),
+        token_prefix: token[0, 12], revoked_at: nil, last_used_at: nil,
+      )
+      expect(record.expires_at).to be_within(1.minute).of(1.year.from_now)
+      expect(record.attributes.values.map(&:to_s)).not_to include(token)
+    end
+
+    it 'refuses a token beyond the active limit, and counts only active tokens' do
+      (described_class::ACTIVE_LIMIT - 2).times { described_class.issue!(user:, name: 'qul') }
+      described_class.issue!(user:, name: 'qul').first.revoke!
+      described_class.issue!(user:, name: 'qul').first.update!(expires_at: 1.minute.ago)
+      described_class.issue!(user:, name: 'qul')
+      described_class.issue!(user:, name: 'qul')
+
+      expect { described_class.issue!(user:, name: 'qul') }
+        .to raise_error(ActiveRecord::RecordInvalid, /20 active CLI tokens/)
+      expect(described_class.active.where(user:).count).to eq(described_class::ACTIVE_LIMIT)
+      expect { described_class.issue!(user: create_account, name: 'qul') }.not_to raise_error
+    end
+  end
+
+  describe '.authenticate' do
+    let!(:issued) { described_class.issue!(user:, name: 'qul') }
+    let(:record) { issued.first }
+    let(:token) { issued.last }
+
+    it 'finds an active token and records its use' do
+      freeze_time do
+        expect(described_class.authenticate(token)).to eq(record)
+        expect(record.reload.last_used_at).to eq(Time.current)
+      end
+    end
+
+    it 'rejects a revoked token' do
+      record.revoke!
+
+      expect(described_class.authenticate(token)).to be_nil
+    end
+
+    it 'rejects an expired token' do
+      record.update!(expires_at: 1.second.ago)
+
+      expect(described_class.authenticate(token)).to be_nil
+    end
+
+    it 'accepts a token without an expiry' do
+      record.update!(expires_at: nil)
+
+      expect(described_class.authenticate(token)).to eq(record)
+    end
+
+    it 'rejects an unknown token, its digest and its prefix' do
+      expect(described_class.authenticate("#{token}x")).to be_nil
+      expect(described_class.authenticate(record.token_digest)).to be_nil
+      expect(described_class.authenticate(record.token_prefix)).to be_nil
+      expect(described_class.authenticate('')).to be_nil
+    end
+  end
+end

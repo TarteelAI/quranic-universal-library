@@ -193,6 +193,21 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       expect(response).to have_http_status(:too_many_requests)
     end
 
+    it 'refuses a code when a concurrent consent takes the hour\'s last one' do
+      (CliAuthorizationCode::HOURLY_LIMIT - 1).times do
+        CliAuthorizationCode.new(user:, redirect_uri: nil, **pkce).issue!
+      end
+      allow_any_instance_of(CliAuthorizationCode).to receive(:issue!).and_wrap_original do |issue|
+        CliAuthorizationCode.create!(user:, redirect_uri: nil, code_digest: 'rival', expires_at: 5.minutes.from_now,
+                                     **pkce,)
+        issue.call
+      end
+
+      allow_cli
+      expect(response).to have_http_status(:too_many_requests)
+      expect(CliAuthorizationCode.where(user:).count).to eq(CliAuthorizationCode::HOURLY_LIMIT)
+    end
+
     it 'refuses more than 10 consents a minute from one user' do
       10.times do
         allow_cli

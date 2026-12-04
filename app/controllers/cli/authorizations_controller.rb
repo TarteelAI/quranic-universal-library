@@ -25,6 +25,9 @@ module Cli
 
       issued = code.issue!
       code.manual? ? render_page(code, issued:) : leave(code, code: issued)
+    rescue ActiveRecord::RecordInvalid
+      # A concurrent consent took the hour's last code after this one was validated.
+      render_page(code)
     end
 
     private

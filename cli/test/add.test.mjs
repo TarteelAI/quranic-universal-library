@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { open, readdir, readFile, stat } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, stat, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { validateLock } from '../src/lock.mjs'
@@ -161,6 +161,19 @@ test('add discards a corrupt download and leaves no file, temp file or lock entr
     /a failed verification \(expected MD5 \w{32}, got MD5 \w{32}\)\. The download was discarded/,
   )
   assert.deepEqual(await readdir(join(cwd, 'qul/a')), [])
+  await assert.rejects(stat(join(cwd, 'qul.lock')), { code: 'ENOENT' })
+})
+
+test('add refuses a symlinked qul/<slug> directory and writes nothing outside the project', async (t) => {
+  const { catalog, cwd, qul } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [file('aaaa')] }] })
+  const outside = await tempDir(t)
+  await mkdir(join(cwd, 'qul'))
+  await symlink(outside, join(cwd, 'qul/a'))
+  const result = await qul(['add', 'a'])
+  assert.equal(result.code, 1)
+  assert.match(result.stderr, /Cannot write a: \S+qul\/a is a symbolic link\./)
+  assert.deepEqual(await readdir(outside), [])
+  assert.equal(downloads(catalog).length, 0, 'nothing is downloaded')
   await assert.rejects(stat(join(cwd, 'qul.lock')), { code: 'ENOENT' })
 })
 

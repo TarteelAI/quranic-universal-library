@@ -318,7 +318,7 @@
         ],
         "concerns": [
           "Evidence: node --test cli/test/*.test.mjs, 59 tests green (add 13, lifecycle 8, zip 11, lock 5, plus the 22 from 003-07). Mutation checks: removing the cross-origin Authorization strip, the MD5 check, the stale-manifest branch, install's refusal of live blobs, the cycle guard, the symlink check or the state check each turns a test red; every hardening test (pre-existing symlinks, size/entry caps, empty ZIP, short writes, early moved abort, missing Updated-At, restricted status, __proto__ slug, tmp cleanup, loopback-only http) fails on the code before it. Not run against a real Rails server, Cloudflare or real storage; the fake mirrors the 003-04/05/06 contracts (live-flow proof is 003-12).",
-          "Extraction reads the whole archive into memory, capped at 1 GiB uncompressed (a larger export would need a streaming reader). The download itself still follows a symbolic link at <dir>/<slug>; only extraction refuses links. Re-adding a resource with another --format leaves the old file on disk (only the lock moves on).",
+          "Extraction reads the whole archive into memory, capped at 1 GiB uncompressed (a larger export would need a streaming reader). Re-adding a resource with another --format leaves the old file on disk (only the lock moves on).",
           "check/update see what the edge-cached manifest says: right after an export, a stale manifest can report up_to_date until the cache refreshes; add/update reconcile through the live headers only once they download.",
           "Downloading counts a download on QUL each time (install --force, update), as the browser does."
         ]

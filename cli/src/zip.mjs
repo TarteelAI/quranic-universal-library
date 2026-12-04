@@ -97,7 +97,7 @@ export function readZip(buffer, root, { maxEntries = MAX_ENTRIES, maxTotalSize =
   return entries
 }
 
-async function lstatOrNull(path) {
+export async function lstatOrNull(path) {
   try {
     return await lstat(path)
   } catch (error) {
@@ -108,15 +108,15 @@ async function lstatOrNull(path) {
 
 // Makes `root` and the directories below it down to `path`, one at a time, refusing a symbolic
 // link among them: a link already in the destination (a cloned repository's) must not carry a
-// write outside it. Links above `root` are the user's own and are followed.
-async function makeDirectories(root, path) {
+// write outside it. Links above `root` are the user's own and are followed. `refuse` throws.
+export async function makeDirectories(root, path, refuse = fail) {
   let dir = root
   for (const part of ['', ...relative(root, path).split(sep).filter(Boolean)]) {
     dir = join(dir, part)
     const stats = await lstatOrNull(dir)
     if (!stats) await mkdir(dir, { recursive: dir === root })
-    else if (stats.isSymbolicLink()) fail(`${dir} is a symbolic link`)
-    else if (!stats.isDirectory()) fail(`${dir} is not a directory`)
+    else if (stats.isSymbolicLink()) refuse(`${dir} is a symbolic link`)
+    else if (!stats.isDirectory()) refuse(`${dir} is not a directory`)
   }
 }
 

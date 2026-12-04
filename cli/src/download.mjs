@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { open, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { CliError } from './errors.mjs'
 import { clientHeaders, responseError, send } from './http.mjs'
+import { lstatOrNull, makeDirectories } from './zip.mjs'
 
 const MAX_REDIRECTS = 5
 
@@ -144,11 +145,21 @@ async function writeAll(file, chunk) {
   }
 }
 
+// Makes the directories from the project `root` down to `target`, refusing a symbolic link among
+// them or at `target` itself: a link in a cloned repository must not carry a write outside it.
+export async function checkDestination(root, target, label) {
+  function refuse(message) {
+    throw new CliError(`Cannot write ${label}: ${message}.`)
+  }
+  await makeDirectories(root, dirname(target), refuse)
+  if ((await lstatOrNull(target))?.isSymbolicLink()) refuse(`${target} is a symbolic link`)
+}
+
 // Downloads `path` (a QUL download URL) to `target`: streamed into a temporary file beside it
 // while hashing, verified, then renamed into place. Nothing is left behind on failure.
 export async function download(ctx, { label, path, auth, expected, target, acceptLive }) {
   const { response, live } = await fetchDownload(ctx, { path, label, auth, expected, acceptLive })
-  await mkdir(dirname(target), { recursive: true })
+  await checkDestination(ctx.cwd, target, label)
   const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.part`)
   const hash = createHash('md5')
   let byteSize = 0

@@ -39,7 +39,8 @@ module Catalog
     # type is not searched.
     def search # rubocop:disable Metrics/AbcSize -- one pipeline: the filters that fit, search, page
       query = SearchQuery.new(SearchFilters.from({}).with(type: @type.key))
-      facets = facets_of(query.call)
+      @choices = query.call.facets
+      facets = facets_of
       return if facets.empty? && @total <= SEARCH_ABOVE
 
       filters = SearchFilters.from(request.query_parameters.slice('q', 'sort', 'page', *facets.map(&:key)))
@@ -52,8 +53,13 @@ module Catalog
     end
 
     # The filters that fit the type and have more than one value among its resources.
-    def facets_of(all)
-      Taxonomy.filters(@type).select { |facet| all.facets.fetch(facet.key.to_sym).size > 1 }
+    def facets_of
+      Taxonomy.filters(@type).select { |facet| choices(facet) > 1 }
+    end
+
+    # The number of values a filter has among the type's resources, whatever the search.
+    def choices(facet)
+      @choices.fetch(facet.key.to_sym).size
     end
 
     def search_state(result, facets, page, pages)
@@ -63,10 +69,15 @@ module Catalog
       }
     end
 
-    # A filter of the bar: the value applied and the values to choose from.
+    # A filter of the bar: the value applied, the values to choose from under the search, and how
+    # many it has over the whole type (the page picks pills or a dropdown by that, so a search
+    # does not swap one for the other).
     def filter_state(result, facet)
       value = Array(result.filters.public_send(facet.key)).first
-      { key: facet.key, label: facet.label, value: value, options: filter_options(result, facet) }
+      {
+        key: facet.key, label: facet.label, value: value, choices: choices(facet),
+        options: filter_options(result, facet),
+      }
     end
 
     # The values of a filter with the number of matches each gives: languages most resources

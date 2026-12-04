@@ -245,6 +245,13 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
         expect_oauth_error(:bad_request, 'invalid_grant')
       end
 
+      it 'keeps the code and its verifier out of the logs' do
+        exchange(code)
+
+        expect(request.filtered_parameters).to include('code' => '[FILTERED]', 'code_verifier' => '[FILTERED]',
+                                                       'redirect_uri' => callback,)
+      end
+
       it 'fails without a code' do
         exchange(nil)
 

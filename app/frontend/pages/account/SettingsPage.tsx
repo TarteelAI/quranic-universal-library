@@ -1,4 +1,4 @@
-import { useForm, usePage } from '@inertiajs/react'
+import { router, useForm, usePage } from '@inertiajs/react'
 import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import * as React from 'react'
 
@@ -8,8 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Label, Textarea } from '@/components/ui/input'
-import { profile } from '@/routes'
-import type { AccountProfilesEdit } from '@/types/serializers'
+import { accountCliToken, profile } from '@/routes'
+import type { AccountCliToken, AccountProfilesEdit } from '@/types/serializers'
 
 /** A labelled field with its hint and its errors, which the control names as its description. */
 function Field({
@@ -230,8 +230,65 @@ function SignInForm({ email, emailStatus, unconfirmedEmail }: AccountProfilesEdi
   )
 }
 
-// /profile/edit: the account settings, as two forms that save on their own. The profile form
-// changes the name and the "about me" text; the other changes what the user signs in with.
+/** One active token: what the user knows it by, its dates and its Revoke button. */
+function CliTokenRow({ token }: { token: AccountCliToken }) {
+  const [revoking, setRevoking] = React.useState(false)
+  const revoke = () =>
+    router.delete(accountCliToken(token.id).url, {
+      preserveScroll: true,
+      onStart: () => setRevoking(true),
+      onFinish: () => setRevoking(false),
+    })
+  const dates = [
+    `Created ${token.createdOn}`,
+    token.lastUsedOn ? `last used ${token.lastUsedOn}` : 'never used',
+    token.expiresOn && `expires ${token.expiresOn}`,
+  ].filter(Boolean)
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="font-medium break-words">{token.name}</span>
+        <span className="text-sm text-muted-foreground">
+          <code className="font-mono text-xs">{token.prefix}…</code> · {dates.join(', ')}
+        </span>
+      </div>
+      <Button variant="outline" size="sm" onClick={revoke} disabled={revoking} aria-label={`Revoke ${token.name}`}>
+        Revoke
+      </Button>
+    </li>
+  )
+}
+
+// The qul CLI's tokens (`qul auth login`): each one signs a CLI in until it expires or is revoked.
+function CliTokens({ tokens }: { tokens: AccountCliToken[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>CLI tokens</CardTitle>
+        <CardDescription>
+          Each <code className="font-mono text-xs">qul auth login</code> adds a token that can download data. Revoke one
+          to sign that CLI out.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {tokens.length > 0 ? (
+          <ul aria-label="Active CLI tokens" className="flex flex-col divide-y">
+            {tokens.map((token) => (
+              <CliTokenRow key={token.id} token={token} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No active CLI tokens.</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+// /profile/edit: the account settings, as two forms that save on their own, and the CLI tokens.
+// The profile form changes the name and the "about me" text; the other changes what the user signs
+// in with.
 export default function SettingsPage(props: AccountProfilesEdit) {
   const { nav } = usePage().props
 
@@ -246,6 +303,7 @@ export default function SettingsPage(props: AccountProfilesEdit) {
         <div className="mt-8 flex flex-col gap-6">
           <ProfileForm {...props} />
           <SignInForm {...props} />
+          <CliTokens tokens={props.cliTokens} />
         </div>
       </Container>
     </SiteShell>

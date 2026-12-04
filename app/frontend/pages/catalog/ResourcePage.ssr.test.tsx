@@ -18,6 +18,16 @@ describe('catalog/ResourcePage on the server', () => {
     expect(body).toContain('Fixed footnotes')
   })
 
+  it('renders the agent prompt with the qul add command', async () => {
+    const { body } = await renderPageOnServer(ResourcePage, {
+      props: resourcePageProps,
+      url: '/resources/tafsir/tafsir-ibn-kathir',
+    })
+
+    expect(body).toContain('Use with an AI agent')
+    expect(body).toContain('qul add tafsir-ibn-kathir')
+  })
+
   it('renders the Data and Docs tabs from the format doc', async () => {
     const data = await renderPageOnServer(ResourcePage, {
       props: { ...resourcePageProps, tab: 'data' },

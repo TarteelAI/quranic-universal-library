@@ -24,6 +24,8 @@ module Account
     Contribution = Data.define(:id, :icon, :type, :label, :reference, :path, :date)
     Access = Data.define(:id, :tool, :name, :path, :approved, :date)
     Request = Data.define(:id, :title, :status, :status_label, :votes, :date)
+    # An active qul CLI token, by what the user can recognise it by: never the token or its digest.
+    CliTokenRow = Data.define(:id, :name, :prefix, :created_on, :last_used_on, :expires_on)
 
     # The user's "about me" as the settings form edits it: plain text. Text saved by the old
     # page's editor is HTML, so its paragraphs and line breaks become line breaks. Plain text stays
@@ -52,8 +54,17 @@ module Account
       {
         first_name: user.first_name.to_s, last_name: user.last_name.to_s, about: plain_about(user.about_me),
         email: user.email, member_since: user.created_at.strftime(DATE), email_status: status,
-        unconfirmed_email: user.unconfirmed_email.presence,
+        unconfirmed_email: user.unconfirmed_email.presence, cli_tokens: cli_tokens(user),
       }
+    end
+
+    # The user's active CLI tokens, newest first.
+    def self.cli_tokens(user)
+      CliToken.active.where(user:).order(created_at: :desc, id: :desc).map do |token|
+        CliTokenRow.new(id: token.id, name: token.name, prefix: token.token_prefix,
+                        created_on: token.created_at.strftime(DATE), last_used_on: token.last_used_at&.strftime(DATE),
+                        expires_on: token.expires_at&.strftime(DATE),)
+      end
     end
 
     attr_reader :user

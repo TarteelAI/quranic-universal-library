@@ -4,6 +4,7 @@ import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
 import { CardPreview, cardPreviewUrl } from '@/components/previews/card-preview'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { FilterChip } from '@/components/qul/catalog'
 import { SearchInput } from '@/components/qul/chrome'
 import { GoalIcon } from '@/components/qul/start'
@@ -281,6 +282,10 @@ export default function SetupPage({
             </Button>
           )}
         </div>
+      </Container>
+
+      <Container className="max-w-4xl pb-16">
+        <AgentPrompt task="choose the QUL data this project needs and add it." />
       </Container>
     </SiteShell>
   )

@@ -378,8 +378,23 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Do not edit `app/controllers/profiles_controller.rb` or `app/views/profiles/*.html.erb` (protected surface). Reuse existing Mizan primitives (`CopyButton`, `Button`, `Card`). Register every new export in `app/frontend/test/kit.tsx` and add `DELETE /profile/cli_tokens/:id` to `config/initializers/typelizer.rb`."
+      "passes": true,
+      "notes": "Do not edit `app/controllers/profiles_controller.rb` or `app/views/profiles/*.html.erb` (protected surface). Reuse existing Mizan primitives (`CopyButton`, `Button`, `Card`). Register every new export in `app/frontend/test/kit.tsx` and add `DELETE /profile/cli_tokens/:id` to `config/initializers/typelizer.rb`.",
+      "completedAt": "2026-12-04T17:18:08Z",
+      "handoff": {
+        "decisions": [
+          "Tokens reach /profile/edit as a new cliTokens prop of Account::ProfilesEditResource (many :cli_tokens, Account::CliTokenResource), built by Account::Profile.cli_tokens(user): CliToken.active for the user, newest first, as CliTokenRow {id, name, prefix (token_prefix), created_on, last_used_on|null, expires_on|null} in the page date format. The digest and plaintext never leave the model (a spec checks the HTML for both).",
+          "Revoke is Account::CliTokensController#destroy (InertiaController, authenticate_user!) at DELETE /profile/cli_tokens/:id, as: :account_cli_token, inside PageGroups.constraint(:account) (404 when off; old ProfilesController and its views untouched). It finds within CliToken.active.where(user: current_user), so another user's token or an already revoked/expired one is a 404, revokes, and redirects (303 under Inertia) to /profile/edit with a flash notice the shell shows as a toast. No confirmation step (story: one-click). typelizer include gained /profile/cli_tokens/:id; generated helper accountCliToken.",
+          "AgentPrompt (components/qul/agent-prompt.tsx, registered in test/kit.tsx) takes {task, command?}: shows 'Read /skill/SKILL.md and follow it to <task>' with the skill path as a link and a Copy agent prompt button, plus the command with Copy qul command when given, and a link to /docs/api#the-qul-cli. The copied prompt uses window.location.origin at click time (the CopyButton pattern already used by download-panel and bundle), so SSR and hydration render identical HTML and dev/staging copy their own origin.",
+          "Placement: ResourcePage sidebar between DownloadPanel and WorksWith with `qul add <toParam>`, omitted entirely when props.restriction is set (restricted = view only; qul add refuses restricted resources), even for admins who can download. KitPage aside with `qul add --kit <key>`; the kit key is read from usePage().props because React strips a `key` prop before it reaches the page component. SetupPage gets a prompt-only card (no single command fits an unanswered setup) below the step footer.",
+          "No new server props were needed for the three pages: resource.toParam/name and kit key/title already exist."
+        ],
+        "concerns": [
+          "Evidence: spec/requests/account/cli_tokens_spec.rb 5 examples (listing scope/order/fields, own revoke then Bearer /api/cli/me 401, 404 for another user's and for a revoked token, anonymous redirect, group off 404 + old controller); spec/requests/account, start, catalog/resource_pages (SSR sweep of every published resource) and site_shell 106 green. Vitest 416 green across pages/account, start, catalog and components (kit.test/kit.ssr.test cover AgentPrompt SSR + hydration). typecheck, lint:frontend, format:frontend, typelizer:check and RuboCop clean. Not yet seen in a browser (003-11).",
+          "Observed while writing the group-off example: after a 404 from an unmatched route, the next request in the same integration session was no longer signed in. Pre-existing behaviour of the not-found path, not changed here; the example orders the GET first."
+        ]
+      },
+      "filesChanged": 25
     },
     {
       "id": "003-11",

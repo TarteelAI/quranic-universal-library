@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { open, readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { validateLock } from '../src/lock.mjs'
@@ -198,8 +198,36 @@ test('add falls back to the byte size, with a warning, for a blob without an MD5
   assert.equal((await lock()).resources.a.md5, null)
 
   catalog.corrupt = true
-  await qul(['add', 'a']) // the local copy is valid, so nothing is fetched
-  assert.equal(catalog.storageRequests.length, 1)
+  const again = await qul(['add', 'a'])
+  assert.equal(again.code, 0, again.stderr)
+  assert.match(again.stdout, /^a: \S+ is already up to date$/m)
+  assert.equal(catalog.storageRequests.length, 1, 'the local copy is valid, so nothing is fetched')
+})
+
+test('add writes every byte when the disk takes a chunk in several writes', async (t) => {
+  const bytes = 'a download written one byte at a time'
+  const { cwd, qul, lock } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [file(bytes)] }] })
+  const handle = await open(join(cwd, 'probe'), 'w')
+  const { prototype } = handle.constructor
+  await handle.close()
+  const write = prototype.write
+  t.mock.method(prototype, 'write', function (buffer, offset = 0, length = buffer.length - offset) {
+    return write.call(this, buffer, offset, Math.min(length, 1))
+  })
+
+  const result = await qul(['add', 'a'])
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(await readFile(join(cwd, (await lock()).resources.a.local_path), 'utf8'), bytes)
+})
+
+test('add ignores live headers without a creation time instead of dating the blob 1970', async (t) => {
+  const f = file('legacy bytes', { legacy: true })
+  const { catalog, qul, lock } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [f] }] })
+  catalog.omitHeaders = ['x-qul-file-updated-at']
+  const result = await qul(['add', 'a'])
+  assert.equal(result.code, 0, result.stderr)
+  assert.doesNotMatch(result.stderr, /behind the live file/)
+  assert.equal((await lock()).resources.a.updated_at, '2026-11-01T00:00:00Z')
 })
 
 test('add --extract unpacks a ZIP beside it and records extracted: true; zip-slip archives are refused', async (t) => {

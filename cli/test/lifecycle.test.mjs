@@ -61,9 +61,11 @@ test('install fails, naming the slugs, when QUL has moved past qul.lock', async 
   replaceBlob(files.b, 'b v2')
   catalog.freeze()
   replaceBlob(files.c, 'c v2')
+  const hits = storageHits(catalog)
 
   const result = await qul('install')
   assert.equal(result.code, 1)
+  assert.equal(storageHits(catalog), hits, 'the live headers stop c before storage is asked')
   assert.match(
     result.stderr,
     /QUL has moved past qul\.lock for: b, c\. Run `qul check` to see what changed, then `qul update`\./,
@@ -203,4 +205,30 @@ test('check and update report a resource that is no longer published, and keep i
   assert.equal(await read('qul.lock'), before)
   assert.equal(await readFile(await path('b'), 'utf8'), 'b v1')
   assert.equal((await lock()).resources.b.md5, md5('b v1'))
+})
+
+test('check and update report a resource that is now restricted, and keep its locked copy', async (t) => {
+  const { catalog, resources, qul, read, path } = await added(t)
+  const before = await read('qul.lock')
+  resources[1].restricted = true
+
+  const human = await qul('check', '--exit-code')
+  assert.equal(human.code, 1)
+  assert.match(human.stdout, /^b {2}restricted on QUL \(cannot be downloaded with qul\)$/m)
+  assert.match(human.stdout, /\n1 resource is now restricted on QUL\.\n$/)
+  const json = await qul('check', '--json', '--exit-code')
+  assert.equal(json.code, 1)
+  const report = JSON.parse(json.stdout)
+  assert.deepEqual([report.updates, report.removed, report.restricted], [0, 0, 1])
+  assert.equal(report.resources.find((r) => r.slug === 'b').status, 'restricted')
+
+  const hits = storageHits(catalog)
+  const updated = await qul('update')
+  assert.equal(updated.code, 0, updated.stderr)
+  assert.match(updated.stderr, /warning: b is now restricted on QUL; keeping the locked copy\./)
+  assert.doesNotMatch(updated.stderr, /no longer published/)
+  assert.match(updated.stdout, /Nothing to update\./)
+  assert.equal(storageHits(catalog), hits)
+  assert.equal(await read('qul.lock'), before)
+  assert.equal(await readFile(await path('b'), 'utf8'), 'b v1')
 })

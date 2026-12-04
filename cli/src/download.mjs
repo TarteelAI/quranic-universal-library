@@ -37,14 +37,14 @@ export function matchesBlob(local, blob) {
 
 // The blob QUL is serving right now, from the headers of its (uncached) download redirect.
 function liveBlob(response) {
-  const byteSize = response.headers.get('x-qul-file-byte-size')
-  if (!byteSize) return null
+  const byteSize = Number(response.headers.get('x-qul-file-byte-size') || NaN)
   const md5 = response.headers.get('x-qul-file-md5')?.toLowerCase()
-  const updatedAt = new Date(response.headers.get('x-qul-file-updated-at'))
-  if (Number.isNaN(updatedAt.getTime())) return null
+  // new Date(null) is 1970, not an invalid date.
+  const updatedAt = new Date(response.headers.get('x-qul-file-updated-at') ?? '')
+  if (!Number.isSafeInteger(byteSize) || byteSize < 0 || Number.isNaN(updatedAt.getTime())) return null
   return {
     md5: /^[0-9a-f]{32}$/.test(md5) ? md5 : null,
-    byte_size: Number(byteSize),
+    byte_size: byteSize,
     // Rails sends the app's zone; the lockfile keeps UTC like the manifest.
     updated_at: updatedAt.toISOString().replace(/\.\d{3}Z$/, 'Z'),
   }
@@ -74,16 +74,25 @@ async function downloadError(ctx, response, label, auth) {
 }
 
 // GETs a QUL download URL one hop at a time. The first hop is QUL's own redirect, whose headers
-// describe the live blob. The token goes to the QUL origin only: once a redirect leaves it
-// (storage), Authorization is never sent again.
-async function fetchDownload(ctx, path, label, auth) {
+// describe the live blob: when that is not the expected blob and a newer one is not accepted, it
+// stops there with code 'moved', before storage sends a byte. The token goes to the QUL origin
+// only: once a redirect leaves it (storage), Authorization is never sent again.
+async function fetchDownload(ctx, { path, label, auth, expected, acceptLive }) {
   let url = new URL(path, ctx.baseUrl)
   let token = auth?.token
   let live = null
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (url.origin !== ctx.baseUrl) token = undefined
     const response = await send(url, { headers: clientHeaders(token), redirect: 'manual' })
-    if (hop === 0) live = liveBlob(response)
+    if (hop === 0) {
+      live = liveBlob(response)
+      if (!acceptLive && live && !sameBlob(live, expected)) {
+        await response.body?.cancel()
+        const error = new CliError(`${label} has changed on QUL since qul.lock was written.`)
+        error.code = 'moved'
+        throw error
+      }
+    }
     const location = response.headers.get('location')
     if (response.status >= 300 && response.status < 400 && location) {
       await response.body?.cancel()
@@ -104,11 +113,10 @@ function describe(blob) {
   return blob.md5 ? `MD5 ${blob.md5}` : `${blob.byte_size} bytes`
 }
 
-// Which blob the downloaded bytes are, given the blob we expected and the one QUL says it serves.
-// Returns the verified blob, or throws: corrupt bytes are never accepted, and bytes of a newer blob
-// than expected only when `acceptLive` (a stale edge-cached manifest); otherwise the error has
-// code 'moved'.
-function verify(ctx, label, got, expected, live, acceptLive) {
+// Which blob the downloaded bytes are, given the blob we expected and the one QUL says it serves
+// (newer only when the download accepts it: a stale edge-cached manifest). Returns the verified
+// blob, or throws: corrupt bytes are never accepted.
+function verify(ctx, label, got, expected, live) {
   const matches = (blob) => (blob.md5 ? got.md5 === blob.md5 : got.byte_size === blob.byte_size)
   const corrupt = (blob) => {
     const actual = blob.md5 ? `MD5 ${got.md5}` : `${got.byte_size} bytes`
@@ -120,11 +128,6 @@ function verify(ctx, label, got, expected, live, acceptLive) {
   const blob = newer ? live : expected
   if (!matches(blob)) throw corrupt(blob)
   if (newer) {
-    if (!acceptLive) {
-      const error = new CliError(`${label} has changed on QUL since qul.lock was written.`)
-      error.code = 'moved'
-      throw error
-    }
     ctx.stderr.write(`note: the catalog manifest is behind the live file for ${label}; recorded the live file.\n`)
   }
   if (!blob.md5)
@@ -132,10 +135,19 @@ function verify(ctx, label, got, expected, live, acceptLive) {
   return { md5: blob.md5, byte_size: got.byte_size, updated_at: blob.updated_at }
 }
 
+// Writes all of `chunk`: a file handle's write may write less than it was given.
+async function writeAll(file, chunk) {
+  for (let offset = 0; offset < chunk.length; ) {
+    const { bytesWritten } = await file.write(chunk, offset, chunk.length - offset)
+    if (bytesWritten <= 0) throw new Error('the disk accepted no bytes')
+    offset += bytesWritten
+  }
+}
+
 // Downloads `path` (a QUL download URL) to `target`: streamed into a temporary file beside it
 // while hashing, verified, then renamed into place. Nothing is left behind on failure.
 export async function download(ctx, { label, path, auth, expected, target, acceptLive }) {
-  const { response, live } = await fetchDownload(ctx, path, label, auth)
+  const { response, live } = await fetchDownload(ctx, { path, label, auth, expected, acceptLive })
   await mkdir(dirname(target), { recursive: true })
   const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.part`)
   const hash = createHash('md5')
@@ -146,14 +158,14 @@ export async function download(ctx, { label, path, auth, expected, target, accep
       for await (const chunk of response.body) {
         hash.update(chunk)
         byteSize += chunk.length
-        await file.write(chunk)
+        await writeAll(file, chunk)
       }
     } catch (error) {
       throw new CliError(`The download of ${label} was interrupted: ${error.cause?.message ?? error.message}`)
     } finally {
       await file.close()
     }
-    const blob = verify(ctx, label, { md5: hash.digest('hex'), byte_size: byteSize }, expected, live, acceptLive)
+    const blob = verify(ctx, label, { md5: hash.digest('hex'), byte_size: byteSize }, expected, live)
     await rename(tmp, target)
     return blob
   } finally {

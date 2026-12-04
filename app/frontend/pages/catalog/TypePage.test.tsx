@@ -240,7 +240,6 @@ describe('catalog/TypePage', () => {
       expect(
         granularity.getAllByRole('button').map((pill) => [pill.textContent, pill.getAttribute('aria-pressed')]),
       ).toEqual([
-        ['All', 'true'],
         ['Word by word5', 'false'],
         ['Ayah by ayah55', 'false'],
       ])
@@ -288,7 +287,7 @@ describe('catalog/TypePage', () => {
       )
     })
 
-    it('marks the chosen pill, and clears it with All or a second tap', () => {
+    it('marks the chosen pill, and clears it with a second tap', () => {
       const get = vi.spyOn(router, 'get').mockImplementation(() => {})
       const props = {
         ...searched,
@@ -302,7 +301,7 @@ describe('catalog/TypePage', () => {
       renderPage(TypePage, { props })
 
       const group = within(screen.getByRole('group', { name: 'Granularity' }))
-      expect(group.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('false')
+      expect(group.queryByRole('button', { name: 'All' })).toBeNull()
       const ayah = group.getByRole('button', { name: /^Ayah by ayah/ })
       expect(ayah.getAttribute('aria-pressed')).toBe('true')
 
@@ -312,15 +311,13 @@ describe('catalog/TypePage', () => {
         {},
         expect.objectContaining({ replace: false }),
       )
-      fireEvent.click(group.getByRole('button', { name: 'All' }))
-      expect(get).toHaveBeenLastCalledWith('/resources/translation?q=sahih&language=en', {}, expect.anything())
-      expect(get).toHaveBeenCalledTimes(2)
+      expect(get).toHaveBeenCalledTimes(1)
     })
 
     it('shows a filter with six values or fewer as pills, and one with more as a dropdown', () => {
       const { unmount } = renderPage(TypePage, { props: withOptions('language', 6) })
       expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
-      expect(within(screen.getByRole('group', { name: 'Language' })).getAllByRole('button')).toHaveLength(7)
+      expect(within(screen.getByRole('group', { name: 'Language' })).getAllByRole('button')).toHaveLength(6)
       unmount()
 
       renderPage(TypePage, { props: withOptions('granularity', 7) })

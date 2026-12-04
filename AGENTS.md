@@ -248,7 +248,8 @@ groups, for every new page: the header's search button and ⌘K / Ctrl K open th
   more than `Catalog::TypesController::SEARCH_ABOVE` resources (then 24 cards to a page) or a
   filter that fits it: `Catalog::Taxonomy::TYPE_FILTERS` names them per type, and a filter shows
   only when the type's resources have more than one value of it; one with six values or fewer over
-  the type (`choices`, whatever the search) shows them as pills, a longer one as a dropdown. The
+  the type (`choices`, whatever the search) shows them as pills that toggle on and off (no "All" pill
+  or visible label), a longer one as a dropdown. The
   catalog filtered to one type shows those filters in its rail, each only while it splits the
   current results (two or more values under the query and the other filters) or has a value chosen.
   `category=<key>` filters the catalog to one category (the home page's category cards link

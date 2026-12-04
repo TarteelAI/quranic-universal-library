@@ -6,6 +6,10 @@ in development, the runner scripts and RSpec in the `ruby:3.3.10` container, the
 Vitest and Playwright on the host (Node 24.19.0). The load average was 250 to 330 throughout, so
 the times below are upper bounds.
 
+The production image, the gate and the two browser specs that changed after that run were
+checked again at `e2a0498e` (the layer 7 review fixes merged): see
+[Production image](#production-image), [Gate](#gate) and [Full browser suite](#full-browser-suite).
+
 Every database was a clone of the local snapshot: fresh test clones for RSpec, and two fresh
 scratch clones (`bin/snapshot-clones development` under other database names) for the
 development server, the CLI and the runner scripts, all dropped afterwards. No production
@@ -25,7 +29,7 @@ admin tables, no token and no connection detail. Storage URLs are shortened to t
 | Live CLI and `qul.lock` lifecycle (`auth login`, `search`, `add` a kit, `install`, `check`, moved upstream, stale manifest, `update`) | pass | [CLI lifecycle](#cli-and-qullock-lifecycle) |
 | Discovery and docs parity (`/llms.txt`, `/skill/SKILL.md`, `/api/catalog/*`, every `config/docs.yml` key) | pass | [Discovery and docs parity](#discovery-and-docs-parity) |
 | Fresh-clone migration replay (migrate, roll back, migrate again, existing tables unchanged) | pass | [Migration replay](#migration-replay-on-fresh-clones) |
-| `linux/amd64` production image: `cli/` absent, Memcached, SSR, new routes, no Redis or Sidekiq keys | **not run** | [Production image](#production-image) |
+| Production image: `cli/` absent, Memcached, SSR, new routes, no Redis or Sidekiq keys | pass on `linux/arm64`; `linux/amd64` is built by GitHub Actions | [Production image](#production-image) |
 | Full gate and Playwright at both widths, 0 failures | pass (one animation timing test passed on its rerun) | [Gate](#gate), [Browser suite](#full-browser-suite) |
 
 ## Downloads in both modes
@@ -243,13 +247,10 @@ total: 539 rows changed`), which the kits and the catalog JSON read.
 
 ## Production image
 
-**Not run: the image could not be built on this machine or the second one tried.**
-`docker build --platform linux/amd64 -t qul:sprint-003-val .` stopped at the Dockerfile's Ruby
-step (`/pd_build/ruby-3.3.*.sh`), before any line this sprint changed: rvm could not unpack the
-Ruby source. Every file failed with `tar: …: Cannot open: Function not implemented`. The cause is
-the build machine, not the repo: Docker here is OrbStack, which runs `linux/amd64` through
-Rosetta, and GNU tar 1.35 of the image's Ubuntu 26.04 cannot extract any archive under it. A
-one-line check reproduces it outside the build:
+Built and run natively as `linux/arm64` on `e2a0498e`, on the owner's call: Docker here is
+OrbStack, which runs `linux/amd64` through Rosetta, and GNU tar 1.35 of the image's Ubuntu 26.04
+cannot extract any archive under it, so an `amd64` build stops at the Dockerfile's Ruby step
+before any line this sprint changed:
 
 ```
 $ docker run --rm --platform linux/amd64 phusion/passenger-customizable:3.2.3 \
@@ -257,19 +258,88 @@ $ docker run --rm --platform linux/amd64 phusion/passenger-customizable:3.2.3 \
 tar: a/x: Cannot open: Function not implemented
 ```
 
-The same check fails the same way on the other build machine available (also OrbStack with
-Rosetta). This sprint changes neither the `Dockerfile` nor `docker/`; it adds `cli` to
-`.dockerignore`. **Human step:** build the image on a machine that runs `amd64` natively or
-through QEMU (OrbStack: `orb config set rosetta false`, which restarts every container), then
-run the checks this story lists: `cli/` absent from `/home/app/qul`, `sv status` with Sidekiq
-down and memcached running, SSR on a docs page, a kit and a resource page with the agent card,
-200 from `/llms.txt`, `/skill/SKILL.md`, `/docs/:key.md` and `/api/catalog/*.json`, and no
-Redis keys after a sign-in, a CLI login and a download.
+`linux/amd64` is left to GitHub Actions, whose staging (`qul-next`) and deploy (`main`) builds
+run on `amd64` runners. This sprint changes neither the `Dockerfile` nor `docker/`; it adds `cli`
+to `.dockerignore`.
+
+The build context was the tree at `e2a0498e` (`git archive`) with one change outside the repo:
+`bundle lock --add-platform aarch64-linux`, which adds only the `aarch64-linux` variants of
+`ffi`, `nokogiri`, `prism`, `sqlite3` and `tailwindcss-rails` (no version changes). Without it
+`assets:precompile` finds no `tailwindcss` binary (`docker/README.md`). The committed
+`Gemfile.lock` is unchanged.
+
+```
+$ docker build --platform linux/arm64 -t qul:sprint-003-val .     # every step, both precompiles: exit 0
+$ docker run -d --platform linux/arm64 -p 3010:3000 --env-file <outside the checkout> \
+    -v <empty file>:/etc/service/sidekiq/down:ro qul:sprint-003-val
+```
+
+The env file held `SECRET_KEY_BASE` (random), the connection settings of two fresh scratch
+clones (`bin/snapshot-clones development` under other names, then `bin/rails
+dev:fake_accounts` and `bin/rails catalog:backfill`), `CDN_HOST` and every page group. No master
+key, no SMTP variable. Production assumes TLS (`assume_ssl`, `force_ssl`), so the browser and the
+CLI reached the container through a local TLS proxy on `https://localhost:3443` with a
+self-signed certificate.
+
+```
+$ uname -m; ruby -v; node -v                     aarch64; ruby 3.3.13 [aarch64-linux]; v24.22.3
+$ ls -d /home/app/qul/cli                        No such file or directory
+$ sv status sidekiq inertia-ssr nginx memcached redis
+down: sidekiq   run: inertia-ssr   run: nginx   run: memcached   run: redis
+```
+
+| URL | Status | Content type | Set-Cookie |
+| --- | --- | --- | --- |
+| `/llms.txt` | 200 | `text/plain` | 0 |
+| `/skill/SKILL.md` | 200 | `text/markdown` | 0 |
+| `/api/catalog/index.json`, `manifest.json`, `kits.json`, `setup.json` | 200 | `application/json` | 0 |
+| `/api/catalog/resources/translation/saheeh-international.json` | 200 | `application/json` | 0 |
+| `/docs/api.md` | 200 | `text/markdown` | 0 |
+| `/docs/api`, `Accept: text/html` | 200, server-rendered | `text/html` | session |
+| `/resources/translation/saheeh-international` | 200, server-rendered, agent card with `qul add saheeh-international` | `text/html` | session |
+| `/kits/madani-reader` | 200, server-rendered, agent card with `qul add --kit madani-reader` | `text/html` | session |
+| `/start?goal=reader&platform=web` | 200, server-rendered, agent card | `text/html` | session |
+| `/cli/authorize`, signed out | 302 to sign-in | | 0 |
+
+`agent-native.spec.ts` against the image (the repo's Playwright config with the proxy's base URL
+and `ignoreHTTPSErrors`): **12 passed** at both widths: the browser sign-in with a real loopback
+listener, Cancel sending `access_denied`, the manual-mode code listed on `/profile/edit` and
+revoked with one click, and the agent card on resource, kit and setup pages.
+
+The real CLI against the image, signed in as the fake reader:
+
+```
+$ qul auth login --manual       a browser signed in, the consent page was server-rendered
+                                (data-server-rendered true), Authorize showed a 43-character code
+  Signed in to https://localhost:3443. The token expires on 2027-12-04.          exit 0
+$ qul auth status               Signed in … as Fake <reader@example.test>, Download mode: sign_in
+$ qul search juz                juz, juz-name-font, tafsir-ibn-juzay, juz-name-header-font, …
+download, anonymous CLI         401 JSON sign_in_required
+download, anonymous browser     302 to /users/sign_in?user_return_to=/resources/quran-metadata/juz?download=<id>
+download, Bearer, twice         302 to the public storage host, x-qul-file-md5, -byte-size, -updated-at,
+                                cache-control: no-cache, no Set-Cookie
+download, unknown token         401, WWW-Authenticate: Bearer realm="QUL", error="invalid_token"
+$ qul auth logout               Signed out of https://localhost:3443. The token is revoked.
+download with that token        401
+POST /api/cli/token x12         400 x10, 429 x2
+```
+
+After all of it (149 requests, among them the browser sign-ins, five CLI token exchanges and the
+downloads):
+
+```
+redis-cli DBSIZE                    0     (no key, no Sidekiq queue)
+sv status sidekiq                   down
+memcached                           incr_hits 27, curr_items 3   (the rate limits' counters)
+production.log                      0 "SSR render failed", 0 responses 500, 0 jobs enqueued
+```
+
+The container and both scratch databases were removed afterwards.
 
 ## Gate
 
 `bin/gate`'s steps, split as `AGENTS.md` says: the Ruby steps in the `ruby:3.3.10` container, the
-Node steps on the host, on `dc335219`.
+Node steps on the host, on `e2a0498e` plus the RuboCop fix below.
 
 ```
 $ node --test cli/test/*.test.mjs                        # host
@@ -277,7 +347,7 @@ tests 61, pass 61, fail 0, skipped 0
 $ RUBYOPT=-rbundler/setup ruby -Itest -e 'Dir["test/**/*_test.rb"].sort.each { |f| require File.expand_path(f) }'
 316 runs, 894 assertions, 0 failures, 0 errors, 0 skips
 $ git diff -z --name-only --diff-filter=d $(git merge-base origin/main HEAD) -- '*.rb' '*.rake' | xargs -0 bundle exec rubocop --force-exclusion
-31 files inspected, no offenses detected                 # 34 changed, 3 excluded by .rubocop.yml
+32 files inspected, no offenses detected                 # 35 changed, 3 excluded by .rubocop.yml
 $ bin/rails typelizer:check
 Generated TypeScript types and route helpers are up to date.
 $ yarn -s typecheck && yarn -s lint:frontend && yarn -s format:frontend
@@ -285,16 +355,19 @@ exit 0, exit 0, "All matched files use Prettier code style!"
 $ node_modules/.bin/vite build --ssr                     # and RAILS_ENV=test vite build
 exit 0
 $ VITE_RUBY_AUTO_BUILD=false bundle exec rspec           # fresh test clones
-Finished in 3 minutes 11.8 seconds
-699 examples, 0 failures
+Finished in 4 minutes 6.1 seconds
+700 examples, 0 failures
 $ yarn -s test:frontend
 Test Files  64 passed (64)
 Tests  545 passed (545)
 ```
 
-The first RSpec run had 24 failures, all of them `SsrServer.with_ssr` refusing to start because
-the development server's SSR process was holding port 13714 in the same container ("Port 13714
-is in use: stop the other SSR server"). With that process stopped, the full run above passed.
+The layer 7 review fixes brought `spec/requests/content/docs_spec.rb` into the changed files, and
+RuboCop lints a changed file whole: its 10 older offenses (`Rails/ResponseParsedBody`,
+`Rails/Pluck`) were corrected, and the spec passed alone (21 examples) and in the full run.
+RSpec runs with the development server's SSR process stopped: `SsrServer.with_ssr` refuses to
+start while another SSR server holds port 13714 in the same container (the first run at
+`dc335219` had 24 failures for that reason alone).
 
 ## Full browser suite
 
@@ -355,9 +428,15 @@ ran with the server in `QUL_DOWNLOAD_MODE=public` (`bundle.spec.ts`, `resource-p
 18 passed, 4 skipped (the sign-in-mode tests), including "in public mode a tray download sends
 the file" and "public mode › Download sends the file without sign-in" at both widths.
 
+After the layer 7 review fixes changed `docs.spec.ts` and `agent-native.spec.ts`, both ran again at
+`e2a0498e` against Rails in development on the development clones, at both widths: 30 passed,
+2 skipped (by design, as above), 0 failed. `agent-native.spec.ts` also passed against the
+production image ([Production image](#production-image)).
+
 ## Human steps and what this run did not cover
 
-- **Production image:** see [Production image](#production-image).
+- **Production image on `linux/amd64`:** checked here on `linux/arm64` only; the GitHub Actions
+  build on `amd64` runners is the `amd64` check ([Production image](#production-image)).
 - **Merge and migrations:** review the two CMS tables (`cli_tokens`, `cli_authorization_codes`),
   then merge; the migrations need no backfill and roll back by dropping the tables.
 - **Cloudflare:** the Cache Rules and Rate Limiting Rules for `/api/catalog/*`, `/llms.txt`,

@@ -440,8 +440,23 @@
       ],
       "difficulty": "high",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end."
+      "passes": true,
+      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end.",
+      "completedAt": "2026-12-04T23:14:41Z",
+      "handoff": {
+        "decisions": [
+          "Suite 5 ran as linux/arm64, not linux/amd64 (owner decision in the driver addendum): OrbStack runs amd64 through Rosetta, where Ubuntu 26.04 GNU tar cannot extract any archive, so the amd64 build dies at the Dockerfile Ruby step. amd64 is left to the GitHub Actions staging/deploy builds on amd64 runners.",
+          "The arm64 build context was `git archive HEAD` in a temp dir with `bundle lock --add-platform aarch64-linux` applied there only (adds aarch64 variants of ffi, nokogiri, prism, sqlite3, tailwindcss-rails; no version changes). The committed Gemfile.lock is untouched, per docker/README.md and AGENTS.md (do not add platforms to the lockfile).",
+          "Production sets assume_ssl and force_ssl, so a plain-http run against the image fails sign-in with InvalidAuthenticityToken (Origin http vs base_url https). The browser and CLI reached the image through a throwaway local TLS proxy (self-signed cert, NODE_TLS_REJECT_UNAUTHORIZED=0 for the scratch run, ignoreHTTPSErrors in a scratch Playwright config importing the repo config). Nothing of it is committed.",
+          "RuboCop: the layer 7 Cubic fixes made spec/requests/content/docs_spec.rb a changed file, and bin/gate lints changed files whole, so its 10 older offenses (Rails/ResponseParsedBody, Rails/Pluck) were autocorrected (`rubocop -A --only` those two cops). response.parsed_body returns a Nokogiri HTML5 document in Rails 8.1; the spec passed alone (21) and in the full run (700, 0 failures)."
+        ],
+        "concerns": [
+          "linux/amd64 image not built locally for this sprint; the first amd64 build is the GitHub Actions build after merge to qul-next/main.",
+          "Downloads on the image were proven up to the 302 (headers, counts path); the redirect target on the public storage host was not followed.",
+          "The Cloudflare edge (cache rules, rate limits) was not exercised; the stale-manifest case was a local proxy (see VALIDATION.md)."
+        ]
+      },
+      "filesChanged": 4
     },
     {
       "id": "003-13",

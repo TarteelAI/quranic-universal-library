@@ -290,6 +290,15 @@ class SegmentValidatorTest < Minitest::Test
     refute_nil issues[0][:suggestion]
   end
 
+  # Starting exactly at the end isn't "after" it, so this one is reported as
+  # running past the duration.
+  def test_ayah_starting_exactly_at_the_end_of_the_audio
+    segments = [segment(verse: 1, from: 8000, to: 9000, words: [], words_count: 0, audio_duration_ms: 8000)]
+    issue = validate(segments).find { |issue| issue[:category] == 'ayah_past_duration' }
+
+    assert_equal '32:1 ends at 9000 which is 1000 ms past the audio duration (8000 ms).', issue[:text]
+  end
+
   def test_ayah_ending_at_or_before_audio_duration_is_fine
     segments = [
       segment(verse: 1, from: 0, to: 4000, audio_duration_ms: 5000),

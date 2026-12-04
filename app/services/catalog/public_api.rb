@@ -66,9 +66,9 @@ module Catalog
     end
 
     # The starter kits, each with its guided setup answers (by step key) and the items whose
-    # resource is published.
+    # resource is published. A resource with no slug yet is no kit's item or alternative.
     def kits
-      by_slug = published.index_by(&:slug)
+      by_slug = published.select { |resource| resource.slug.present? }.index_by(&:slug)
       list = Kits.all.map do |kit|
         kit.to_h.slice(:key, :title, :tag, :blurb, :description).merge(
           answers: answers(kit.setup_answers),

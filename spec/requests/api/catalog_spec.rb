@@ -191,6 +191,17 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
   end
 
   describe 'GET /api/catalog/kits.json' do
+    # The test clone has no catalog backfill, which gives every resource its slug.
+    before { Catalog::Backfill.run }
+
+    it 'gives an item with no alternative none, though a published resource has no slug' do
+      create_download_resource.update_columns(slug: nil)
+      get '/api/catalog/kits.json'
+
+      item = json[:kits].first[:items].find { |entry| entry[:resource][:slug] == 'qpc-v2-font' }
+      expect(item).to include(alternative: nil)
+    end
+
     it 'gives each kit with its setup answers and its published items, with what each requires' do
       get '/api/catalog/kits.json'
 

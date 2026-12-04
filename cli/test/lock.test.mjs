@@ -93,7 +93,7 @@ test('a slug named __proto__ is written and read back as a slug', async (t) => {
   assert.deepEqual(Object.keys((await readLock(dir)).resources), ['__proto__'])
 })
 
-test('a failed write leaves the old lockfile and no temporary file', async (t) => {
+test('a failed rename into qul.lock leaves no temporary file behind', async (t) => {
   const dir = await tempDir(t)
   await mkdir(join(dir, 'qul.lock'))
   const lock = { version: 1, qul_base_url: 'https://qul.tarteel.ai', resources: { a: entry } }

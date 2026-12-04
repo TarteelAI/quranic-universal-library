@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fakeCatalog, file, md5, replaceBlob, zip } from './catalog.mjs'
@@ -51,6 +51,20 @@ test('install restores missing files and skips files that match qul.lock', async
   const forced = await qul('install', '--force')
   assert.equal(forced.code, 0)
   assert.match(forced.stdout, /3 restored, 0 already present\./)
+})
+
+test('install --force refuses a symlinked destination file and writes nothing outside the project', async (t) => {
+  const { qul, path } = await added(t)
+  const outside = await tempDir(t)
+  const target = join(outside, 'b.json')
+  await writeFile(target, 'not mine')
+  await rm(await path('b'))
+  await symlink(target, await path('b'))
+  const result = await qul('install', '--force')
+  assert.equal(result.code, 1)
+  assert.match(result.stderr, /Cannot write b: \S+ is a symbolic link\./)
+  assert.deepEqual(await readdir(outside), ['b.json'])
+  assert.equal(await readFile(target, 'utf8'), 'not mine')
 })
 
 test('install fails, naming the slugs, when QUL has moved past qul.lock', async (t) => {

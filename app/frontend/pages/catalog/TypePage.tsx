@@ -234,12 +234,49 @@ function searchUrl(type: CatalogType, { q, sort, page, values }: SearchState) {
 
 // Search, the filters that fit the type, the sort and the pages of a searched type. As on the
 // catalog, the state is in the query string: a filter or sort change adds a history entry,
-// typing (and clearing the field) replaces it.
-function TypeSearch({ type, search, sorts }: { type: CatalogType; search: CatalogTypeSearch; sorts: CatalogOption[] }) {
+// typing (and clearing the field) replaces it. A change shows on the controls at once (Inertia's
+// optimistic update of the search prop) while the server finds the resources; a failed visit puts
+// the controls back.
+function TypeSearch({
+  type,
+  search,
+  sorts,
+  onLoading,
+}: {
+  type: CatalogType
+  search: CatalogTypeSearch
+  sorts: CatalogOption[]
+  onLoading: (loading: boolean) => void
+}) {
   const [query, setQuery] = React.useState(search.q)
   const [sent, setSent] = React.useState(search.q)
+  // A new visit cancels the one in flight, whose finish can come after the new one starts.
+  const inFlight = React.useRef(0)
   const visit = (next: SearchState, replace = false) =>
-    router.get(searchUrl(type, next), {}, { only: SEARCH_PROPS, preserveState: true, preserveScroll: true, replace })
+    router.get(
+      searchUrl(type, next),
+      {},
+      {
+        only: SEARCH_PROPS,
+        preserveState: true,
+        preserveScroll: true,
+        replace,
+        optimistic: (props) => {
+          const current = props.search as CatalogTypeSearch
+          return {
+            search: {
+              ...current,
+              q: next.q,
+              sort: next.sort,
+              page: next.page,
+              filters: current.filters.map((filter) => ({ ...filter, value: next.values[filter.key] ?? null })),
+            },
+          }
+        },
+        onStart: () => onLoading(++inFlight.current > 0),
+        onFinish: () => onLoading(--inFlight.current > 0),
+      },
+    )
   const apply = (patch: Partial<SearchState>) => {
     const q = query.trim()
     setSent(q)
@@ -384,6 +421,7 @@ export default function TypePage({
   const { nav } = usePage().props
   const older = pick ? resources.filter(isOlder) : []
   const current = resources.filter((resource) => !older.includes(resource))
+  const [loading, setLoading] = React.useState(false)
 
   return (
     <SiteShell>
@@ -420,38 +458,44 @@ export default function TypePage({
 
         {comparison && <ComparisonTable type={type} comparison={comparison} statuses={statuses} />}
 
-        {search && <TypeSearch type={type} search={search} sorts={sorts} />}
+        {search && <TypeSearch type={type} search={search} sorts={sorts} onLoading={setLoading} />}
 
-        {total === 0 && <p className="text-muted-foreground">No resources of this type are published yet.</p>}
-        {search && resources.length === 0 && (
-          <EmptyState title="Nothing matches this search" description="Try another word or filter." />
-        )}
+        {/* While a search loads, the old results fade, after a short delay so a fast answer does not flash. */}
+        <div
+          aria-busy={loading}
+          className={cn('flex flex-col gap-12 transition-opacity', loading && 'opacity-50 delay-150')}
+        >
+          {total === 0 && <p className="text-muted-foreground">No resources of this type are published yet.</p>}
+          {search && resources.length === 0 && (
+            <EmptyState title="Nothing matches this search" description="Try another word or filter." />
+          )}
 
-        {current.length > 0 && (
-          <section aria-labelledby={pick ? 'current' : undefined} className="flex flex-col gap-4">
-            {pick && (
-              <h2 id="current" className="flex items-baseline gap-3 text-lg font-medium tracking-tight">
-                Current versions
-                <span className="font-mono text-xs font-normal text-muted-foreground">{current.length}</span>
-              </h2>
-            )}
-            <Cards label={type.title} type={type} resources={current} statuses={statuses} formats={formats} />
-          </section>
-        )}
+          {current.length > 0 && (
+            <section aria-labelledby={pick ? 'current' : undefined} className="flex flex-col gap-4">
+              {pick && (
+                <h2 id="current" className="flex items-baseline gap-3 text-lg font-medium tracking-tight">
+                  Current versions
+                  <span className="font-mono text-xs font-normal text-muted-foreground">{current.length}</span>
+                </h2>
+              )}
+              <Cards label={type.title} type={type} resources={current} statuses={statuses} formats={formats} />
+            </section>
+          )}
 
-        {older.length > 0 && (
-          <details className="group flex flex-col gap-4">
-            <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <ChevronDownIcon className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-              Older versions ({older.length}), kept for apps that already use them
-            </summary>
-            <div className="pt-4">
-              <Cards label="Older versions" type={type} resources={older} statuses={statuses} formats={formats} />
-            </div>
-          </details>
-        )}
+          {older.length > 0 && (
+            <details className="group flex flex-col gap-4">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <ChevronDownIcon className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                Older versions ({older.length}), kept for apps that already use them
+              </summary>
+              <div className="pt-4">
+                <Cards label="Older versions" type={type} resources={older} statuses={statuses} formats={formats} />
+              </div>
+            </details>
+          )}
 
-        {search && search.pages > 1 && <Pages type={type} search={search} />}
+          {search && search.pages > 1 && <Pages type={type} search={search} />}
+        </div>
 
         <RequestCard link={nav.request} />
       </Container>

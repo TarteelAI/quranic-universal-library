@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { layoutPageProps, typePageProps } from '@/test/catalog'
 import { renderPage } from '@/test/inertia'
-import type { CatalogTypesShow } from '@/types/serializers'
+import type { CatalogTypeSearch, CatalogTypesShow } from '@/types/serializers'
 
 import TypePage from './TypePage'
 
@@ -271,7 +271,12 @@ describe('catalog/TypePage', () => {
       expect(get).toHaveBeenCalledWith(
         '/resources/translation?q=sahih&language=ur',
         {},
-        { only: ['resources', 'search'], preserveState: true, preserveScroll: true, replace: false },
+        expect.objectContaining({
+          only: ['resources', 'search'],
+          preserveState: true,
+          preserveScroll: true,
+          replace: false,
+        }),
       )
       fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
       expect(get).toHaveBeenLastCalledWith(
@@ -285,6 +290,27 @@ describe('catalog/TypePage', () => {
         {},
         expect.objectContaining({ replace: false }),
       )
+    })
+
+    it('shows a change on the controls at once and fades the old cards while they load', () => {
+      const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+      renderPage(TypePage, { props: searched })
+
+      fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
+      const options = get.mock.lastCall![2]!
+      const update = options.optimistic!({ search: searched.search } as never) as { search: CatalogTypeSearch }
+      expect(update.search.filters.map((filter) => [filter.key, filter.value])).toEqual([
+        ['language', 'en'],
+        ['granularity', '1_word'],
+      ])
+      expect(update.search.page).toBe(1)
+
+      const busy = () => document.querySelector('[aria-busy]')!.getAttribute('aria-busy')
+      expect(busy()).toBe('false')
+      act(() => options.onStart!({} as never))
+      expect(busy()).toBe('true')
+      act(() => options.onFinish!({} as never))
+      expect(busy()).toBe('false')
     })
 
     it('marks the chosen pill, and clears it with a second tap', () => {

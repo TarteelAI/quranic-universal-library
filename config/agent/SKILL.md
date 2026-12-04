@@ -152,8 +152,8 @@ qul update [slug...]
 ```
 
 `qul check` compares `qul.lock` with the download manifest by MD5: each resource is
-`up_to_date`, `updated` or `removed`, with superseded notices and the changelog entries newer
-than the locked file. Show the developer the changelog before updating. `qul update` downloads
+`up_to_date`, `updated`, `restricted` (still published, but no longer downloadable with the CLI)
+or `removed`, with superseded notices and the changelog entries newer than the locked file. Show the developer the changelog before updating. `qul update` downloads
 newer files for every updated resource (or only the slugs named) and rewrites `qul.lock`.
 `--exit-code` makes `qul check` exit 1 when anything changed, for CI. After an update, re-read the
 resource JSON if the changelog mentions a schema change.

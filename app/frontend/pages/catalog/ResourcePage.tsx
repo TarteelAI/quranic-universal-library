@@ -359,8 +359,8 @@ export default function ResourcePage(props: CatalogResourcesShow) {
               ...(release.updatedOn ? [{ label: 'Updated', value: release.updatedOn }] : []),
             ]}
           />
-          {/* A restricted resource cannot be downloaded, so no agent or CLI is pointed at it. */}
-          {!props.restriction && (
+          {/* A restricted resource, or one with no files, cannot be downloaded, so no agent or CLI is pointed at it. */}
+          {!props.restriction && files.length > 0 && (
             <AgentPrompt
               task={`add the QUL resource ${resource.name} (${resource.toParam}) to this project.`}
               command={`qul add ${resource.toParam}`}

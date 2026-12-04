@@ -162,13 +162,13 @@ test.describe('CLI tokens on the account settings', () => {
 })
 
 test.describe('Use with an AI agent', () => {
-  // A published resource that can be downloaded, and one that is view only, from the catalog JSON.
+  // A published resource with files that can be downloaded, and one that is view only, from the catalog JSON.
   async function resources(request: APIRequestContext) {
     const { resources } = (await (await request.get('/api/catalog/index.json')).json()) as {
-      resources: { slug: string; type: string; name: string; restricted: boolean }[]
+      resources: { slug: string; type: string; name: string; restricted: boolean; formats: string[] }[]
     }
     return {
-      open: resources.find((resource) => !resource.restricted)!,
+      open: resources.find((resource) => !resource.restricted && resource.formats.length > 0)!,
       restricted: resources.find((resource) => resource.restricted),
     }
   }

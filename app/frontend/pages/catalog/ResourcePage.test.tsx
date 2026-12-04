@@ -107,10 +107,11 @@ describe('catalog/ResourcePage', () => {
     expect(screen.queryByText(/qul add/)).toBeNull()
   })
 
-  it('says so when the resource has no files', () => {
+  it('says so when the resource has no files, and points no agent or CLI at it', () => {
     renderPage(ResourcePage, { props: { ...props, files: [] }, url })
 
     expect(screen.getByText('This resource has no files to download yet.')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Use with an AI agent' })).toBeNull()
   })
 
   it('lists what it works with, requires first', () => {

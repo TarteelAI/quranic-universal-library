@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path'
 import { baseUrl, resolveToken } from './config.mjs'
-import { download, fileBlob, matchesBlob, sameBlob } from './download.mjs'
+import { checkDestination, download, fileBlob, matchesBlob, sameBlob } from './download.mjs'
 import { CliError } from './errors.mjs'
 import { getJson } from './http.mjs'
 import { LOCK_FILE, readLock, writeLock } from './lock.mjs'
@@ -177,6 +177,7 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
   )
   for (const { slug, file, locked, local_path } of plan) {
     const target = resolve(ctx.cwd, local_path)
+    await checkDestination(ctx.cwd, target, slug)
     let blob = blobOf(file)
     if (matchesBlob(await fileBlob(target), blob)) {
       ctx.stdout.write(`${slug}: ${local_path} is already up to date\n`)
@@ -221,6 +222,7 @@ export async function install(ctx, { force = false }) {
   for (const slug of Object.keys(lock.resources).sort()) {
     const entry = lock.resources[slug]
     const target = resolve(ctx.cwd, entry.local_path)
+    await checkDestination(ctx.cwd, target, slug)
     if (!force && matchesBlob(await fileBlob(target), entry)) {
       if (entry.extracted) await extract(ctx, slug, target, false)
       continue

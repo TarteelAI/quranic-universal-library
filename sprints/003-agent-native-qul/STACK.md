@@ -9,3 +9,4 @@ never rebased or force-pushed, while the sprint runs.
 | 1 | A | `stack/003-01-docs-markdown-edge-base` | #1175 | `main` | 003-01 (+ 2 review fixes) | 11 |
 | 2 | B | `stack/003-02-cli-auth-migrations` | #1177 | layer 1 | 003-02 | 6 |
 | 3 | C | `stack/003-03-cli-auth-flow` | #1178 | layer 2 | 003-03 (+ 3 review fixes) | 21 |
+| 4 | D | `stack/003-04-dual-mode-downloads` | #1184 | layer 3 | 003-04 (+ 2 review fixes) | 6 |

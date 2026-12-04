@@ -207,10 +207,21 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
 
       kits = json[:kits]
       expect(kits.pluck(:key)).to eq(Kits.all.map(&:key))
+      expect(kits).to all(include(items: be_present))
       kit = kits.first
+      madani, = Kits.all
       expect(kit).to include(answers: include(goal: ['reader'], script: ['madani'], lang: ['en']))
-      expect(kit[:items]).to all(include(need: be_present, why: be_present,
-                                         resource: include(:slug, :type, :name), requires: be_an(Array),))
+      expect(kit[:items].map { |item| item[:resource][:slug] }).to eq(madani.items.map(&:resource))
+      expect(kit[:items]).to all(include(need: be_present, why: be_present, requires: be_an(Array),
+                                         resource: include(slug: be_present, type: be_present, name: be_present),))
+      layout, alternative = DownloadableResource.where(
+        slug: ['kfgqpc-v2-layout-1421h-print', 'digital-khatt-kfgqpc-v2-1421h-print-layout'],
+      ).in_order_of(:slug, ['kfgqpc-v2-layout-1421h-print', 'digital-khatt-kfgqpc-v2-1421h-print-layout'])
+      expect(kit[:items].first).to eq(
+        need: 'Page layout', why: madani.items.first.why, requires: ['qpc-v2-font'],
+        resource: { slug: layout.slug, type: layout.resource_type, name: layout.catalog_name },
+        alternative: { slug: alternative.slug, type: alternative.resource_type, name: alternative.catalog_name },
+      )
       published = DownloadableResource.published.pluck(:slug)
       expect(kits.flat_map { |entry| entry[:items].map { |item| item[:resource][:slug] } }).to all(be_in(published))
     end

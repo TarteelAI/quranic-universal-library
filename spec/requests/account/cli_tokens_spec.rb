@@ -69,12 +69,17 @@ RSpec.describe 'CLI tokens on the account settings page', type: :request do
       expect(me(other_plaintext)).to eq(200)
     end
 
-    it 'sends an anonymous visitor to sign in and revokes nothing' do
+    it 'sends an anonymous visitor to sign in, returning to settings, and revokes nothing' do
       token = CliToken.issue!(user:, name: 'qul CLI on laptop').first
+      sign_in_path = '/users/sign_in?user_return_to=%2Fprofile%2Fedit'
+
+      delete "/profile/cli_tokens/#{token.id}", headers: inertia_headers
+      expect(response).to have_http_status(:conflict)
+      expect(response.headers['X-Inertia-Location']).to eq(sign_in_path)
 
       delete "/profile/cli_tokens/#{token.id}"
+      expect(response).to redirect_to(sign_in_path)
 
-      expect(response).to redirect_to('/users/sign_in')
       expect(token.reload.revoked_at).to be_nil
     end
   end

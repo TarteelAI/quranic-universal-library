@@ -5,12 +5,23 @@ module Account
   # qul CLI tokens from the account settings page. Another user's token, or one already revoked or
   # expired, is a 404.
   class CliTokensController < InertiaController
-    before_action :authenticate_user!
+    before_action :require_sign_in
 
     def destroy
       token = CliToken.active.where(user: current_user).find(params.expect(:id))
       token.revoke!
       redirect_to account_settings_path, notice: "Revoked #{token.name}. The CLI that used it is signed out."
+    end
+
+    private
+
+    # Sign-in is an old page, so an Inertia revoke leaves the app with a full visit, returning to the
+    # settings page.
+    def require_sign_in
+      return if user_signed_in?
+
+      sign_in_path = new_user_session_path(user_return_to: account_settings_path)
+      request.inertia? ? inertia_location(sign_in_path) : redirect_to(sign_in_path)
     end
   end
 end

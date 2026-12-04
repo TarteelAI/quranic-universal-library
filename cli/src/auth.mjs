@@ -4,10 +4,10 @@ import { createServer } from 'node:http'
 import { hostname } from 'node:os'
 import { forgetToken, resolveToken, saveToken, storedToken } from './config.mjs'
 import { CliError } from './errors.mjs'
-import { api, responseError } from './http.mjs'
+import { api, readJson, responseError } from './http.mjs'
 import { ask } from './prompt.mjs'
 
-// An authorization code lives 5 minutes on QUL; waiting longer for the browser is pointless.
+// Stop holding the loopback port open if the user abandons the browser sign-in.
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 
 // PKCE (RFC 7636) with S256: the verifier stays here, QUL sees only its SHA-256.
@@ -31,7 +31,9 @@ export function browserOpener(env, stdout) {
   }
 }
 
+// Signs in and stores the new token for this site, then revokes the token it replaces.
 export async function login(ctx, { manual = false } = {}) {
+  const previous = await storedToken(ctx.env, ctx.baseUrl)
   const { verifier, challenge } = pkce()
   const params = {
     code_challenge: challenge,
@@ -44,9 +46,22 @@ export async function login(ctx, { manual = false } = {}) {
   if (redirectUri) json.redirect_uri = redirectUri
   const response = await api(ctx, '/api/cli/token', { method: 'POST', json })
   if (response.status !== 201) throw await responseError(response)
-  const token = await response.json()
+  const token = await readJson(response)
   await saveToken(ctx.env, ctx.baseUrl, token)
   ctx.stdout.write(`Signed in to ${ctx.baseUrl}. The token expires on ${token.expires_at.slice(0, 10)}.\n`)
+  if (previous && previous !== token.access_token) await revokeReplaced(ctx, previous)
+}
+
+// Best effort: the sign-in has succeeded, so a token QUL already rejects is fine and any other
+// failure is only a warning.
+async function revokeReplaced(ctx, token) {
+  try {
+    const response = await api(ctx, '/api/cli/token', { method: 'DELETE', token })
+    if (!response.ok && response.status !== 401) throw await responseError(response)
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error
+    ctx.stderr.write(`warning: the token this sign-in replaces was not revoked: ${error.message}\n`)
+  }
 }
 
 function authorizeUrl(ctx, params) {
@@ -138,7 +153,7 @@ export async function status(ctx) {
     throw new CliError(`The token from ${auth.source} was rejected (revoked or expired). Run \`qul auth login\`.`)
   }
   if (!response.ok) throw await responseError(response)
-  const { user, token, download_mode } = await response.json()
+  const { user, token, download_mode } = await readJson(response)
   const expires = token.expires_at ? `, expires ${token.expires_at.slice(0, 10)}` : ''
   ctx.stdout.write(
     `Signed in to ${ctx.baseUrl} as ${user.name} <${user.email}>\n` +

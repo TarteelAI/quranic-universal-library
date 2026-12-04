@@ -132,7 +132,11 @@ test('update verifies MD5, reconciles a stale manifest and only touches the slug
   catalog.freeze()
   replaceBlob(files.b, 'b v3, newer than the cached manifest', '2026-12-03T00:00:00Z')
 
-  assert.match((await qul('update', 'nope')).stderr, /Not in qul\.lock: nope\. Add them with `qul add`\./)
+  for (const slug of ['nope', 'constructor', '__proto__']) {
+    const unknown = await qul('update', slug)
+    assert.equal(unknown.code, 1)
+    assert.match(unknown.stderr, new RegExp(`^qul: Not in qul\\.lock: ${slug}\\. Add them with \`qul add\`\\.$`, 'm'))
+  }
   const result = await qul('update', 'b')
   assert.equal(result.code, 0, result.stderr)
   assert.match(result.stderr, /note: the catalog manifest is behind the live file for b; recorded the live file\./)

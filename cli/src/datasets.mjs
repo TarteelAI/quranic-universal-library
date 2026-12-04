@@ -44,7 +44,8 @@ async function manifest(ctx) {
   if (body.manifest_version !== 1) {
     throw new CliError(`QUL sent manifest version ${body.manifest_version}; this qul understands 1. Update qul.`)
   }
-  return body.resources
+  // Slugs index this map, so `toString` or `__proto__` must not find Object.prototype.
+  return Object.setPrototypeOf(body.resources, null)
 }
 
 // The requested names as slugs: each a published resource, else (or with --kit) a starter kit,
@@ -310,7 +311,7 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
 export async function update(ctx, slugs) {
   const lock = await requireLock(ctx)
   ctx = forLock(ctx, lock)
-  const unknown = slugs.filter((slug) => !lock.resources[slug])
+  const unknown = slugs.filter((slug) => !Object.hasOwn(lock.resources, slug))
   if (unknown.length) throw new CliError(`Not in ${LOCK_FILE}: ${unknown.join(', ')}. Add them with \`qul add\`.`)
   const resources = await manifest(ctx)
   const auth = await resolveToken(ctx.env, ctx.baseUrl)

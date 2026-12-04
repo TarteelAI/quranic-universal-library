@@ -74,6 +74,15 @@ test('add resolves a starter kit and its transitive requires, cycles included, i
   assert.match(sqlite.stdout, /qpc-font: qul\/qpc-font\/\S+ is already up to date/)
 })
 
+test('add treats Object.prototype names as unknown slugs, not as resources', async (t) => {
+  const { qul } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [file('aaa')] }] })
+  for (const name of ['toString', 'constructor', '__proto__']) {
+    const result = await qul(['add', name])
+    assert.equal(result.code, 1)
+    assert.match(result.stderr, new RegExp(`^qul: No published resource or starter kit is called "${name}"\\.$`, 'm'))
+  }
+})
+
 test('add warns about superseded resources and refuses restricted ones before downloading', async (t) => {
   const { catalog, cwd, qul } = await project(t, {
     resources: [

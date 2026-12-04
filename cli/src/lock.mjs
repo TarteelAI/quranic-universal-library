@@ -29,6 +29,12 @@ function isOrigin(value) {
   return Boolean(url) && (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value
 }
 
+// A project-relative POSIX path that names a file below the project, on any OS: no drive letter,
+// backslash or NUL, and every segment a real name (no empty, . or .. segment).
+function projectFile(path) {
+  return !/^[a-z]:|[\\\0]/i.test(path) && path.split('/').every((part) => part && part !== '.' && part !== '..')
+}
+
 export function validateLock(lock) {
   const fail = (problem) => {
     throw new CliError(`${LOCK_FILE} is not a valid v1 lockfile: ${problem}.`)
@@ -42,9 +48,7 @@ export function validateLock(lock) {
     for (const [field, type] of Object.entries(FIELDS)) {
       if (!type.split('|').includes(typeOf(entry[field]))) fail(`resources.${slug}.${field} must be ${type}`)
     }
-    if (entry.local_path.startsWith('/') || entry.local_path.split(/[\\/]/).includes('..')) {
-      fail(`resources.${slug}.local_path must stay inside the project`)
-    }
+    if (!projectFile(entry.local_path)) fail(`resources.${slug}.local_path must be a file path inside the project`)
   }
   return lock
 }

@@ -50,7 +50,26 @@ test('invalid lockfiles are rejected with the field at fault', async (t) => {
   }
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, md5: 5 } } }), /resources\.a\.md5 must be/)
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, extracted: 'yes' } } }), /extracted/)
-  assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, local_path: '../x' } } }), /inside/)
+  for (const local_path of [
+    '../x',
+    'a/../../x',
+    '',
+    '.',
+    './',
+    'qul/',
+    '/x',
+    'a//b',
+    'C:/x.zip',
+    'c:x.zip',
+    '\\x.zip',
+    'a\0b',
+  ]) {
+    assert.throws(
+      () => validateLock({ ...base, resources: { a: { ...entry, local_path } } }),
+      /local_path must be a file path inside the project/,
+      JSON.stringify(local_path),
+    )
+  }
   assert.doesNotThrow(() => validateLock({ ...base, resources: { a: { ...entry, md5: null, licence: null } } }))
   const dir = await tempDir(t)
   await writeFile(join(dir, 'qul.lock'), '{ not json')

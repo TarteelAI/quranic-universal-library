@@ -12,3 +12,5 @@ never rebased or force-pushed, while the sprint runs.
 | 4 | D | `stack/003-04-dual-mode-downloads` | #1184 | layer 3 | 003-04 (+ 2 review fixes) | 6 |
 | 5 | E | `stack/003-05-catalog-json-and-manifest` | #1185 | layer 4 | 003-05, 003-06 (+ 3 review fixes) | 9 |
 | 6 | F | `stack/003-06-qul-cli` | #1193 | layer 5 | 003-07, 003-08 (+ 5 review fixes) | 29 |
+| 7 | G | `stack/003-07-discovery-ui-browser` | #1195 | layer 6 | 003-09..11 (+ 3 review fixes) | 39 |
+| 8 | H | `stack/003-08-validation-and-docs` | #1198 | layer 7 | 003-12, 003-13 | 8 |

@@ -440,8 +440,23 @@
       ],
       "difficulty": "high",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end."
+      "passes": true,
+      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end.",
+      "completedAt": "2026-12-04T23:14:41Z",
+      "handoff": {
+        "decisions": [
+          "Suite 5 ran as linux/arm64, not linux/amd64 (owner decision in the driver addendum): OrbStack runs amd64 through Rosetta, where Ubuntu 26.04 GNU tar cannot extract any archive, so the amd64 build dies at the Dockerfile Ruby step. amd64 is left to the GitHub Actions staging/deploy builds on amd64 runners.",
+          "The arm64 build context was `git archive HEAD` in a temp dir with `bundle lock --add-platform aarch64-linux` applied there only (adds aarch64 variants of ffi, nokogiri, prism, sqlite3, tailwindcss-rails; no version changes). The committed Gemfile.lock is untouched, per docker/README.md and AGENTS.md (do not add platforms to the lockfile).",
+          "Production sets assume_ssl and force_ssl, so a plain-http run against the image fails sign-in with InvalidAuthenticityToken (Origin http vs base_url https). The browser and CLI reached the image through a throwaway local TLS proxy (self-signed cert, NODE_TLS_REJECT_UNAUTHORIZED=0 for the scratch run, ignoreHTTPSErrors in a scratch Playwright config importing the repo config). Nothing of it is committed.",
+          "RuboCop: the layer 7 Cubic fixes made spec/requests/content/docs_spec.rb a changed file, and bin/gate lints changed files whole, so its 10 older offenses (Rails/ResponseParsedBody, Rails/Pluck) were autocorrected (`rubocop -A --only` those two cops). response.parsed_body returns a Nokogiri HTML5 document in Rails 8.1; the spec passed alone (21) and in the full run (700, 0 failures)."
+        ],
+        "concerns": [
+          "linux/amd64 image not built locally for this sprint; the first amd64 build is the GitHub Actions build after merge to qul-next/main.",
+          "Downloads on the image were proven up to the 302 (headers, counts path); the redirect target on the public storage host was not followed.",
+          "The Cloudflare edge (cache rules, rate limits) was not exercised; the stale-manifest case was a local proxy (see VALIDATION.md)."
+        ]
+      },
+      "filesChanged": 4
     },
     {
       "id": "003-13",
@@ -457,8 +472,24 @@
       ],
       "difficulty": "low",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Exact target files: `GLOSSARY.md` (append the 5 definitions from `sprints/003-agent-native-qul/PRD.md` ## Terms), `AGENTS.md` (add `node --test cli/test/*.test.mjs` under Quality gate narrow checks; update the Downloads section with Bearer auth, `X-QUL-File-*` headers, `rate_limit` & JSON 401; add an `Agent-native surface & CLI` section covering `/llms.txt`, `/skill/SKILL.md`, `/docs/:key.md`, `/api/catalog/*`, `/cli/authorize`, `/api/cli/*`, `cli/` and the Cloudflare edge Cache/Rate-Limit rules for `/api/v1/*`, `/api/catalog/*`, `/api/cli/*` and `/resources/*/*/download`), `DECISIONS.md` (verify the 4 Sprint 003 ADRs match what shipped). Check `git status` and `bin/gate` stay clean and `main` is untouched."
+      "passes": true,
+      "notes": "Exact target files: `GLOSSARY.md` (append the 5 definitions from `sprints/003-agent-native-qul/PRD.md` ## Terms), `AGENTS.md` (add `node --test cli/test/*.test.mjs` under Quality gate narrow checks; update the Downloads section with Bearer auth, `X-QUL-File-*` headers, `rate_limit` & JSON 401; add an `Agent-native surface & CLI` section covering `/llms.txt`, `/skill/SKILL.md`, `/docs/:key.md`, `/api/catalog/*`, `/cli/authorize`, `/api/cli/*`, `cli/` and the Cloudflare edge Cache/Rate-Limit rules for `/api/v1/*`, `/api/catalog/*`, `/api/cli/*` and `/resources/*/*/download`), `DECISIONS.md` (verify the 4 Sprint 003 ADRs match what shipped). Check `git status` and `bin/gate` stay clean and `main` is untouched.",
+      "completedAt": "2026-12-04T23:18:05Z",
+      "handoff": {
+        "decisions": [
+          "GLOSSARY.md: the five PRD terms were written to what shipped, not the PRD wording: the manifest carries file id/format/MD5/size/updated_at/download URL plus status, superseded_by, requires and recent changelog (licences are in the catalog index and qul.lock, not the manifest); qul.lock fields follow cli/src/lock.mjs.",
+          "AGENTS.md: a new `## Agent-native surface and the qul CLI` section (route table, edge-cache rules, CLI sign-in, cli/ package and env vars) with a `### Cloudflare rules (a human deploy step)` subsection, placed before Browser tests; the Downloads section gained Bearer/JSON-error, X-QUL-File-* and rate-limit bullets. `node --test cli/test/*.test.mjs` was already in the narrow checks (003-06).",
+          "Cloudflare recipe: Cache Rules use Edge TTL `respect_origin` (the origin already sends s-maxage=86400 and stale-while-revalidate) on /llms.txt, /skill/SKILL.md, /docs/*.md and /api/catalog/*, with the query string out of the key on /api/catalog/* because no catalog action reads params; per-IP Rate Limiting Rules on /api/cli/*, /api/catalog/*, /api/v1/* and downloads set above the origin limits so clients meet the origin JSON 429 first. Thresholds are left to the owner; checked against Cloudflare docs via Context7.",
+          "Lessons graduated into AGENTS.md: whole-file RuboCop and the SSR port 13714 conflict (Quality gate); git and truncated bind-mount files in worktree containers (Running in Docker); fresh-clone backfill/apps:import/fake accounts, QUL_BROWSER_RAILS_RUNNER and worktree-container browser runs (Browser tests); OrbStack Rosetta amd64 failure, the arm64 temp-lockfile build and the TLS proxy for sign-in on the local image (Production image); blob storage per env, analyzed metadata and nil MD5 (Code and build rules). The rest were already covered by the new section. lessons.md stays append-only and unedited.",
+          "DECISIONS.md checked against the code (routes, RateLimits::STORE, CliToken ACTIVE_LIMIT 20, CliAuthorizationCode HOURLY_LIMIT 30 and 5-minute TTL, X-QUL-File-* headers, PublicApi.freshness, qul check changelog filter, ZIP Store/Deflate with path checks): it matches, so it is unchanged. docker/README.md (protected surface) was not touched."
+        ],
+        "concerns": [
+          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PRs, mark ready and merge sprint/003-agent-native-qul into main; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in AGENTS.md (Cloudflare rules); (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: decide whether and when to publish cli/ (npm or GitHub Releases).",
+          "The linux/amd64 image for this sprint is first built by GitHub Actions after merge (see 003-12).",
+          "Catalog::ResourcePage line 74 still turns a blank checksum into an empty md5 string on the resource page props (older code, not an agent-facing answer); left as is."
+        ]
+      },
+      "filesChanged": 4
     }
   ],
   "interviewSummary": {

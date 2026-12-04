@@ -24,6 +24,12 @@ function forLock(ctx, lock) {
   if (ctx.env.QUL_BASE_URL) {
     throw new CliError(`${LOCK_FILE} was written against ${lock.qul_base_url}, but QUL_BASE_URL is ${ctx.baseUrl}.`)
   }
+  // A cloned lockfile must not carry QUL_TOKEN to its site unless the user names that site too.
+  if (ctx.env.QUL_TOKEN) {
+    throw new CliError(
+      `${LOCK_FILE} was written against ${lock.qul_base_url}. QUL_TOKEN is only sent there with QUL_BASE_URL=${lock.qul_base_url} set.`,
+    )
+  }
   return { ...ctx, baseUrl: baseUrl({ QUL_BASE_URL: lock.qul_base_url }) }
 }
 

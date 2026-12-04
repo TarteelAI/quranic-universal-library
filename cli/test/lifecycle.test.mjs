@@ -161,3 +161,19 @@ test('a lockfile pins its site: QUL_BASE_URL may not point elsewhere', async (t)
   assert.ok(catalog.qul.requests.at(-1).path === '/api/catalog/manifest.json')
   assert.match((await runCli(['install'], { cwd: await tempDir(t) })).stderr, /No qul\.lock in .+ Add datasets/)
 })
+
+test('QUL_TOKEN never follows a lockfile to another site unless QUL_BASE_URL names it', async (t) => {
+  const { cwd, catalog } = await added(t)
+  const requests = catalog.qul.requests.length
+  for (const command of ['install', 'check', 'update']) {
+    const result = await runCli([command], { cwd, env: { QUL_TOKEN: 'qul_secret' } })
+    assert.equal(result.code, 1)
+    assert.match(
+      result.stderr,
+      /qul\.lock was written against http:\/\/127\.0\.0\.1:\d+\. QUL_TOKEN is only sent there with QUL_BASE_URL=http:\/\/127\.0\.0\.1:\d+ set\./,
+    )
+  }
+  assert.equal(catalog.qul.requests.length, requests, 'nothing was sent to the lockfile site')
+  const named = await runCli(['check'], { cwd, env: { QUL_TOKEN: 'qul_secret', QUL_BASE_URL: catalog.origin } })
+  assert.equal(named.code, 0, named.stderr)
+})

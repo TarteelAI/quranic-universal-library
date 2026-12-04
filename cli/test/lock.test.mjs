@@ -39,6 +39,15 @@ test('a missing lockfile reads as null', async (t) => {
 test('invalid lockfiles are rejected with the field at fault', async (t) => {
   const base = { version: 1, qul_base_url: 'https://qul.tarteel.ai', resources: { a: entry } }
   assert.throws(() => validateLock({ ...base, version: 2 }), /version is 2, expected 1/)
+  for (const qul_base_url of [
+    undefined,
+    '',
+    'https://qul.tarteel.ai/',
+    'https://qul.tarteel.ai/x',
+    'ftp://qul.tarteel.ai',
+  ]) {
+    assert.throws(() => validateLock({ ...base, qul_base_url }), /qul_base_url must be an http\(s\) origin/)
+  }
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, md5: 5 } } }), /resources\.a\.md5 must be/)
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, extracted: 'yes' } } }), /extracted/)
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, local_path: '../x' } } }), /inside/)

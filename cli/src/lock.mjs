@@ -24,13 +24,18 @@ function typeOf(value) {
   return value === null ? 'null' : typeof value
 }
 
+function isOrigin(value) {
+  const url = typeof value === 'string' && URL.parse(value)
+  return Boolean(url) && (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value
+}
+
 export function validateLock(lock) {
   const fail = (problem) => {
     throw new CliError(`${LOCK_FILE} is not a valid v1 lockfile: ${problem}.`)
   }
   if (typeOf(lock) !== 'object' || Array.isArray(lock)) fail('it is not a JSON object')
   if (lock.version !== 1) fail(`version is ${JSON.stringify(lock.version)}, expected 1`)
-  if (typeof lock.qul_base_url !== 'string') fail('qul_base_url is missing')
+  if (!isOrigin(lock.qul_base_url)) fail('qul_base_url must be an http(s) origin')
   if (typeOf(lock.resources) !== 'object' || Array.isArray(lock.resources)) fail('resources is not an object')
   for (const [slug, entry] of Object.entries(lock.resources)) {
     if (typeOf(entry) !== 'object') fail(`resources.${slug} is not an object`)

@@ -21,7 +21,7 @@ Rails.application.routes.draw do
   end
   # The qul CLI's sign-in, whatever QUL_PAGE_GROUPS says: the consent page that gives the CLI a one-time
   # code (Cli::AuthorizationsController) and the JSON token endpoints (Api::Cli::TokensController).
-  get '/cli/authorize', to: 'cli/authorizations#new', format: false
+  get '/cli/authorize', to: 'cli/authorizations#new', format: false, as: :cli_authorize
   post '/cli/authorize', to: 'cli/authorizations#create', format: false
   post '/api/cli/token', to: 'api/cli/tokens#create', format: false
   delete '/api/cli/token', to: 'api/cli/tokens#destroy', format: false

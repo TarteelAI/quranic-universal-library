@@ -17,17 +17,23 @@ class CliToken < ApplicationRecord
   validates :name, presence: true, length: { maximum: 100 }
   validate :within_the_active_limit, on: :create
 
-  # Saves a new token for the user; returns the record and the token, which is not kept.
+  # Saves a new token for the user; returns the record and the token, which is not kept. The user's row
+  # lock keeps concurrent issues within ACTIVE_LIMIT.
   def self.issue!(user:, name:)
     token = "#{PREFIX}#{SecureRandom.base58(40)}"
-    record = create!(user:, name:, token_digest: digest(token), token_prefix: token[0, PREFIX.length + 8],
-                     expires_at: TTL.from_now,)
+    record = user.with_lock do
+      create!(user:, name:, token_digest: digest(token), token_prefix: token[0, PREFIX.length + 8],
+              expires_at: TTL.from_now,)
+    end
     [record, token]
   end
 
-  # The active token with this value, its use recorded, or nil.
+  # The active token with this value, its use recorded, or nil; nil too while its user is locked.
   def self.authenticate(token)
-    active.find_by(token_digest: digest(token))&.tap { |record| record.update!(last_used_at: Time.current) }
+    record = active.find_by(token_digest: digest(token))
+    return if record.nil? || record.user.access_locked?
+
+    record.tap { record.update!(last_used_at: Time.current) }
   end
 
   def self.digest(token)

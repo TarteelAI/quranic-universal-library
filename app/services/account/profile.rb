@@ -42,7 +42,8 @@ module Account
 
     EMAIL_STATUSES = ['confirmed', 'pending', 'unconfirmed'].freeze
 
-    # What the account settings forms start from, and the state of the email address.
+    # What the account settings forms start from, the state of the email address, and the active CLI
+    # tokens.
     def self.settings(user)
       status = if user.pending_reconfirmation?
                  'pending'

@@ -2,13 +2,17 @@
 
 module Account
   # DELETE /profile/cli_tokens/:id (`account` page group): revokes one of the signed-in user's active
-  # qul CLI tokens from the account settings page. Another user's token, or one already revoked or
-  # expired, is a 404.
+  # qul CLI tokens from the account settings page. Another user's token is a 404; one already revoked
+  # or expired (a second tab, a double click) returns to the settings page with an alert.
   class CliTokensController < InertiaController
     before_action :require_sign_in
 
     def destroy
-      token = CliToken.active.where(user: current_user).find(params.expect(:id))
+      token = CliToken.where(user: current_user).find(params.expect(:id))
+      unless CliToken.active.exists?(token.id)
+        return redirect_to account_settings_path, alert: 'That token was already revoked or expired.'
+      end
+
       token.revoke!
       redirect_to account_settings_path, notice: "Revoked #{token.name}. The CLI that used it is signed out."
     end

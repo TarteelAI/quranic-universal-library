@@ -86,14 +86,13 @@ RSpec.describe 'Agent discovery (/llms.txt, /skill/SKILL.md)', type: :request do
       expect(response.body).to include('do not call it from an app')
     end
 
-    it 'links the skill, every catalog endpoint, and every docs page of config/docs.yml as Markdown' do
+    it 'links the skill, every catalog endpoint, every docs page of config/docs.yml and resource guide as Markdown' do
       base = request.base_url
       expect(response.body).to include("#{base}/skill/SKILL.md", "#{base}/api/catalog/manifest.json",
                                        "#{base}/api/catalog/resources/{type}/{slug}.json",)
-      DocsManifest.pages_in_order.each do |page|
-        expect(response.body).to include("(#{base}/docs/#{page.slug}.md)")
-      end
-      expect(response.body).to include('Tutorials: Recitation')
+      keys = DocsManifest.pages_in_order.map(&:slug) + Catalog::Taxonomy::GUIDES.values
+      keys.each { |key| expect(response.body).to include("(#{base}/docs/#{key}.md)") }
+      expect(response.body).to include('Tutorials: Recitation', '[Recitations guide]')
     end
 
     it 'lists every resource type and starter kit' do
@@ -102,16 +101,19 @@ RSpec.describe 'Agent discovery (/llms.txt, /skill/SKILL.md)', type: :request do
     end
   end
 
-  it 'names only paths the app routes, and only docs pages that exist' do
+  it 'names only paths the app routes, and only docs pages that are served' do
     get '/llms.txt'
     paths = site_paths(response.body) + site_paths(skill) + site_paths(DocsPageService::DOCS_DIR.join('api.md').read)
     expect(paths).to include('/skill/SKILL.md', '/cli/authorize', '/api/catalog/setup.json', '/docs/tutorials.md',
+                             '/docs/resource-recitations.md',
                              '/api/catalog/resources/translation/saheeh-international.json',)
 
     paths.each do |path|
       expect { Rails.application.routes.recognize_path(path) }.not_to raise_error, path
-      key = path[%r{\A/docs/(.+)\.md\z}, 1]
-      expect(Content::DocsMarkdown.find(key)).to be_present, path if key
+      next unless path.match?(%r{\A/docs/.+\.md\z})
+
+      get path
+      expect(response).to have_attributes(status: 200, media_type: 'text/markdown'), path
     end
   end
 

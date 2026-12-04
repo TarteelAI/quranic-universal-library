@@ -82,7 +82,9 @@ download mode:
   without one answers 401 with JSON naming these steps.
 - **Public.** Downloads work without an account. Without the CLI, a file's `download_url` from the
   resource JSON redirects to the file: download it, check its MD5 against the file's `md5`
-  (hex; when it is null, check `byte_size`), and record it in `qul.lock` in the shape below.
+  (hex; when it is null, check `byte_size`), and record it in `qul.lock` in the shape below. This
+  is the one case where you write `qul.lock` yourself: match the CLI's format (slugs sorted, fields
+  in the order shown, two-space indent, a final newline).
 
 Signing out is `qul auth logout`; developers can revoke tokens on their QUL profile page.
 
@@ -99,7 +101,7 @@ Ask the developer which they want:
 ### qul.lock v1
 
 `qul.lock` is JSON in the project root, written by the CLI (slugs sorted, two-space indent). Do
-not edit it by hand.
+not edit it by hand, except to record a download made without the CLI (above).
 
 ```json
 {

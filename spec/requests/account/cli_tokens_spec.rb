@@ -56,17 +56,28 @@ RSpec.describe 'CLI tokens on the account settings page', type: :request do
       expect(me(plaintext)).to eq(401)
     end
 
-    it "is a 404 for another user's token, and for one already revoked" do
+    it "is a 404 for another user's token, which stays active" do
       other, other_plaintext = CliToken.issue!(user: create_account, name: 'Someone else')
-      revoked = CliToken.issue!(user:, name: 'Revoked').first.tap(&:revoke!)
       sign_in user
 
-      [other, revoked].each do |token|
-        delete "/profile/cli_tokens/#{token.id}", headers: inertia_headers
-        expect(response).to have_http_status(:not_found)
-      end
+      delete "/profile/cli_tokens/#{other.id}", headers: inertia_headers
+
+      expect(response).to have_http_status(:not_found)
       expect(other.reload.revoked_at).to be_nil
       expect(me(other_plaintext)).to eq(200)
+    end
+
+    it 'returns to the settings page with an alert for a token already revoked or expired' do
+      revoked = CliToken.issue!(user:, name: 'Revoked').first.tap(&:revoke!)
+      expired = travel_to(2.years.ago) { CliToken.issue!(user:, name: 'Expired').first }
+      sign_in user
+
+      [revoked, expired].each do |token|
+        expect { delete "/profile/cli_tokens/#{token.id}", headers: inertia_headers }
+          .not_to(change { token.reload.revoked_at })
+        expect(response).to redirect_to('/profile/edit')
+        expect(flash[:alert]).to eq('That token was already revoked or expired.')
+      end
     end
 
     it 'sends an anonymous visitor to sign in, returning to settings, and revokes nothing' do

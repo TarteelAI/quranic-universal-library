@@ -168,6 +168,10 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
         expect { allow_cli(path) }.not_to change(CliAuthorizationCode, :count)
         expect(response).to have_http_status(:bad_request)
         expect(response.headers).not_to have_key('Location')
+
+        post path, params: { decision: 'deny' }
+        expect(response).to have_http_status(:bad_request)
+        expect(response.headers).not_to have_key('Location')
       end
     end
 

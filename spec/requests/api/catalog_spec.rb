@@ -172,7 +172,7 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       end
     end
 
-    it 'keeps its ETag across downloads, and changes it for a new blob or a published changelog entry' do
+    it 'keeps its ETag across downloads, and changes it for a new or renamed blob or a published changelog entry' do
       path = resource_path(resource)
       etag = etag_of(path)
 
@@ -185,8 +185,13 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       expect(replaced).not_to eq(etag)
       expect(json[:files].first).to include(md5: '6e6577', byte_size: 7)
 
+      file.file.blob.update_columns(filename: 'renamed.json.zip')
+      renamed = etag_of(path)
+      expect(renamed).not_to eq(replaced)
+      expect(json[:files].first).to include(filename: 'renamed.json.zip')
+
       publish_change(resource)
-      expect(etag_of(path)).not_to eq(replaced)
+      expect(etag_of(path)).not_to eq(renamed)
     end
   end
 
@@ -194,12 +199,16 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
     # The test clone has no catalog backfill, which gives every resource its slug.
     before { Catalog::Backfill.run }
 
-    it 'gives an item with no alternative none, though a published resource has no slug' do
-      create_download_resource.update_columns(slug: nil)
+    # Kits look alternatives up by slug, and an item with none looks up nil: a published resource
+    # with no slug must not answer it.
+    it 'gives an item with no alternative none, not a published resource that has no slug' do
+      slugless = create_download_resource.tap { |record| record.update_columns(slug: nil) }
       get '/api/catalog/kits.json'
 
-      item = json[:kits].first[:items].find { |entry| entry[:resource][:slug] == 'qpc-v2-font' }
-      expect(item).to include(alternative: nil)
+      items = json[:kits].flat_map { |kit| kit[:items] }
+      expect(items.find { |entry| entry[:resource][:slug] == 'qpc-v2-font' }).to include(alternative: nil)
+      expect(items.flat_map { |entry| [entry[:resource], entry[:alternative]] }.compact.pluck(:slug))
+        .not_to include(slugless.to_param)
     end
 
     it 'gives each kit with its setup answers and its published items, with what each requires' do

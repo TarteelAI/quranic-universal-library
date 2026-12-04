@@ -1,0 +1,32 @@
+Gemfile
+  s_248e050e13e9bb::t_f5cf2cb92b5e56 4
+package.json
+  s_248e050e13e9bb::t_8d55335089e204 108,110
+  s_248e050e13e9bb::t_a6a8a1fdd0bf6e 59
+  s_248e050e13e9bb::t_7cdbf683e1e042 94-95
+Dockerfile
+  s_248e050e13e9bb::t_5ae5d6e99ba2c0 105
+  s_248e050e13e9bb::t_893fd592d54fa7 104,106
+  s_248e050e13e9bb::t_f5cf2cb92b5e56 1,25
+  s_248e050e13e9bb::t_9ffad71b2308b7 103
+Gemfile.lock
+  s_248e050e13e9bb::t_8f2ef302a64cec 637
+yarn.lock
+  s_248e050e13e9bb::t_4390858f219230 118-123,128-132,168-171,173,210-217,1967-1970,1972-1974,1976-1995,1997-1999,2001-2004,2006-2007,2014-2017,2019,2021-2024,2026-2027,2029-2032,2034-2037,2039-2042,2044-2046,2048-2051,2760-2763,2798-2802,3052-3055,3125-3128,5411,5955-5958,6133-6136,6822-6825,6827-6831
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47144cb1270ecf27e1173e97fcecc3e35c599a7d",
+  "prompts": {},
+  "sessions": {
+    "s_248e050e13e9bb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a4c149dc-ff96-4827-a0af-b11e0f3b281e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Yunus Andreasson <yunus@edenmind.com>"
+    }
+  }
+}

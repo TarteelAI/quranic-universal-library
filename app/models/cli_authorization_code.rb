@@ -60,10 +60,11 @@ class CliAuthorizationCode < ApplicationRecord
     client_name || 'QUL CLI'
   end
 
-  # Saves the code; returns it, which is not kept.
+  # Saves the code; returns it, which is not kept. The user's row lock keeps concurrent consents within
+  # HOURLY_LIMIT.
   def issue!
     code = SecureRandom.urlsafe_base64(32)
-    update!(code_digest: CliToken.digest(code), expires_at: TTL.from_now)
+    user.with_lock { update!(code_digest: CliToken.digest(code), expires_at: TTL.from_now) }
     code
   end
 

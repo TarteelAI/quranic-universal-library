@@ -5,9 +5,10 @@ module Cli
   # groups. `qul auth login` opens it with the parameters of a CliAuthorizationCode: redirect_uri (its
   # loopback listener), state, code_challenge, code_challenge_method=S256 and client_name, or
   # mode=manual in place of redirect_uri and state. A signed-out visitor signs in first and comes back.
-  # Allowing (POST) issues a one-time code: redirected to the listener with the state, or in manual mode
-  # shown on the page to paste. Denying sends error=access_denied to the listener. A request whose
-  # parameters are not valid shows why and never leaves the site.
+  # Allowing (POST decision=allow) issues a one-time code: redirected to the listener with the state, or
+  # in manual mode shown on the page to paste. Denying (decision=deny) sends error=access_denied to the
+  # listener, even past the hourly limit. A request whose parameters are not valid shows why and never
+  # leaves the site; any other decision is a 400.
   class AuthorizationsController < InertiaController
     rate_limit to: 10, within: 1.minute, only: :create, store: RateLimits::STORE,
                by: -> { current_user&.id || request.remote_ip }, with: -> { head :too_many_requests }
@@ -19,9 +20,11 @@ module Cli
     end
 
     def create
+      return head :bad_request unless ['allow', 'deny'].include?(params[:decision])
+
       code = authorization
+      return deny(code) if params[:decision] == 'deny'
       return render_page(code) if code.errors.any?
-      return leave(code, error: 'access_denied') if params[:decision] == 'deny'
 
       issued = code.issue!
       code.manual? ? render_page(code, issued:) : leave(code, code: issued)
@@ -46,6 +49,14 @@ module Cli
         code_challenge: query[:code_challenge].to_s, code_challenge_method: query[:code_challenge_method].to_s,
         client_name: query[:client_name].presence,
       ).tap(&:validate)
+    end
+
+    # A denial issues no code, so the hourly limit does not hold it back; an invalid redirect_uri or
+    # challenge still does.
+    def deny(code)
+      return render_page(code) if code.errors.any? { |error| error.type != :hourly_limit }
+
+      leave(code, error: 'access_denied')
     end
 
     # To the CLI's listener, which the code's validation proved is a loopback address; home in manual mode.

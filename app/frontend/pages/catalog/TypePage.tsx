@@ -1,9 +1,9 @@
 import { Link, router, usePage } from '@inertiajs/react'
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { ArrowDownUpIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
-import { EmptyState } from '@/components/qul/catalog'
+import { EmptyState, FilterChip } from '@/components/qul/catalog'
 import { NavAnchor } from '@/components/qul/nav'
 import { RequestCard } from '@/components/qul/request-dialog'
 import { SearchInput } from '@/components/qul/chrome'
@@ -32,6 +32,18 @@ import type {
 
 const SEARCH_PROPS = ['resources', 'search']
 const TYPING_DEBOUNCE_MS = 300
+// A filter with this many values or fewer over the whole type shows them as pills, which with
+// "All" still fit one row on a desktop and a short swipe on a phone; a longer list (languages) is
+// a dropdown. The count is the type's, not the search's, so typing never swaps one for the other.
+const PILL_LIMIT = 6
+// 44 px tall on a phone, the chip's own size from sm.
+const PILL_SIZE = 'h-11 px-4 sm:h-8 sm:px-3'
+const ALL_OF: Record<CatalogTypeFilter['key'], string> = {
+  language: 'All languages',
+  script: 'All scripts',
+  format: 'All formats',
+  granularity: 'All granularities',
+}
 
 type FilterValues = Partial<Record<CatalogTypeFilter['key'], string | null>>
 type SearchState = Pick<CatalogTypeSearch, 'q' | 'sort' | 'page'> & { values: FilterValues }
@@ -245,39 +257,46 @@ function TypeSearch({ type, search, sorts }: { type: CatalogType; search: Catalo
     return () => window.clearTimeout(timer)
   })
 
+  const setFilter = (key: CatalogTypeFilter['key'], value: string | null) =>
+    apply({ values: { ...stateOf(search).values, [key]: value } })
+  const pills = search.filters.filter((filter) => filter.choices <= PILL_LIMIT)
+  const menus = search.filters.filter((filter) => filter.choices > PILL_LIMIT)
+
+  // A phone gets 44 px targets; a pointer on a wider screen gets the denser desktop sizes.
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-      <SearchInput
-        aria-label={`Search ${type.title.toLowerCase()}`}
-        placeholder="Search"
-        className="min-w-0 flex-1 basis-56"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {search.filters.map((filter) => (
-        <label key={filter.key} className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
-          {filter.label}
-          <Select
-            value={filter.value ?? ''}
-            onChange={(event) =>
-              apply({ values: { ...stateOf(search).values, [filter.key]: event.target.value || null } })
-            }
-            className="max-w-48"
-          >
-            <option value="">All</option>
-            {filter.options.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.name} ({option.count})
-              </option>
-            ))}
-          </Select>
-        </label>
-      ))}
-      <label className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
-        Sort
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          aria-label={`Search ${type.title.toLowerCase()}`}
+          placeholder="Search"
+          className="h-11 min-w-0 flex-1 basis-40 sm:h-9 sm:basis-56"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {menus.map((filter) => (
+          // Below sm a long list gets its own full-width row, under the search and the sort.
+          <div key={filter.key} className="grid max-sm:order-last max-sm:basis-full">
+            <Select
+              aria-label={filter.label}
+              value={filter.value ?? ''}
+              onChange={(event) => setFilter(filter.key, event.target.value || null)}
+              className="h-11 w-full sm:h-9 sm:max-w-56"
+            >
+              <option value="">{ALL_OF[filter.key]}</option>
+              {filter.options.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.name} ({option.count})
+                </option>
+              ))}
+            </Select>
+          </div>
+        ))}
         <Select
+          aria-label="Sort"
+          icon={ArrowDownUpIcon}
           value={search.sort}
           onChange={(event) => apply({ sort: event.target.value as CatalogTypeSearch['sort'] })}
+          className="h-11 field-sizing-content sm:h-9"
         >
           {sorts.map((sort) => (
             <option key={sort.key} value={sort.key}>
@@ -285,7 +304,36 @@ function TypeSearch({ type, search, sorts }: { type: CatalogType; search: Catalo
             </option>
           ))}
         </Select>
-      </label>
+      </div>
+      {pills.map((filter) => (
+        // On a phone a row too long for the screen scrolls sideways, edge to edge; wider, it wraps.
+        <div
+          key={filter.key}
+          role="group"
+          aria-labelledby={`filter-${filter.key}`}
+          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+        >
+          <span id={`filter-${filter.key}`} className="shrink-0 pe-1 text-sm text-muted-foreground sm:w-20">
+            {filter.label}
+          </span>
+          <FilterChip
+            option={{ key: '', label: 'All' }}
+            selected={!filter.value}
+            onClick={() => setFilter(filter.key, null)}
+            className={PILL_SIZE}
+          />
+          {filter.options.map((option) => (
+            <FilterChip
+              key={option.key}
+              option={{ key: option.key, label: option.name }}
+              count={option.count}
+              selected={filter.value === option.key}
+              onClick={() => setFilter(filter.key, filter.value === option.key ? null : option.key)}
+              className={PILL_SIZE}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

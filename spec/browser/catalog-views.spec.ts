@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expect as baseExpect, test } from './support/test'
 
@@ -29,7 +29,7 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Audio' })).toHaveCount(0)
   })
 
-  test('the list view survives a reload and Back, and a shared URL opens it', async ({ page }) => {
+  test('the list view survives a reload and Back, and a shared URL opens it', async ({ page }, testInfo) => {
     await page.goto('/resources?type=tafsir')
     await hydrated(page)
     const list = page.getByRole('button', { name: 'List view' })
@@ -37,6 +37,7 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(grid).toHaveAttribute('aria-pressed', 'true')
     const names = await cardNames(page)
 
+    if (testInfo.project.name === 'phone') expect((await list.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await list.click()
     await expect(page).toHaveURL(/\/resources\?type=tafsir&view=list$/)
     await expect(list).toHaveAttribute('aria-pressed', 'true')
@@ -72,11 +73,16 @@ test.describe('catalog views and type page search (002-11)', () => {
     await page.goto('/resources/recitation')
     await hydrated(page)
     await expect(page.getByRole('combobox', { name: 'Language' })).toHaveCount(0)
-    const granularity = page.getByRole('combobox', { name: 'Granularity' })
-    await expect(granularity.locator('option')).toContainText(['All', /^Ayah by ayah/, /^Surah by surah/])
+    // Two granularities: pills, not a dropdown.
+    const granularity = page.getByRole('group', { name: 'Granularity' })
+    await expect(granularity.getByRole('button')).toHaveText(['All', /^Ayah by ayah/, /^Surah by surah/])
+    await expect(granularity.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
 
-    await granularity.selectOption('1_ayah')
+    const ayah = granularity.getByRole('button', { name: /^Ayah by ayah/ })
+    await ayah.click()
     await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
+    await expect(ayah).toHaveAttribute('aria-pressed', 'true')
+    await expect(granularity.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false')
     await expect(page.locator('main article').first()).toBeVisible()
 
     const search = page.getByRole('searchbox', { name: 'Search recitations' })
@@ -95,6 +101,52 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(search).toHaveValue('')
     await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
     await expect(page.locator('main article').first()).toBeVisible()
+  })
+
+  test('a type page has a compact filter bar: pills for short lists, a dropdown for languages, an icon sort', async ({
+    page,
+  }, testInfo) => {
+    const phone = testInfo.project.name === 'phone'
+    // Every control of the bar is at least 44 px tall on a phone.
+    const tall = async (locator: Locator) => {
+      for (const box of await locator.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height)))
+        expect(box).toBeGreaterThanOrEqual(phone ? 44 : 32)
+    }
+
+    await page.goto('/resources/quran-script')
+    await hydrated(page)
+    await expect(page.getByText('Sort', { exact: true })).toHaveCount(0)
+    const sort = page.getByRole('combobox', { name: 'Sort' })
+    await expect(sort).toHaveValue('name')
+    const search = page.getByRole('searchbox', { name: 'Search quran scripts' })
+    // The sort shares the search's row.
+    const [searchBox, sortBox] = [(await search.boundingBox())!, (await sort.boundingBox())!]
+    expect(Math.abs(searchBox.y + searchBox.height / 2 - (sortBox.y + sortBox.height / 2))).toBeLessThan(8)
+    const script = page.getByRole('group', { name: 'Script' })
+    await expect(script.getByRole('button').first()).toHaveText('All')
+    await tall(page.locator('main [role=group] button'))
+    await tall(sort)
+    // A pill row never widens the page; on a phone it scrolls inside itself.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    )
+
+    await sort.selectOption('updated')
+    await expect(page).toHaveURL(/\/resources\/quran-script\?sort=updated$/)
+    await script.getByRole('button', { name: /^IndoPak/ }).click()
+    await expect(page).toHaveURL(/\/resources\/quran-script\?script=indopak&sort=updated$/)
+    await expect(script.getByRole('button', { name: /^IndoPak/ })).toHaveAttribute('aria-pressed', 'true')
+    await script.getByRole('button', { name: 'All' }).click()
+    await expect(page).toHaveURL(/\/resources\/quran-script\?sort=updated$/)
+
+    // Translations come in many languages: a dropdown that names its default.
+    await page.goto('/resources/translation')
+    await hydrated(page)
+    const language = page.getByRole('combobox', { name: 'Language' })
+    await expect(language.locator('option').first()).toHaveText('All languages')
+    expect(await language.locator('option').count()).toBeGreaterThan(7)
+    await expect(page.getByRole('group', { name: 'Language' })).toHaveCount(0)
+    await tall(language)
   })
 
   test("a type page's query, language and page survive a reload and Back", async ({ page }) => {

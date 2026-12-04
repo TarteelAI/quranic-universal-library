@@ -348,6 +348,8 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       languages = translations.filter_map { |resource| language_of(resource) }
       offered = inertia.props[:search][:filters].find { |filter| filter[:key] == 'language' }[:options]
       expect(offered.pluck(:key)).to match_array(languages.map(&:iso_code).uniq)
+      choices = languages.map(&:iso_code).uniq.size
+      expect(inertia.props[:search][:filters].first[:choices]).to eq(choices)
       expect(offered.find { |language| language[:key] == 'ur' }).to include(
         name: 'Urdu', count: languages.count { |language| language.iso_code == 'ur' },
       )
@@ -356,6 +358,13 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
 
       expect(inertia.props[:search][:filters].first).to include(key: 'language', value: 'ur')
       expect(inertia.props[:resources].pluck(:language)).to all(eq('Urdu'))
+
+      # A search that leaves fewer languages keeps the type's count, which picks the control.
+      get '/resources/translation', params: { q: 'urdu' }
+
+      language = inertia.props[:search][:filters].first
+      expect(language[:options].size).to be < choices
+      expect(language[:choices]).to eq(choices)
       expect(inertia.props[:search][:matches]).to eq(languages.count { |language| language.iso_code == 'ur' })
     end
 

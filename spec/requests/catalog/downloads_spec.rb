@@ -203,6 +203,15 @@ RSpec.describe 'File downloads', type: :request do
             get path_for.call(file), headers: { 'Authorization' => "bEaReR #{cli_token(user)}" }
             expect(response).to redirect_to(file.file.url)
             expect(file.user_downloads.sole).to have_attributes(user_id: user.id, download_count: 1)
+
+            get path_for.call(file), headers: { 'Authorization' => "Bearer   #{cli_token(user)}" }
+            expect(response).to redirect_to(file.file.url)
+            expect(file.user_downloads.find_by(user:).download_count).to eq(2)
+
+            get path_for.call(file), headers: { 'Authorization' => "BearerFoo #{cli_token(user)}" }
+            expect(response).to have_http_status(:found)
+            expect(response.headers).not_to have_key('WWW-Authenticate')
+            expect(file.user_downloads.find_by(user:).download_count).to eq(2)
           end
 
           it "blocks a restricted resource with JSON 403 for a normal user's token and an anonymous CLI, " \

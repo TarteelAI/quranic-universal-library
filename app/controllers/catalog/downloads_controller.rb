@@ -33,8 +33,9 @@ module Catalog
     end
 
     # The scheme is case-insensitive (RFC 9110), and a bare `Bearer` (an empty QUL_TOKEN, its
-    # trailing space stripped on the way) is still a Bearer request, answered with a 401.
-    BEARER = /\ABearer(?:\s+(.*))?\z/i
+    # trailing space stripped on the way) is still a Bearer request, answered with a 401. Only the
+    # scheme is matched, so the pattern cannot backtrack; the token is what follows it, stripped.
+    BEARER = /\ABearer(?:\s|\z)/i
 
     before_action do
       response.headers['X-Robots-Tag'] = 'noindex'
@@ -79,7 +80,7 @@ module Catalog
     end
 
     def authenticate_cli_token
-      token = request.authorization[BEARER, 1]&.strip
+      token = request.authorization.from(6).strip
       @cli_token = CliToken.authenticate(token) if token.present?
       return if @cli_token
 

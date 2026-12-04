@@ -299,11 +299,10 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
         )
       }
     }
-    ctx.stdout.write(
-      updates
-        ? `\n${updates} update${updates === 1 ? '' : 's'} available. Run \`qul update\` to download.\n`
-        : '\nEverything is up to date.\n',
-    )
+    const summary = []
+    if (updates) summary.push(`${updates} update${updates === 1 ? '' : 's'} available. Run \`qul update\` to download.`)
+    if (removed) summary.push(`${removed} resource${removed === 1 ? ' is' : 's are'} no longer published on QUL.`)
+    ctx.stdout.write(`\n${summary.length ? summary.join('\n') : 'Everything is up to date.'}\n`)
   }
   return exitCode && (updates || removed) ? 1 : 0
 }

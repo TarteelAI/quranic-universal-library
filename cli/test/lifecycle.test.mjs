@@ -177,3 +177,26 @@ test('QUL_TOKEN never follows a lockfile to another site unless QUL_BASE_URL nam
   const named = await runCli(['check'], { cwd, env: { QUL_TOKEN: 'qul_secret', QUL_BASE_URL: catalog.origin } })
   assert.equal(named.code, 0, named.stderr)
 })
+
+test('check and update report a resource that is no longer published, and keep its locked copy', async (t) => {
+  const { catalog, qul, read, lock, path } = await added(t)
+  const before = await read('qul.lock')
+  catalog.resources = catalog.resources.filter((r) => r.slug !== 'b')
+
+  const human = await qul('check', '--exit-code')
+  assert.equal(human.code, 1)
+  assert.match(human.stdout, /^b {2}no longer published$/m)
+  assert.match(human.stdout, /\n1 resource is no longer published on QUL\.\n$/)
+  assert.doesNotMatch(human.stdout, /Everything is up to date/)
+  const report = JSON.parse((await qul('check', '--json')).stdout)
+  assert.deepEqual([report.updates, report.removed], [0, 1])
+  assert.equal(report.resources.find((r) => r.slug === 'b').current, null)
+
+  const updated = await qul('update')
+  assert.equal(updated.code, 0, updated.stderr)
+  assert.match(updated.stderr, /warning: b is no longer published; keeping the locked copy\./)
+  assert.match(updated.stdout, /Nothing to update\./)
+  assert.equal(await read('qul.lock'), before)
+  assert.equal(await readFile(await path('b'), 'utf8'), 'b v1')
+  assert.equal((await lock()).resources.b.md5, md5('b v1'))
+})

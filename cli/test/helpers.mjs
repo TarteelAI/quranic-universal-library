@@ -37,9 +37,9 @@ async function readBody(request) {
 // A stand-in for the QUL site's CLI endpoints, as a signed-in user who allows every request:
 // /cli/authorize issues a code (redirecting to the loopback callback, or showing it in manual
 // mode), /api/cli/token checks PKCE and the redirect_uri, /api/cli/me and DELETE /api/cli/token
-// check the Bearer token. Extra routes ("GET /path" => handler) are tried first. Every request is
-// recorded with its headers and JSON body.
-export async function fakeQul(t, { routes = {}, users = {}, downloadMode = 'sign_in' } = {}) {
+// check the Bearer token. Extra routes ("GET /path" => handler) are tried first, then `handle`
+// (returns true when it answered). Every request is recorded with its headers and JSON body.
+export async function fakeQul(t, { routes = {}, handle, users = {}, downloadMode = 'sign_in' } = {}) {
   const qul = { requests: [], codes: new Map(), tokens: new Map(Object.entries(users)), issued: 0 }
   qul.origin = await listen(t, async (request, response) => {
     const url = new URL(request.url, qul.origin)
@@ -48,6 +48,7 @@ export async function fakeQul(t, { routes = {}, users = {}, downloadMode = 'sign
     const bearer = request.headers.authorization?.replace(/^Bearer /, '')
     const route = routes[`${request.method} ${url.pathname}`]
     if (route) return route(request, response, url)
+    if (handle?.(request, response, url, bearer)) return
 
     switch (`${request.method} ${url.pathname}`) {
       case 'GET /cli/authorize': {
@@ -138,10 +139,11 @@ class Capture extends Writable {
 }
 
 // Starts qul in-process against `env` alone (never the developer's own environment).
-export function startCli(argv, { env = {}, cwd, openUrl = () => {} } = {}) {
+export function startCli(argv, { env = {}, cwd, openUrl = () => {}, tty = false } = {}) {
   const stdout = new Capture()
   const stderr = new Capture()
   const stdin = new PassThrough()
+  stdin.isTTY = tty
   const exit = run(argv, { env: { QUL_NO_OPEN: '1', ...env }, cwd, stdin, stdout, stderr, openUrl })
   return { stdout, stderr, stdin, exit }
 }

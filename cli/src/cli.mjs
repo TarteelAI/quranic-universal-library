@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
 import { browserOpener, login, logout, status } from './auth.mjs'
 import { baseUrl } from './config.mjs'
+import { add, check, install, update } from './datasets.mjs'
 import { CliError } from './errors.mjs'
 import { CLIENT } from './http.mjs'
 import { search } from './search.mjs'
@@ -15,6 +16,17 @@ Usage:
   qul search [query] [--type <type>] [--language <code|name>] [--format <format>]
              [--script <madani|indopak|other>] [--json]
                                   Search the published catalog
+  qul add <slug|kit>... [--kit] [--format <format>] [--dir <dir>] [--extract] [--yes]
+                                  Download resources (and what they require) into <dir>
+                                  (default qul/), verify them and record them in qul.lock.
+                                  --kit: the names are starter kits. --extract: unpack ZIPs.
+                                  --yes: no confirmation prompt on a terminal
+  qul install [--force]           Restore the files listed in qul.lock that are missing or
+                                  changed locally (--force: download every file again)
+  qul check [--json] [--exit-code]
+                                  Compare qul.lock with QUL's current files and changelogs
+                                  (--exit-code: exit 1 when anything changed)
+  qul update [slug...]            Download newer files for qul.lock (all, or the slugs named)
 
 Environment:
   QUL_BASE_URL    QUL site (default https://qul.tarteel.ai)
@@ -35,6 +47,14 @@ const COMMANDS = {
     positionals: true,
     run: (ctx, { values, positionals }) => search(ctx, positionals.join(' '), values),
   },
+  add: {
+    options: { kit: boolean, format: string, dir: string, extract: boolean, yes: boolean },
+    positionals: true,
+    run: (ctx, { values, positionals }) => add(ctx, positionals, values),
+  },
+  install: { options: { force: boolean }, run: (ctx, { values }) => install(ctx, values) },
+  check: { options: { json: boolean, 'exit-code': boolean }, run: (ctx, { values }) => check(ctx, values) },
+  update: { positionals: true, run: (ctx, { positionals }) => update(ctx, positionals) },
 }
 
 function usageError(message) {
@@ -84,8 +104,7 @@ export async function run(argv, overrides = {}) {
       openUrl: overrides.openUrl ?? browserOpener(env, stdout),
       baseUrl: baseUrl(env),
     }
-    await command.run(ctx, args)
-    return 0
+    return (await command.run(ctx, args)) ?? 0
   } catch (error) {
     if (!(error instanceof CliError)) throw error
     stderr.write(`qul: ${error.message}\n`)

@@ -9,6 +9,10 @@ module Catalog
   # The resources come from the request's catalog (Catalog::Derived); their files, blobs and
   # licences are preloaded in a fixed number of queries, whatever the number of resources.
   class PublicApi
+    MANIFEST_VERSION = 1
+    # The changelog entries of a resource in the manifest, newest first.
+    RECENT_CHANGES = 5
+
     # What the answers are made of, as one value: shared caches keep an answer until it changes.
     # The catalog's fingerprint (Catalog::Derived), then from the CMS database the published files
     # with their blobs (not their download counters), the published changelog entries, the
@@ -83,6 +87,24 @@ module Catalog
         needs: GuidedSetup::NEEDS.values.map(&:to_h), languages: GuidedSetup.languages.map(&:to_h),
         formats: Taxonomy.formats.map { |format| { key: format.key, label: format.label } },
       }
+    end
+
+    # Every published resource keyed by slug, with what the CLI checks a lockfile against: its
+    # files with their blob facts, its status and replacement, what it requires and its latest
+    # changelog entries. One answer for every client; there is no generation time in it, so the
+    # same catalog gives the same body.
+    def manifest
+      changes = changes(published)
+      resources = published.to_h do |resource|
+        page = page(resource)
+        [resource.to_param, {
+          type: resource.resource_type, name: resource.catalog_name, status: resource.status,
+          superseded_by: resource.superseded_by&.to_param, restricted: resource.restrict_download?,
+          requires: links(page).fetch('requires', []), files: files(page),
+          changelog: changes.fetch(resource.resource_content_id, []).first(RECENT_CHANGES),
+        },]
+      end
+      { manifest_version: MANIFEST_VERSION, resources: }
     end
 
     private

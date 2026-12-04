@@ -57,8 +57,8 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       it 'answers every endpoint with shareable, cookie-free JSON and a 304 for a matching ETag' do
         sign_in create_account
 
-        ['/api/catalog/index.json', resource_path(resource), '/api/catalog/kits.json',
-         '/api/catalog/setup.json',].each do |path|
+        ['/api/catalog/index.json', resource_path(resource), '/api/catalog/kits.json', '/api/catalog/setup.json',
+         '/api/catalog/manifest.json',].each do |path|
           get path
 
           expect(response).to have_http_status(:ok), path
@@ -214,6 +214,88 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       expect(json[:platforms].first).to eq(key: 'web', label: 'Web', hint: 'JSON files', formats: ['json'])
       expect(json[:needs].pluck(:key)).to eq(GuidedSetup::NEEDS.keys)
       expect(json[:languages]).to include(include(key: 'en', name: 'English', count: be_positive))
+    end
+  end
+
+  describe 'GET /api/catalog/manifest.json' do
+    let(:manifest) { '/api/catalog/manifest.json' }
+
+    it 'keys every published resource by slug with its files, and gives restricted files no download URL' do
+      unpublished = create_download_resource(published: false)
+      restricted = create_download_resource(restricted: true)
+      create_download_file(restricted)
+      change = publish_change(resource, created_at: Time.utc(2026, 3, 4))
+
+      get manifest
+
+      expect(json[:manifest_version]).to eq(1)
+      resources = response.parsed_body['resources']
+      expect(resources.keys).to match_array(DownloadableResource.published.map(&:to_param))
+      expect(resources).not_to have_key(unpublished.to_param)
+      expect(resources[resource.to_param].deep_symbolize_keys).to eq(
+        type: 'tafsir', name: resource.catalog_name, status: resource.status, superseded_by: nil, restricted: false,
+        requires: [],
+        files: [{ id: file.id, name: 'spec.json', filename: 'spec.json.zip', format: 'json', file_type: 'json',
+                  md5: '73706563', byte_size: 1, updated_at: file.file.blob.created_at.utc.iso8601,
+                  download_url: "/resources/tafsir/#{resource.to_param}/download/#{file.id}", }],
+        changelog: [{ id: change.id, title: 'Fixed', excerpt: 'Fixed a word', date: '2026-03-04T00:00:00Z' }],
+      )
+      expect(resources[restricted.to_param]).to include('restricted' => true)
+      expect(resources[restricted.to_param]['files'].sole).not_to have_key('download_url')
+    end
+
+    it 'gives the latest changelog entries of each resource, newest first' do
+      ids = Array.new(7) { |day| publish_change(resource, created_at: Time.utc(2026, 1, day + 1)).id }
+
+      get manifest
+
+      expect(response.parsed_body.dig('resources', resource.to_param, 'changelog').pluck('id'))
+        .to eq(ids.reverse.first(Catalog::PublicApi::RECENT_CHANGES))
+    end
+
+    it 'gives the same body and ETag for the same catalog, with no generation time in it' do
+      get manifest
+      body = response.body
+      etag = response.headers['ETag']
+      Catalog::Derived.latest = nil
+
+      get manifest
+
+      expect(response.body).to eq(body)
+      expect(response.headers['ETag']).to eq(etag)
+    end
+
+    it 'keeps its ETag across downloads, and changes it and the entry for a new blob or a published entry' do
+      etag = etag_of(manifest)
+
+      file.update_columns(download_count: file.download_count + 5,
+                          anonymous_download_count: file.anonymous_download_count + 3,)
+      expect(etag_of(manifest)).to eq(etag)
+
+      attach_blob(file, checksum: 'bmV3')
+      replaced = etag_of(manifest)
+      expect(replaced).not_to eq(etag)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'files').sole)
+        .to include('md5' => '6e6577', 'byte_size' => 7, 'updated_at' => file.reload.file.blob.created_at.utc.iso8601)
+
+      change = publish_change(resource)
+      expect(etag_of(manifest)).not_to eq(replaced)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'changelog').first).to include('id' => change.id)
+    end
+
+    it 'runs the same number of queries whatever the number of published resources' do
+      get manifest # loads the code and the schema
+      Catalog::Derived.latest = nil
+      all = count_queries { get manifest }
+      expect(response.parsed_body['resources'].size).to be > 100
+
+      kept = DownloadableResource.published.order(:id).limit(3).pluck(:id)
+      DownloadableResource.published.where.not(id: kept).update_all(published: false)
+      few = count_queries { get manifest }
+
+      expect(response.parsed_body['resources'].size).to eq(3)
+      expect(all).to be_between(few - 2, few + 2)
+      expect(all).to be <= 25
     end
   end
 end

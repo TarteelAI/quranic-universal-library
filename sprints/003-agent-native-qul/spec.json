@@ -227,8 +227,22 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Deliberately omit `?slugs=` filtering on the server: QUL has a few hundred published resources (~50-120 KB JSON, ~20 KB gzipped), so one cache key gives every agent and CLI a Cloudflare edge hit while the CLI filters locally in memory."
+      "passes": true,
+      "notes": "Deliberately omit `?slugs=` filtering on the server: QUL has a few hundred published resources (~50-120 KB JSON, ~20 KB gzipped), so one cache key gives every agent and CLI a Cloudflare edge hit while the CLI filters locally in memory.",
+      "completedAt": "2026-12-04T05:19:23Z",
+      "handoff": {
+        "decisions": [
+          "GET /api/catalog/manifest.json is Api::CatalogController#manifest over Catalog::PublicApi#manifest, with the same freshness ETag, headers and preloads as 003-05; no query parameters are read, so there is one cache key.",
+          "Pinned schema for 003-08: {manifest_version: 1, resources: {<slug>: {type, name, status (stable|beta|legacy|superseded), superseded_by: slug|null, restricted: bool, requires: [slug] (published only), files: [File], changelog: [Change] (newest first, at most RECENT_CHANGES = 5)}}}. File and Change are the 003-05 shapes: File = {id, name, filename, format, file_type, md5: hex|null, byte_size, updated_at: blob.created_at UTC ISO-8601, download_url: '/resources/:type/:slug/download/:file_id' (key absent when restricted)}; Change = {id, title, excerpt, date: created_at UTC ISO-8601}.",
+          "A resource with no slug is keyed by its id (to_param), e.g. \"167\", and its download_url uses the id too (the download route accepts either). The CLI should treat the key as an opaque identifier.",
+          "The body holds no generation time: the only timestamps are blob created_at and changelog created_at, so the same catalog gives the same body and ETag (spec compares two bodies byte for byte across a recomputed catalog).",
+          "Restricted resources stay in the manifest with restricted: true and their files' md5/byte_size, without download_url."
+        ],
+        "concerns": [
+          "Size on the clone: 547 resources, 1,330 files, ~497 KB raw, ~82 KB gzipped (files are ~400 KB of it), well above the plan's ~50-120 KB raw estimate. It is one edge-cached fetch, so it was left uncompressed in shape; if it matters, dropping `name` and `format` from manifest files is the cheapest cut.",
+          "Evidence: spec/requests/api/catalog_spec.rb now 16 examples green (5 new for the manifest: keyed coverage, unpublished absent, restricted without download_url, changelog cap, identical body/ETag, ETag stable across download counters and rotated with the entry updated by a new blob and a published changelog, 19-query bound with 100+ or 3 resources), plus spec/requests/catalog/downloads_spec.rb, resource_pages_spec.rb and content/docs_markdown_spec.rb (123 examples total). RuboCop clean; typelizer:check clean. Not run against a live server or Cloudflare."
+        ]
+      }
     },
     {
       "id": "003-07",

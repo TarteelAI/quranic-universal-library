@@ -28,15 +28,10 @@ module V1
       def segments
         return @segments if defined?(@segments)
 
-        range = [
-          params[:from].to_i,
-          (params[:to] || params[:from].to_i + per_page).to_i
-        ] if lookahead.selects?(:from)
-
         list = finder.surah_segments(
           recitation: recitation.id,
           chapter: chapter_id,
-          ayah_range: range
+          ayah_range: requested_ayah_range
         ).includes(verse: :words).to_a
 
         @pagination = finder.pagination

@@ -36,3 +36,24 @@ The `qul-sprint-003` bind mount can briefly show a truncated copy of a file edit
 ### Browser runs from a worktree container — 003-11
 
 Rails in `qul-sprint-003` cannot reach a Vite dev server, and the one on host port 3036 may belong to another checkout. Build this worktree's assets with `RAILS_ENV=development node_modules/.bin/vite build` (into `public/vite-dev`), start Rails with `VITE_RUBY_AUTO_BUILD=false`, and start the SSR bundle in the container (`node public/vite-ssr/ssr.mjs`, port 13714) or `shell.spec.ts`'s server-rendered check fails. Then `QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser …`.
+
+### Validation runs on fresh scratch clones — 003-12
+
+A fresh `bin/snapshot-clones development` clone has no slugs and no apps rows: run the cutover's
+`bin/rails catalog:backfill` and `bin/rails apps:import` on it first, or `/api/catalog/kits.json`
+lists kits with no items and `apps.spec.ts` fails. When the host has no Ruby in the Gemfile range,
+Playwright needs `QUL_BROWSER_RAILS_RUNNER="docker exec -e QUL_CMS_CONTENT_DB_NAME=… -e
+QUL_QURAN_CONTENT_DB_NAME=… qul-sprint-003 bin/rails runner"`, or every spec with a Rails fixture
+fails in `beforeAll`. A development SSR process (`node public/vite-ssr/ssr.mjs`) in the same
+container holds port 13714, so RSpec's `SsrServer.with_ssr` specs fail with "Port 13714 is in use":
+stop it before RSpec. Give RSpec its own clone names (`QUL_CMS_CONTENT_TEST_DB_NAME`,
+`QUL_QURAN_CONTENT_TEST_DB_NAME`) when other checkouts share the Postgres server.
+
+### No linux/amd64 image build under OrbStack Rosetta — 003-12
+
+The image's Ubuntu 26.04 GNU tar fails every extract under OrbStack's Rosetta amd64 emulation
+(`tar: …: Cannot open: Function not implemented`), so `docker build --platform linux/amd64` stops
+at the Dockerfile's rvm Ruby step. Check first with
+`docker run --rm --platform linux/amd64 phusion/passenger-customizable:3.2.3 bash -c 'cd /tmp && mkdir a && echo hi > a/x && tar czf a.tgz a && mkdir b && tar xzf a.tgz -C b'`.
+The build needs native amd64 or QEMU (`orb config set rosetta false` restarts every container,
+the snapshot Postgres included, so it is the owner's call).

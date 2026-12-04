@@ -58,6 +58,7 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
     # Forgery protection is off in test; on, a controller could add an XSRF cookie, which Inertia
     # writes for a page or XHR request that has none.
     it 'writes no cookie for a visitor with a session, signed in or not' do
+      forgery_protection = ActionController::Base.allow_forgery_protection
       ActionController::Base.allow_forgery_protection = true
       get '/docs/tutorials.md', headers: html_page
       expect_markdown('tutorials')
@@ -76,7 +77,7 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
       get '/docs/tutorials.md'
       expect_markdown('tutorials')
     ensure
-      ActionController::Base.allow_forgery_protection = false
+      ActionController::Base.allow_forgery_protection = forgery_protection
     end
 
     # A remembered visitor whose session has gone would be signed in again (and the sign-in
@@ -149,6 +150,20 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
 
       get '/docs/timestamp', headers: markdown
       expect(controller).to be_a(CommunityController)
+    end
+
+    it 'reads q=0 in Accept as refusing that type' do
+      get '/docs/tutorials', headers: { 'Accept' => 'text/markdown, text/html;q=0' }
+      expect_markdown('tutorials')
+
+      get '/docs/tutorials', headers: { 'Accept' => 'text/markdown; q=0.5, text/html; q=0.0' }
+      expect_markdown('tutorials')
+
+      get '/docs/tutorials', headers: { 'Accept' => 'text/markdown;q=0' }
+      expect(controller).not_to be_a(Content::DocsMarkdownController)
+
+      get '/docs/tutorials', headers: { 'Accept' => 'text/markdown;q=0, text/plain' }
+      expect(controller).not_to be_a(Content::DocsMarkdownController)
     end
   end
 

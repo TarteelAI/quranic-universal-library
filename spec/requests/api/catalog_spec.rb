@@ -255,6 +255,23 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       expect(resources[restricted.to_param]['files'].sole).not_to have_key('download_url')
     end
 
+    it 'names a replacement only when it is published, as the index and the resource do' do
+      replacement = create_download_resource
+      draft = create_download_resource(published: false)
+      old = create_download_resource
+      override_catalog(resource, 'superseded-by' => replacement.to_param)
+      override_catalog(old, 'superseded-by' => draft.to_param)
+
+      get manifest
+      resources = json[:resources]
+      expect(resources[resource.to_param.to_sym]).to include(status: 'superseded', superseded_by: replacement.to_param)
+      expect(resources[old.to_param.to_sym]).to include(status: 'superseded', superseded_by: nil)
+      get '/api/catalog/index.json'
+      expect(json[:resources].find { |entry| entry[:slug] == old.to_param }).to include(superseded_by: nil)
+      get resource_path(old)
+      expect(json).to include(superseded_by: nil)
+    end
+
     it 'gives the latest changelog entries of each resource, newest first' do
       ids = Array.new(7) { |day| publish_change(resource, created_at: Time.utc(2026, 1, day + 1)).id }
 

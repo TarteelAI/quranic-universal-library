@@ -99,7 +99,7 @@ module Catalog
         page = page(resource)
         [resource.to_param, {
           type: resource.resource_type, name: resource.catalog_name, status: resource.status,
-          superseded_by: resource.superseded_by&.to_param, restricted: resource.restrict_download?,
+          superseded_by: superseded_by(resource), restricted: resource.restrict_download?,
           requires: links(page).fetch('requires', []), files: files(page),
           changelog: changes.fetch(resource.resource_content_id, []).first(RECENT_CHANGES),
         },]
@@ -133,11 +133,17 @@ module Catalog
         slug: resource.to_param, type: resource.resource_type, name: resource.catalog_name, summary: page.summary,
         languages: language ? [{ code: language.iso_code, name: language.name }] : [],
         granularity: resource.cardinality_type, script_family: resource.script_family,
-        rendering: resource.rendering, status: resource.status, superseded_by: resource.superseded_by&.to_param,
+        rendering: resource.rendering, status: resource.status, superseded_by: superseded_by(resource),
         formats: Taxonomy.formats_of(page.published_files.map(&:file_type)),
         requires: links.fetch('requires', []), pairs_with: links.fetch('pairs_with', []),
         licence: page.licence&.name, restricted: resource.restrict_download?, updated_on: page.updated_on&.iso8601,
       }
+    end
+
+    # The slug of the resource that replaces this one, when that one is published.
+    def superseded_by(resource)
+      replacement = resource.superseded_by
+      replacement.to_param if replacement&.published
     end
 
     def works_with(page)

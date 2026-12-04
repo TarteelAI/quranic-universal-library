@@ -2,10 +2,10 @@ import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { hostname } from 'node:os'
-import { createInterface } from 'node:readline/promises'
 import { forgetToken, resolveToken, saveToken, storedToken } from './config.mjs'
 import { CliError } from './errors.mjs'
 import { api, responseError } from './http.mjs'
+import { ask } from './prompt.mjs'
 
 // An authorization code lives 5 minutes on QUL; waiting longer for the browser is pointless.
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
@@ -125,13 +125,7 @@ function page(response, status, message) {
 async function manualCode(ctx, params) {
   const url = authorizeUrl(ctx, { ...params, mode: 'manual' })
   ctx.stderr.write(`Open this URL in any browser, sign in and allow access:\n\n  ${url}\n\n`)
-  const prompt = createInterface({ input: ctx.stdin, output: ctx.stderr, terminal: false })
-  let code
-  try {
-    code = (await prompt.question('Paste the code shown on the page: ')).trim()
-  } finally {
-    prompt.close()
-  }
+  const code = await ask(ctx, 'Paste the code shown on the page: ')
   if (!code) throw new CliError('No code was entered.')
   return { code }
 }

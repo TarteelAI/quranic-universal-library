@@ -95,6 +95,15 @@ test('auth login --manual exchanges a pasted code without binding a port', async
   assert.equal(JSON.parse(await readFile(credentials, 'utf8'))[qul.origin].access_token, 'qul_issued1')
 })
 
+test('auth login --manual fails cleanly when stdin ends before a code', async (t) => {
+  const { env } = await setup(t)
+  const cli = startCli(['auth', 'login', '--manual'], { env })
+  await cli.stderr.waitFor(/Paste the code/)
+  cli.stdin.end()
+  assert.equal(await cli.exit, 1)
+  assert.match(cli.stderr.text, /qul: No code was entered\./)
+})
+
 test('auth status uses QUL_TOKEN over the stored token', async (t) => {
   const { qul, env } = await setup(t, { users: { qul_fromenv: { name: 'Env User', email: 'e@example.com' } } })
   assert.equal((await runCli(['auth', 'status'], { env })).code, 1, 'nothing stored yet')

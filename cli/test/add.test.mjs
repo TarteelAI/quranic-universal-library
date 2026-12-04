@@ -229,6 +229,13 @@ test('add asks before downloading on a terminal unless --yes', async (t) => {
   assert.match(declined.stderr.text, /Nothing was added\./)
   assert.equal(downloads(catalog).length, 0)
 
+  const ended = startCli(['add', 'a'], { cwd, env, tty: true })
+  await ended.stderr.waitFor(/\[y\/N\] /)
+  ended.stdin.end()
+  assert.equal(await ended.exit, 1, 'stdin ending (Ctrl-D) declines')
+  assert.match(ended.stderr.text, /Nothing was added\./)
+  assert.equal(downloads(catalog).length, 0)
+
   const accepted = startCli(['add', 'a'], { cwd, env, tty: true })
   await accepted.stderr.waitFor(/\[y\/N\] /)
   accepted.stdin.write('y\n')

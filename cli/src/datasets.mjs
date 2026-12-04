@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
-import { createInterface } from 'node:readline/promises'
 import { dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path'
 import { baseUrl, resolveToken } from './config.mjs'
 import { download, fileBlob, matchesBlob, sameBlob } from './download.mjs'
 import { CliError } from './errors.mjs'
 import { getJson } from './http.mjs'
 import { LOCK_FILE, readLock, writeLock } from './lock.mjs'
+import { ask } from './prompt.mjs'
 import { extractZip, isZip } from './zip.mjs'
 
 // With no --format, the first of these a resource has, else its first file.
@@ -129,15 +129,6 @@ async function extract(ctx, slug, path, overwrite) {
   return true
 }
 
-async function confirm(ctx, question) {
-  const prompt = createInterface({ input: ctx.stdin, output: ctx.stderr, terminal: false })
-  try {
-    return /^y(es)?$/i.test((await prompt.question(`${question} [y/N] `)).trim())
-  } finally {
-    prompt.close()
-  }
-}
-
 export async function add(ctx, names, { kit = false, format, dir = 'qul', extract: unpack = false, yes = false }) {
   if (names.length === 0) throw new CliError('Name at least one resource slug or starter kit.', { exitCode: 2 })
   const existing = await readLock(ctx.cwd)
@@ -176,7 +167,7 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
   if (ctx.stdin.isTTY && !yes) {
     const total = plan.reduce((sum, { file }) => sum + file.byte_size, 0)
     const question = `Add ${plan.length} resource${plan.length === 1 ? '' : 's'} (${megabytes(total)}): ${slugs.join(', ')}?`
-    if (!(await confirm(ctx, question))) throw new CliError('Nothing was added.')
+    if (!/^y(es)?$/i.test(await ask(ctx, `${question} [y/N] `))) throw new CliError('Nothing was added.')
   }
 
   const auth = await resolveToken(ctx.env, ctx.baseUrl)

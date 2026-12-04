@@ -259,8 +259,29 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Use only Node built-ins (`node:http`, `node:crypto`, `node:fs/promises`, `node:path`, `node:os`, `node:readline/promises`, `node:zlib`, `node:test`, `node:assert/strict`, global `fetch`). Never auto-open a browser when `QUL_NO_OPEN=1` or non-TTY. Send `X-QUL-Client: qul-cli/<version>` header on requests so QUL's download route always recognizes CLI requests and returns JSON 401 when auth is required."
+      "passes": true,
+      "notes": "Use only Node built-ins (`node:http`, `node:crypto`, `node:fs/promises`, `node:path`, `node:os`, `node:readline/promises`, `node:zlib`, `node:test`, `node:assert/strict`, global `fetch`). Never auto-open a browser when `QUL_NO_OPEN=1` or non-TTY. Send `X-QUL-Client: qul-cli/<version>` header on requests so QUL's download route always recognizes CLI requests and returns JSON 401 when auth is required.",
+      "completedAt": "2026-12-04T15:52:17Z",
+      "handoff": {
+        "decisions": [
+          "Layout: cli/bin/qul.mjs (entry) -> cli/src/cli.mjs run(argv, overrides) returns the exit code; src/config.mjs (base URL, credentials), src/http.mjs (headers, fetch errors), src/auth.mjs, src/search.mjs, src/errors.mjs (CliError with exitCode). Every command takes ctx = {env, cwd, stdin, stdout, stderr, openUrl, baseUrl}; tests drive run() in-process with a fake QUL (cli/test/helpers.mjs fakeQul, which 003-08 should extend with routes) and never read the developer's environment.",
+          "Exit codes: 0 ok, 1 CliError (printed as `qul: <message>`, no stack), 2 usage error (unknown command/option). Unexpected errors are rethrown (stack, exit 1) so bugs stay visible.",
+          "Credentials: $QUL_CONFIG_DIR/credentials.json, else $XDG_CONFIG_HOME/qul, else ~/.config/qul. The file maps a site origin to {access_token, scope, expires_at}, so a stored token is only ever sent to the origin that issued it (a test proves a different QUL_BASE_URL gets no token). Written as a fresh 0600 file (flag wx) renamed over the old one, directory 0700; the last token removed deletes the file. QUL_TOKEN always wins over the stored token.",
+          "QUL_BASE_URL is reduced to its origin (http/https only); default https://qul.tarteel.ai. Every request sends Accept: application/json, User-Agent and X-QUL-Client: qul-cli/<package version>; Authorization only when a command passes a token (me, DELETE token; downloads in 003-08). The public index is fetched without a token.",
+          "auth login: PKCE S256 (32 random bytes base64url verifier), 16-byte state, listener on 127.0.0.1:0, redirect_uri http://127.0.0.1:<port>/callback, client_name `qul CLI on <hostname>` (<=100). The URL is always printed to stderr; the browser opens only when stdout is a TTY and QUL_NO_OPEN != 1. A mismatched state answers 400 and aborts the login without exchanging anything; error=access_denied aborts with a cancel message; the wait times out after 5 minutes (the code TTL). Callback responses send connection: close and the listener closes idle sockets so the process exits right after (subprocess test).",
+          "auth login --manual: authorize URL with mode=manual and no redirect_uri/state; the code is read from stdin with readline; the token exchange omits redirect_uri. No socket is bound (test mocks Server.prototype.listen and asserts 0 calls). Manual is only chosen by the flag, not auto-detected.",
+          "auth logout revokes and forgets only the stored token for this origin; a 401 from DELETE (already revoked) still forgets it, any other failure keeps it so logout can be retried. It never revokes QUL_TOKEN, and warns when QUL_TOKEN is still set. auth status exits 1 when not signed in or the token is rejected.",
+          "search [query]: every whitespace-separated query word must appear (case-insensitive substring) in slug, name, summary, type or language codes/names; --type, --format, --script match exactly (case-insensitive) against type, formats[], script_family; --language matches a language code or name. --json prints a JSON array of the full index entries (the 003-05 Entry shape, unmodified); human output is an aligned table slug/type/formats/language codes/name with (superseded by X; restricted) notes.",
+          "cli/package.json: name qul-cli, version 0.1.0, private: true (publishing is a human step), MIT like the repo, type module, bin qul, engines node >=24, files [bin, src], no dependencies. .prettierrc.json covers cli/**/* with the frontend style (no semicolons, single quotes, width 120); format:frontend does not check cli.",
+          "Gate wiring: bin/gate runs node --test cli/test/*.test.mjs right after the standalone Ruby tests; qul-next.yml runs it after setup-node and before yarn install, proving it needs no dependencies. .dockerignore excludes cli (the Dockerfile never referenced it). AGENTS.md quality-gate notes mention the new step."
+        ],
+        "concerns": [
+          "Evidence: node --test cli/test/*.test.mjs, 16 tests green from the repo root and from cli/ (npm test): auth (8: loopback + 0600 file, state mismatch, denial, manual without listen, QUL_TOKEN precedence, logout revoke + delete, revoked token, origin scoping), search (4), package/help/usage (3), subprocess login exit (1). bash -n bin/gate and a YAML parse of qul-next.yml pass. bin/gate itself and CI were not run (driver's job / after push).",
+          "Not run against a real Rails server or a real browser: the fake server mirrors the 003-03 contract. The live flow belongs to 003-12. Browser opening (open/xdg-open/rundll32) is untested by design; it is skipped when not on a TTY.",
+          "credentials.json write is not locked: two concurrent logins to different origins could drop one entry (last rename wins)."
+        ]
+      },
+      "filesChanged": 17
     },
     {
       "id": "003-08",

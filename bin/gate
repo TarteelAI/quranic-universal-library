@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 echo "== Standalone tests (test/, no bundler, no database)"
 ruby -Itest -e 'Dir["test/**/*_test.rb"].sort.each { |f| require File.expand_path(f) }'
 
+echo "== qul CLI (cli/, Node built-ins only, no install)"
+node --test cli/test/*.test.mjs
+
 echo "== RuboCop (Ruby files changed against origin/main)"
 git diff -z --name-only --diff-filter=d "$(git merge-base origin/main HEAD)" -- '*.rb' '*.rake' |
   xargs -0 -r bundle exec rubocop --force-exclusion

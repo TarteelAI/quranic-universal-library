@@ -1,16 +1,15 @@
-import { createInterface } from 'node:readline/promises'
+import { createInterface } from 'node:readline'
 
-// One trimmed line from stdin, or '' when stdin ends first (EOF, Ctrl-D): readline's question()
-// alone never settles once its input closes.
+// One trimmed line from stdin: the first line, or what stdin held when it ended without a newline
+// (a pipe, Ctrl-D), or '' when it ended empty.
 export async function ask(ctx, question) {
-  const prompt = createInterface({ input: ctx.stdin, output: ctx.stderr, terminal: false })
-  const closed = new AbortController()
-  prompt.once('close', () => closed.abort())
+  const prompt = createInterface({ input: ctx.stdin, terminal: false })
   try {
-    return (await prompt.question(question, { signal: closed.signal })).trim()
-  } catch (error) {
-    if (error.name === 'AbortError') return ''
-    throw error
+    ctx.stderr.write(question)
+    return await new Promise((resolve) => {
+      prompt.once('line', (line) => resolve(line.trim()))
+      prompt.once('close', () => resolve(''))
+    })
   } finally {
     prompt.close()
   }

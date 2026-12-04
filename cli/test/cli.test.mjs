@@ -23,15 +23,17 @@ test('qul --help runs under node with no install step', async () => {
 })
 
 test('usage errors exit 2', async () => {
-  const unknown = await runCli(['frobnicate'])
-  assert.equal(unknown.code, 2)
-  assert.match(unknown.stderr, /Unknown command: frobnicate/)
+  for (const name of ['frobnicate', 'toString', 'constructor', '__proto__']) {
+    const unknown = await runCli([name])
+    assert.equal(unknown.code, 2, name)
+    assert.match(unknown.stderr, new RegExp(`Unknown command: ${name}`))
+  }
   const option = await runCli(['auth', 'status', '--json'])
   assert.equal(option.code, 2)
   assert.match(option.stderr, /Unknown option '--json'/)
 })
 
-test('qul auth login exits as soon as the browser callback is answered', async (t) => {
+test('qul auth login exits as soon as the browser callback is answered', { timeout: 5000 }, async (t) => {
   const qul = await fakeQul(t)
   const env = { PATH: process.env.PATH, QUL_BASE_URL: qul.origin, QUL_CONFIG_DIR: await tempDir(t) }
   const child = spawn(process.execPath, [bin, 'auth', 'login'], { env, stdio: ['ignore', 'pipe', 'pipe'] })

@@ -78,10 +78,10 @@ function fileJson(resource, f) {
 // A QUL site with a catalog, and a storage server on another origin that QUL's download route
 // redirects to (or, for `sameOrigin` files, a path on QUL itself). `resources` are
 // { slug, type, files, requires, status, superseded_by, restricted, licence, changelog }.
-// `freeze()` pins the manifest as an edge cache would; `corrupt` makes storage flip a byte and
-// `storageStatus` makes it fail with that status.
+// `freeze()` pins the manifest as an edge cache would; `corrupt` makes storage flip a byte,
+// `storageStatus` makes it fail with that status and `omitHeaders` drops those download headers.
 export async function fakeCatalog(t, { resources, kits = [], downloadMode = 'public', users } = {}) {
-  const catalog = { resources, kits, frozen: null, corrupt: false, storageRequests: [] }
+  const catalog = { resources, kits, frozen: null, corrupt: false, storageRequests: [], omitHeaders: [] }
   const find = (id) => {
     for (const resource of catalog.resources) {
       const f = resource.files.find((candidate) => candidate.id === id)
@@ -159,10 +159,11 @@ export async function fakeCatalog(t, { resources, kits = [], downloadMode = 'pub
       const headers = {
         location: f.sameOrigin ? `/blobs/${f.id}` : `${catalog.storage}/blobs/${f.id}?signature=abc`,
         'x-qul-file-byte-size': String(f.bytes.length),
-        // Rails sends created_at in the app's zone, not always UTC.
-        'x-qul-file-updated-at': new Date(f.updated_at).toISOString().replace('Z', '+00:00'),
+        // Rails sends created_at in the app's zone, not always UTC: here +03:00, the same instant.
+        'x-qul-file-updated-at': new Date(Date.parse(f.updated_at) + 3 * 3600_000).toISOString().replace('Z', '+03:00'),
       }
       if (!f.legacy) headers['x-qul-file-md5'] = md5(f.bytes)
+      for (const name of catalog.omitHeaders) delete headers[name]
       response.writeHead(302, headers).end()
       return true
     },

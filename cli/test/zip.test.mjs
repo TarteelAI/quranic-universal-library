@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { extractZip } from '../src/zip.mjs'
+import { extractZip, isZip } from '../src/zip.mjs'
 import { zip } from './catalog.mjs'
 import { tempDir } from './helpers.mjs'
 
@@ -61,4 +61,48 @@ test('rejects symbolic links, unsupported methods and corrupt data', async (t) =
   await assert.rejects(extractZip(flipped, dir), /CRC-32/)
   await assert.rejects(extractZip(Buffer.from('not a zip at all, just text'), dir), /no ZIP end of central directory/)
   assert.deepEqual(await readdir(dir), [])
+})
+
+test('never writes through a symbolic link already in the destination', async (t) => {
+  const dir = await tempDir(t)
+  const outside = join(dir, 'outside')
+  const out = join(dir, 'out')
+  await mkdir(outside)
+  await mkdir(out)
+  await writeFile(join(outside, 'quran.json'), 'safe')
+  await symlink(join(outside, 'quran.json'), join(out, 'quran.json'))
+  await symlink(outside, join(out, 'docs'))
+  await symlink(outside, join(dir, 'linked'))
+
+  await assert.rejects(extractZip(zip([{ name: 'quran.json', data: 'pwned' }]), out), /quran\.json is a symbolic link/)
+  await assert.rejects(extractZip(zip([{ name: 'docs/quran.json', data: 'pwned' }]), out), /docs is a symbolic link/)
+  await assert.rejects(extractZip(zip([{ name: 'docs/new.txt', data: 'pwned' }]), out), /docs is a symbolic link/)
+  await assert.rejects(extractZip(zip([{ name: 'new.txt', data: 'pwned' }]), join(dir, 'linked')), /is a symbolic link/)
+  assert.equal(await readFile(join(outside, 'quran.json'), 'utf8'), 'safe')
+  assert.deepEqual(await readdir(outside), ['quran.json'])
+})
+
+test('caps the entries and the uncompressed size before inflating anything', async (t) => {
+  const dir = await tempDir(t)
+  const two = zip([
+    { name: 'a.txt', data: 'a' },
+    { name: 'b.txt', data: 'b' },
+  ])
+  await assert.rejects(extractZip(two, dir, { maxEntries: 1 }), /more than 1 entries/)
+  await assert.rejects(
+    extractZip(zip([{ name: 'a.txt', data: 'x'.repeat(100) }]), dir, { maxTotalSize: 99 }),
+    /more than 99 bytes/,
+  )
+  // One byte that claims to expand to 4 GiB: refused by the default cap, never inflated.
+  const bomb = zip([{ name: 'a', data: 'x', method: 0 }])
+  bomb.writeUInt32LE(0xffffffff, bomb.length - 22 - 47 + 24)
+  await assert.rejects(extractZip(bomb, dir), /more than 1073741824 bytes/)
+  assert.deepEqual(await readdir(dir), [])
+})
+
+test('an empty archive is a ZIP with nothing to extract', async (t) => {
+  const empty = zip([])
+  assert.equal(empty.length, 22)
+  assert.ok(isZip(empty))
+  assert.equal(await extractZip(empty, await tempDir(t)), 0)
 })

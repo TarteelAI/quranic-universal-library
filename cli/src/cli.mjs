@@ -64,7 +64,7 @@ function usageError(message) {
 function parse(argv) {
   const [first, second] = argv
   const name = first === 'auth' ? `auth ${second ?? ''}`.trim() : first
-  const command = COMMANDS[name]
+  const command = Object.hasOwn(COMMANDS, name) && COMMANDS[name]
   if (!command) throw usageError(name ? `Unknown command: ${name}` : 'Missing command.')
   try {
     const args = parseArgs({

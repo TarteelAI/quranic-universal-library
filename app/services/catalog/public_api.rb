@@ -19,8 +19,8 @@ module Catalog
     # permissions and the licences, then the deployed build (Previews::Card.build).
     def self.freshness
       files = <<~SQL.squish
-        SELECT md5(string_agg(format('%s/%s/%s/%s/%s/%s/%s/%s/%s', f.id, f.downloadable_resource_id, f.name,
-          f.file_type, f.position, b.id, b.checksum, b.byte_size, b.created_at), ',' ORDER BY f.id, b.id))
+        SELECT md5(string_agg(format('%s/%s/%s/%s/%s/%s/%s/%s/%s/%s', f.id, f.downloadable_resource_id, f.name,
+          f.file_type, f.position, b.id, b.filename, b.checksum, b.byte_size, b.created_at), ',' ORDER BY f.id, b.id))
         FROM downloadable_files f
         JOIN active_storage_attachments a ON a.record_type = 'DownloadableFile' AND a.record_id = f.id
           AND a.name = 'file'

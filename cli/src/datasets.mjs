@@ -192,15 +192,19 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
       ctx.stdout.write(`${slug}: downloaded ${file.format} (${megabytes(blob.byte_size)}) to ${local_path}\n`)
     }
     const extracted = unpack || Boolean(locked?.extracted) ? await extract(ctx, slug, target, true) : false
-    lock.resources[slug] = {
-      type: resources[slug].type,
-      format: file.format,
-      file_type: file.file_type,
-      file_id: file.id,
-      ...blob,
-      local_path,
-      extracted,
-      licence: licences[slug] ?? null,
+    // Spread, not assignment, so a slug such as __proto__ stays a key.
+    lock.resources = {
+      ...lock.resources,
+      [slug]: {
+        type: resources[slug].type,
+        format: file.format,
+        file_type: file.file_type,
+        file_id: file.id,
+        ...blob,
+        local_path,
+        extracted,
+        licence: licences[slug] ?? null,
+      },
     }
     await writeLock(ctx.cwd, lock)
   }
@@ -248,16 +252,19 @@ export async function install(ctx, { force = false }) {
 }
 
 // One lockfile entry against the manifest: up_to_date, updated (another blob or file of the
-// locked format) or removed (no longer published), with changelog entries newer than the lock.
+// locked format), restricted (still published, but not downloadable with qul) or removed (no
+// longer published), with changelog entries newer than the lock.
 function compare(slug, entry, resources) {
   const resource = resources[slug]
   const files = resource?.files.filter((file) => file.download_url) ?? []
   const file = files.find((f) => f.id === entry.file_id) ?? files.find((f) => f.format === entry.format)
-  const status = !file
-    ? 'removed'
-    : file.id === entry.file_id && sameBlob(blobOf(file), entry)
-      ? 'up_to_date'
-      : 'updated'
+  const status = resource?.restricted
+    ? 'restricted'
+    : !file
+      ? 'removed'
+      : file.id === entry.file_id && sameBlob(blobOf(file), entry)
+        ? 'up_to_date'
+        : 'updated'
   return {
     slug,
     status,
@@ -270,7 +277,8 @@ function compare(slug, entry, resources) {
   }
 }
 
-// Returns 1 under --exit-code when something is updated or removed, like `git diff --exit-code`.
+// Returns 1 under --exit-code when something is updated, restricted or removed, like
+// `git diff --exit-code`.
 export async function check(ctx, { json = false, 'exit-code': exitCode = false }) {
   const lock = await requireLock(ctx)
   ctx = forLock(ctx, lock)
@@ -280,9 +288,10 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
     .map((slug) => compare(slug, lock.resources[slug], resources))
   const updates = report.filter((r) => r.status === 'updated').length
   const removed = report.filter((r) => r.status === 'removed').length
+  const restricted = report.filter((r) => r.status === 'restricted').length
 
   if (json) {
-    const body = { updates, removed, resources: report.map(({ file, ...row }) => row) }
+    const body = { updates, removed, restricted, resources: report.map(({ file, ...row }) => row) }
     ctx.stdout.write(`${JSON.stringify(body, null, 2)}\n`)
   } else {
     const width = Math.max(...report.map((r) => r.slug.length))
@@ -290,6 +299,7 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
       const state = {
         up_to_date: 'up to date',
         updated: `update available (${row.locked.updated_at.slice(0, 10)} → ${row.current?.updated_at.slice(0, 10)})`,
+        restricted: 'restricted on QUL (cannot be downloaded with qul)',
         removed: 'no longer published',
       }[row.status]
       const superseded = row.superseded ? `; superseded${row.superseded_by ? ` by ${row.superseded_by}` : ''}` : ''
@@ -302,10 +312,11 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
     }
     const summary = []
     if (updates) summary.push(`${updates} update${updates === 1 ? '' : 's'} available. Run \`qul update\` to download.`)
+    if (restricted) summary.push(`${restricted} resource${restricted === 1 ? ' is' : 's are'} now restricted on QUL.`)
     if (removed) summary.push(`${removed} resource${removed === 1 ? ' is' : 's are'} no longer published on QUL.`)
     ctx.stdout.write(`\n${summary.length ? summary.join('\n') : 'Everything is up to date.'}\n`)
   }
-  return exitCode && (updates || removed) ? 1 : 0
+  return exitCode && (updates || restricted || removed) ? 1 : 0
 }
 
 export async function update(ctx, slugs) {
@@ -320,6 +331,7 @@ export async function update(ctx, slugs) {
     const entry = lock.resources[slug]
     const row = compare(slug, entry, resources)
     if (row.superseded) warn(ctx, `${slug} is superseded${row.superseded_by ? ` by ${row.superseded_by}` : ''}.`)
+    if (row.status === 'restricted') warn(ctx, `${slug} is now restricted on QUL; keeping the locked copy.`)
     if (row.status === 'removed') warn(ctx, `${slug} is no longer published; keeping the locked copy.`)
     if (row.status !== 'updated') continue
     const target = resolve(ctx.cwd, entry.local_path)

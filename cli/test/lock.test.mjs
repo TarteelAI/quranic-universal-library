@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { readLock, serializeLock, validateLock, writeLock } from '../src/lock.mjs'
@@ -45,8 +45,18 @@ test('invalid lockfiles are rejected with the field at fault', async (t) => {
     'https://qul.tarteel.ai/',
     'https://qul.tarteel.ai/x',
     'ftp://qul.tarteel.ai',
+    'http://qul.tarteel.ai',
+    'http://128.0.0.1',
   ]) {
-    assert.throws(() => validateLock({ ...base, qul_base_url }), /qul_base_url must be an http\(s\) origin/)
+    assert.throws(() => validateLock({ ...base, qul_base_url }), /qul_base_url must be an https origin/)
+  }
+  for (const qul_base_url of [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://127.1.2.3',
+    'http://[::1]:3000',
+  ]) {
+    assert.doesNotThrow(() => validateLock({ ...base, qul_base_url }), qul_base_url)
   }
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, md5: 5 } } }), /resources\.a\.md5 must be/)
   assert.throws(() => validateLock({ ...base, resources: { a: { ...entry, extracted: 'yes' } } }), /extracted/)
@@ -74,4 +84,19 @@ test('invalid lockfiles are rejected with the field at fault', async (t) => {
   const dir = await tempDir(t)
   await writeFile(join(dir, 'qul.lock'), '{ not json')
   await assert.rejects(readLock(dir), /qul\.lock is not valid JSON/)
+})
+
+test('a slug named __proto__ is written and read back as a slug', async (t) => {
+  const dir = await tempDir(t)
+  const resources = JSON.parse(`{"__proto__": ${JSON.stringify(entry)}}`)
+  await writeLock(dir, { version: 1, qul_base_url: 'https://qul.tarteel.ai', resources })
+  assert.deepEqual(Object.keys((await readLock(dir)).resources), ['__proto__'])
+})
+
+test('a failed write leaves the old lockfile and no temporary file', async (t) => {
+  const dir = await tempDir(t)
+  await mkdir(join(dir, 'qul.lock'))
+  const lock = { version: 1, qul_base_url: 'https://qul.tarteel.ai', resources: { a: entry } }
+  await assert.rejects(writeLock(dir, lock))
+  assert.deepEqual(await readdir(dir), ['qul.lock'])
 })

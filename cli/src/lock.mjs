@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isSecure } from './config.mjs'
 import { CliError } from './errors.mjs'
 
 export const LOCK_FILE = 'qul.lock'
@@ -26,7 +27,7 @@ function typeOf(value) {
 
 function isOrigin(value) {
   const url = typeof value === 'string' && URL.parse(value)
-  return Boolean(url) && (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value
+  return Boolean(url) && isSecure(url) && url.origin === value
 }
 
 // A project-relative POSIX path that names a file below the project, on any OS: no drive letter,
@@ -41,7 +42,7 @@ export function validateLock(lock) {
   }
   if (typeOf(lock) !== 'object' || Array.isArray(lock)) fail('it is not a JSON object')
   if (lock.version !== 1) fail(`version is ${JSON.stringify(lock.version)}, expected 1`)
-  if (!isOrigin(lock.qul_base_url)) fail('qul_base_url must be an http(s) origin')
+  if (!isOrigin(lock.qul_base_url)) fail('qul_base_url must be an https origin (http only for localhost)')
   if (typeOf(lock.resources) !== 'object' || Array.isArray(lock.resources)) fail('resources is not an object')
   for (const [slug, entry] of Object.entries(lock.resources)) {
     if (typeOf(entry) !== 'object') fail(`resources.${slug} is not an object`)
@@ -71,7 +72,8 @@ export async function readLock(dir) {
 }
 
 export function serializeLock(lock) {
-  const resources = {}
+  // No prototype, so a slug such as __proto__ is a key like any other.
+  const resources = Object.create(null)
   for (const slug of Object.keys(lock.resources).sort()) {
     const entry = lock.resources[slug]
     resources[slug] = Object.fromEntries(Object.keys(FIELDS).map((field) => [field, entry[field]]))
@@ -84,6 +86,11 @@ export async function writeLock(dir, lock) {
   const text = serializeLock(validateLock(lock))
   const path = join(dir, LOCK_FILE)
   const tmp = `${path}.${randomBytes(6).toString('hex')}.tmp`
-  await writeFile(tmp, text, { flag: 'wx' })
-  await rename(tmp, path)
+  try {
+    await writeFile(tmp, text, { flag: 'wx' })
+    await rename(tmp, path)
+  } catch (error) {
+    await rm(tmp, { force: true })
+    throw error
+  }
 }

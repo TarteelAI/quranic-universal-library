@@ -40,7 +40,7 @@ async function readBody(request) {
 // check the Bearer token. Extra routes ("GET /path" => handler) are tried first, then `handle`
 // (returns true when it answered). Every request is recorded with its headers and JSON body.
 export async function fakeQul(t, { routes = {}, handle, users = {}, downloadMode = 'sign_in' } = {}) {
-  const qul = { requests: [], codes: new Map(), tokens: new Map(Object.entries(users)), issued: 0 }
+  const qul = { requests: [], codes: new Map(), tokens: new Map(Object.entries(users)), issued: 0, codesIssued: 0 }
   qul.origin = await listen(t, async (request, response) => {
     const url = new URL(request.url, qul.origin)
     const body = request.method === 'POST' ? await readBody(request) : undefined
@@ -52,7 +52,7 @@ export async function fakeQul(t, { routes = {}, handle, users = {}, downloadMode
 
     switch (`${request.method} ${url.pathname}`) {
       case 'GET /cli/authorize': {
-        const code = `code-${qul.codes.size + 1}`
+        const code = `code-${++qul.codesIssued}`
         const redirectUri = url.searchParams.get('redirect_uri')
         qul.codes.set(code, { challenge: url.searchParams.get('code_challenge'), redirectUri })
         if (url.searchParams.get('mode') === 'manual') {

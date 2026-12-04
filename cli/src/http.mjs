@@ -34,7 +34,17 @@ export function api(ctx, path, { method = 'GET', token, json } = {}) {
 export async function getJson(ctx, path) {
   const response = await api(ctx, path)
   if (!response.ok) throw await responseError(response)
-  return response.json()
+  return readJson(response)
+}
+
+// A successful response's JSON body. A proxy or captive portal answering HTML gets a CLI error.
+export async function readJson(response) {
+  try {
+    return await response.json()
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error
+    throw new CliError(`${response.url} did not answer with JSON.`)
+  }
 }
 
 // QUL's JSON errors are { error, error_description }; anything else is named by its status.

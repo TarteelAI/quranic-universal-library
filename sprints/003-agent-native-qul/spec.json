@@ -343,8 +343,24 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Root `/docs/` is gitignored (sprint 001 lessons.md), so store `SKILL.md` in `config/agent/SKILL.md`. Intentionally omit a site-root `/AGENTS.md` route to avoid confusion with the repository's own contributor `AGENTS.md`; `/llms.txt` + `/skill/SKILL.md` is the canonical discovery surface. Keep `/api/v1` untouched and describe policies neutrally without referencing live-site weaknesses."
+      "passes": true,
+      "notes": "Root `/docs/` is gitignored (sprint 001 lessons.md), so store `SKILL.md` in `config/agent/SKILL.md`. Intentionally omit a site-root `/AGENTS.md` route to avoid confusion with the repository's own contributor `AGENTS.md`; `/llms.txt` + `/skill/SKILL.md` is the canonical discovery surface. Keep `/api/v1` untouched and describe policies neutrally without referencing live-site weaknesses.",
+      "completedAt": "2026-12-04T17:08:47Z",
+      "handoff": {
+        "decisions": [
+          "Content::AgentController < EdgeCachedController serves GET /llms.txt (text/plain, built by Content::LlmsTxt.render(request.base_url)) and GET /skill/SKILL.md (text/markdown, config/agent/SKILL.md read per request); unnamed routes beside the catalog JSON above every page-group constraint. ETag is the body, so editing SKILL.md, docs.yml, kits.yml or Taxonomy rotates it.",
+          "llms.txt links are absolute from request.base_url (so dev/staging describe themselves); SKILL.md is static and names https://qul.tarteel.ai paths, with QUL_BASE_URL as the override. llms.txt is mode-independent (does not read DownloadMode) so a mode flip never leaves a stale cached claim; it says downloads may need an account and that 401 JSON names the steps.",
+          "Docs pages are listed per docs.yml category, child pages titled after their parent (Tutorials: Recitation); contribute-code/contribute-data go under the llms.txt Optional section. /cli/authorize is named as plain code, not a link (without query params it is an error page).",
+          "SKILL.md frontmatter is {name: qul, description}. It tells agents to clone the repo and run node <clone>/cli/bin/qul.mjs, since the CLI package is private (npm publishing is a human step). It points revocation at the QUL profile page, which 003-10 builds.",
+          "The spec derives truth from the CLI source instead of a copy: command/flag map parsed from HELP in cli/src/cli.mjs, env vars from its Environment block, lock fields/types from FIELDS in cli/src/lock.mjs; every qul command and every help flag must appear in SKILL.md code, and no unknown flag may. Route check uses Rails.application.routes.recognize_path on every /api, /docs, /cli, /skill path in llms.txt, SKILL.md and api.md (placeholders filled; /api/v1 excluded as it is named only as the API not to call), and docs paths must have a Markdown file. Mutating a flag or a catalog path in SKILL.md turns it red.",
+          "api.md keeps the Coming soon notice, the planned /api/v1 and Follow Along sections; adds Download-First Workflow, Catalog JSON, The qul CLI (Signing in), Coding Agents. docs.yml api badge stays Coming soon (docs_spec asserts it); only its description changed. robots.txt needed no change; the existing robots example now also asserts /llms.txt, /skill/SKILL.md and /api/catalog/* are allowed."
+        ],
+        "concerns": [
+          "Evidence: spec/requests/content/agent_spec.rb 10 examples (headers/304/no cookie signed in, page_groups [] and all on), plus docs_spec, docs_markdown_spec and catalog/downloads_spec (102 examples, SSR headings parity for /docs/api included) green; RuboCop clean on changed Ruby files. Not checked against a running server or Cloudflare; bin/gate not run (driver).",
+          "The api.md CLI link points at tree/main/cli, which exists only once the sprint merges to main. The Cloudflare cache rule (owner step) should cover /llms.txt and /skill/SKILL.md with the catalog JSON."
+        ]
+      },
+      "filesChanged": 8
     },
     {
       "id": "003-10",

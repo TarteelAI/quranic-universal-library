@@ -32,6 +32,9 @@ Rails.application.routes.draw do
   get '/api/catalog/kits.json', to: 'api/catalog#kits', format: false
   get '/api/catalog/setup.json', to: 'api/catalog#setup', format: false
   get '/api/catalog/manifest.json', to: 'api/catalog#manifest', format: false
+  # Discovery for coding agents, whatever QUL_PAGE_GROUPS says (Content::AgentController).
+  get '/llms.txt', to: 'content/agent#llms_txt', format: false
+  get '/skill/SKILL.md', to: 'content/agent#skill', format: false
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages

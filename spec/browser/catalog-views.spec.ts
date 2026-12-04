@@ -29,7 +29,7 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Audio' })).toHaveCount(0)
   })
 
-  test('the list view survives a reload and Back, and a shared URL opens it', async ({ page }) => {
+  test('the list view survives a reload and Back, and a shared URL opens it', async ({ page }, testInfo) => {
     await page.goto('/resources?type=tafsir')
     await hydrated(page)
     const list = page.getByRole('button', { name: 'List view' })
@@ -37,6 +37,7 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(grid).toHaveAttribute('aria-pressed', 'true')
     const names = await cardNames(page)
 
+    if (testInfo.project.name === 'phone') expect((await list.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await list.click()
     await expect(page).toHaveURL(/\/resources\?type=tafsir&view=list$/)
     await expect(list).toHaveAttribute('aria-pressed', 'true')

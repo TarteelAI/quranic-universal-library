@@ -394,7 +394,7 @@ export default function CatalogPage({
             <div
               role="group"
               aria-label="View"
-              className="ms-auto flex rounded-lg border bg-card p-0.5 shadow-xs lg:ms-0"
+              className="ms-auto flex rounded-lg border bg-card shadow-xs sm:p-0.5 lg:ms-0"
             >
               {VIEWS.map(({ key, label, icon: Icon }) => (
                 <button
@@ -404,7 +404,7 @@ export default function CatalogPage({
                   aria-pressed={filters.view === key}
                   onClick={() => search({ ...filters, view: key }, { preserveScroll: true })}
                   className={cn(
-                    'flex size-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:size-8',
+                    'flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:size-8',
                     filters.view === key && 'bg-secondary text-foreground',
                   )}
                 >

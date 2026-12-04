@@ -53,6 +53,8 @@ describe('catalog/CatalogPage', () => {
 
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' }).value).toBe('sahih')
     expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' }).value).toBe('name')
+    // The sort is named for assistive technology; on screen it has an icon, not a label.
+    expect(screen.queryByText('Sort')).toBeNull()
     const rail = within(screen.getByRole('complementary', { name: 'Filters' }))
     for (const name of [/^Madani/, /^IndoPak/, /^JSON/])
       expect(rail.getByRole('checkbox', { name }).getAttribute('aria-checked')).toBe('true')

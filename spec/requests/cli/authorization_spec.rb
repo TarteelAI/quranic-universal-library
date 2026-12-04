@@ -154,6 +154,15 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       expect(response).to redirect_to('/')
     end
 
+    it 'refuses a consent without a known decision, and issues no code' do
+      [{}, { decision: '' }, { decision: 'yes' }, { decision: 'ALLOW' }].each do |params|
+        expect { post authorize_path, params: }.not_to change(CliAuthorizationCode, :count)
+
+        expect(response).to have_http_status(:bad_request), params.inspect
+        expect(response.headers).not_to have_key('Location')
+      end
+    end
+
     it 'never leaves the site for a callback that is not a loopback address' do
       ['https://evil.test/callback', 'http://127.0.0.1:53682@evil.test/callback', 'http://localhost/callback',
        '',].each do |uri|
@@ -195,6 +204,9 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
 
       expect { allow_cli }.not_to change(CliAuthorizationCode, :count)
       expect(response).to have_http_status(:too_many_requests)
+
+      expect { post authorize_path, params: { decision: 'deny' } }.not_to change(CliAuthorizationCode, :count)
+      expect(response).to redirect_to("#{callback}?error=access_denied&state=spec-state")
     end
 
     it 'refuses a code when a concurrent consent takes the hour\'s last one' do
@@ -309,6 +321,14 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       expect_oauth_error(:unauthorized, 'invalid_token')
 
       CliToken.where(user:).update_all(expires_at: 1.second.ago)
+      api(:get, '/api/cli/me', token)
+      expect_oauth_error(:unauthorized, 'invalid_token')
+    end
+
+    it 'answer 401 for the token of a locked user' do
+      token
+      user.lock_access!(send_instructions: false)
+
       api(:get, '/api/cli/me', token)
       expect_oauth_error(:unauthorized, 'invalid_token')
     end

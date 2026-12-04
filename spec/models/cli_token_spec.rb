@@ -60,6 +60,13 @@ RSpec.describe CliToken do
       expect(described_class.authenticate(token)).to be_nil
     end
 
+    it 'rejects the token of a locked user' do
+      user.lock_access!(send_instructions: false)
+
+      expect(described_class.authenticate(token)).to be_nil
+      expect(record.reload.last_used_at).to be_nil
+    end
+
     it 'accepts a token without an expiry' do
       record.update!(expires_at: nil)
 

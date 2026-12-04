@@ -28,6 +28,10 @@ module Catalog
 
     RATE_LIMIT = Integer(ENV.fetch('QUL_DOWNLOAD_RATE_LIMIT', 60))
 
+    # The scheme is case-insensitive (RFC 9110), and a bare `Bearer` (an empty QUL_TOKEN, its
+    # trailing space stripped on the way) is still a Bearer request, answered with a 401.
+    BEARER = /\ABearer(?:\s+(.*))?\z/i
+
     before_action do
       response.headers['X-Robots-Tag'] = 'noindex'
       request.session_options[:skip] = true if bearer_token? || !user_signed_in?
@@ -67,11 +71,12 @@ module Catalog
     end
 
     def bearer_token?
-      request.authorization.to_s.match?(ActionController::HttpAuthentication::Token::TOKEN_REGEX)
+      BEARER.match?(request.authorization.to_s)
     end
 
     def authenticate_cli_token
-      @cli_token = authenticate_with_http_token { |token, _options| CliToken.authenticate(token) }
+      token = request.authorization[BEARER, 1]&.strip
+      @cli_token = CliToken.authenticate(token) if token.present?
       return if @cli_token
 
       response.headers['WWW-Authenticate'] = 'Bearer realm="QUL", error="invalid_token"'

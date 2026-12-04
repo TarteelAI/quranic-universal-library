@@ -188,6 +188,23 @@ RSpec.describe 'File downloads', type: :request do
             expect(file.reload.total_download_count).to eq(0)
           end
 
+          it 'reads the Bearer scheme in any case, and answers a bare or lowercase unknown one with JSON 401' do
+            sign_in create_account(role: :admin)
+
+            ['Bearer', 'Bearer ', "bearer #{CliToken::PREFIX}#{SecureRandom.base58(40)}"].each do |header|
+              get path_for.call(file), headers: { 'Authorization' => header }
+              expect(response).to have_http_status(:unauthorized)
+              expect(response.parsed_body).to include('error' => 'invalid_token')
+              expect(response.headers['Set-Cookie']).to be_blank
+            end
+            expect(file.reload.total_download_count).to eq(0)
+
+            user = create_account
+            get path_for.call(file), headers: { 'Authorization' => "bEaReR #{cli_token(user)}" }
+            expect(response).to redirect_to(file.file.url)
+            expect(file.user_downloads.sole).to have_attributes(user_id: user.id, download_count: 1)
+          end
+
           it "blocks a restricted resource with JSON 403 for a normal user's token and an anonymous CLI, " \
              "and sends an admin's token to the file" do
             restricted = create_download_file(create_download_resource(restricted: true))

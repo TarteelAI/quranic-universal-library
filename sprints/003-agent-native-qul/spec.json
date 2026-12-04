@@ -410,8 +410,21 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Follow AGENTS.md browser test conventions (`spec/browser/support/test.ts`, no `page.route`). For `/cli/authorize` loopback testing inside Playwright, bind an ephemeral local `127.0.0.1:0` server in the test or verify both `mode=manual` copyable code and loopback redirect target cleanly."
+      "passes": true,
+      "notes": "Follow AGENTS.md browser test conventions (`spec/browser/support/test.ts`, no `page.route`). For `/cli/authorize` loopback testing inside Playwright, bind an ephemeral local `127.0.0.1:0` server in the test or verify both `mode=manual` copyable code and loopback redirect target cleanly.",
+      "completedAt": "2026-12-04T17:30:12Z",
+      "handoff": {
+        "decisions": [
+          "spec/browser/agent-native.spec.ts drives the real flows with no stubs (provenance: real backend on every test). CLI sign-in: the test binds its own node:http listener on 127.0.0.1:0, builds the authorize URL like qul auth login (PKCE S256 computed in Node, random state, a unique client_name per test), signs in through Devise from the redirect, clicks Authorize and asserts the browser lands on the loopback with the same state; the code is then exchanged at POST /api/cli/token and /api/cli/me names the token. Cancel asserts exactly {error: access_denied, state} at the listener.",
+          "Token management: a mode=manual login shows the code on the page, the test exchanges it, finds its row on /profile/edit by the unique client name (prefix shown, full token absent), clicks Revoke, sees the toast and the row disappear, and /api/cli/me with that token is then 401. Every token a test creates is revoked (loopback test via DELETE /api/cli/token), so reruns do not pile up toward CliToken::ACTIVE_LIMIT; each run issues 2 codes per width, well under the hourly limit.",
+          "Agent card: the resource and restricted resource are picked at runtime from /api/catalog/index.json (the development clone uses id slugs, so no hard-coded slug); the test checks zero horizontal overflow, the card inside the viewport, the clipboard text of both copy buttons (with the page origin), the absence of the card and of any qul add text on a restricted page, the kit page (madani-reader) and /start (prompt only), and that /skill/SKILL.md answers 200 from the same origin."
+        ],
+        "concerns": [
+          "Evidence: QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser spec/browser/agent-native.spec.ts spec/browser/docs.spec.ts spec/browser/shell.spec.ts: 43 passed, 7 skipped (the specs' own one-width skips), 0 failed, at desktop 1280 and Pixel 7; agent-native 12/12 real backend. Rails ran in qul-sprint-003 on development clones with all page groups, VITE_RUBY_AUTO_BUILD=false and this worktree's assets built into public/vite-dev (the Vite on host 3036 belonged to another checkout, and the container cannot reach it), plus the SSR bundle started in the container (node public/vite-ssr/ssr.mjs), which shell.spec's server-rendered check needs. Both were stopped afterwards.",
+          "Rate limits are per user: running this spec many times within a minute (10 consents a minute) or an hour (30 codes) against the same server would fail with 429 until the window passes."
+        ]
+      },
+      "filesChanged": 1
     },
     {
       "id": "003-12",

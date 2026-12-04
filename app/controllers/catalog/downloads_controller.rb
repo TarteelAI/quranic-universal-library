@@ -26,7 +26,11 @@ module Catalog
   class DownloadsController < ApplicationController
     include ActiveStorage::SetCurrent
 
-    RATE_LIMIT = Integer(ENV.fetch('QUL_DOWNLOAD_RATE_LIMIT', 60))
+    # Base 10, so a leading zero is not octal; a blank value is the default, and 0 or less (which
+    # would refuse every download) fails the boot.
+    RATE_LIMIT = Integer(ENV['QUL_DOWNLOAD_RATE_LIMIT'].presence || '60', 10).tap do |limit|
+      raise ArgumentError, "QUL_DOWNLOAD_RATE_LIMIT must be positive, not #{limit}" unless limit.positive?
+    end
 
     # The scheme is case-insensitive (RFC 9110), and a bare `Bearer` (an empty QUL_TOKEN, its
     # trailing space stripped on the way) is still a Bearer request, answered with a 401.

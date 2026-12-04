@@ -27,7 +27,7 @@ Public, read-only, cached at the edge and readable from any origin. Links inside
 | `GET /api/catalog/kits.json` | Starter kits: curated resources for one kind of app |
 | `GET /api/catalog/setup.json` | The guided setup questions and what each answer maps to |
 
-Every docs page is also available as Markdown at `/docs/{page}.md`, for example [`/docs/tutorials.md`](tutorials.md).
+Every docs page is also available as Markdown at `/docs/{page}.md`, for example [`/docs/tutorials.md`](/docs/tutorials.md).
 
 ## The qul CLI
 

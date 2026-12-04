@@ -82,7 +82,6 @@ categories:
     description: Download QUL data from code and coding agents with the catalog JSON, the qul CLI and the agent skill. A REST API is in design.
     icon: api
     accent: amber
-    badge: Coming soon
     pages:
       - slug: api
         title: Overview

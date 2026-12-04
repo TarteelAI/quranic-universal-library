@@ -8,7 +8,8 @@ import { expect, test } from './support/test'
 
 // The qul CLI's sign-in page (/cli/authorize) with a real loopback listener, the CLI tokens on
 // /profile/edit, and the "Use with an AI agent" card on resource, kit and setup pages. Needs the
-// fake accounts (bin/rails dev:fake_accounts) and the `account` page group on the server.
+// fake accounts (bin/rails dev:fake_accounts) and the `account`, `catalog` and `start` page groups
+// on the server.
 
 const READER = { email: 'reader@example.test', password: 'fake-account-password' }
 const KIT = 'madani-reader'
@@ -63,6 +64,11 @@ async function exchange(request: APIRequestContext, data: Record<string, string>
 const me = (request: APIRequestContext, token: string) =>
   request.get('/api/cli/me', { headers: { Authorization: `Bearer ${token}` } })
 
+// Revokes a token the test minted, so a failed run leaves no active token on the shared account.
+async function revoke(request: APIRequestContext, token: string | undefined) {
+  if (token) await request.delete('/api/cli/token', { headers: { Authorization: `Bearer ${token}` } })
+}
+
 test.describe('qul auth login in the browser', () => {
   test('a signed-out CLI login signs in, comes back to the consent and sends the code to the loopback', async ({
     page,
@@ -73,6 +79,7 @@ test.describe('qul auth login in the browser', () => {
     const { verifier, query } = pkce(name)
     const state = randomBytes(16).toString('base64url')
     const params = new URLSearchParams({ ...query, redirect_uri: listener.redirectUri, state })
+    let token: string | undefined
 
     try {
       await page.goto(`/cli/authorize?${params}`)
@@ -92,14 +99,14 @@ test.describe('qul auth login in the browser', () => {
       await expect(page.getByText('Signed in. Back to the terminal.')).toBeVisible()
       expect(sent.get('state')).toBe(state)
 
-      const token = await exchange(request, {
+      token = await exchange(request, {
         code: sent.get('code')!,
         code_verifier: verifier,
         redirect_uri: listener.redirectUri,
       })
       expect((await (await me(request, token)).json()).token.name).toBe(name)
-      await request.delete('/api/cli/token', { headers: { Authorization: `Bearer ${token}` } })
     } finally {
+      await revoke(request, token)
       await listener.close()
     }
   })
@@ -143,21 +150,25 @@ test.describe('CLI tokens on the account settings', () => {
     const code = (await page.locator('code').filter({ hasNotText: 'qul' }).first().innerText()).trim()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
     const token = await exchange(request, { code, code_verifier: verifier })
-    expect((await me(request, token)).status()).toBe(200)
+    try {
+      expect((await me(request, token)).status()).toBe(200)
 
-    await page.goto('/profile/edit')
-    const tokens = page.getByRole('list', { name: 'Active CLI tokens' })
-    const row = tokens.getByRole('listitem').filter({ hasText: name })
-    await expect(row).toContainText(token.slice(0, 12))
-    await expect(row).toContainText('Created')
-    await expect(row).not.toContainText(token)
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
-    await hydrated(page)
+      await page.goto('/profile/edit')
+      const tokens = page.getByRole('list', { name: 'Active CLI tokens' })
+      const row = tokens.getByRole('listitem').filter({ hasText: name })
+      await expect(row).toContainText(token.slice(0, 12))
+      await expect(row).toContainText('Created')
+      await expect(row).not.toContainText(token)
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+      await hydrated(page)
 
-    await row.getByRole('button', { name: `Revoke ${name}` }).click()
-    await expect(page.getByRole('region', { name: /^Notifications/ }).getByText(`Revoked ${name}.`)).toBeVisible()
-    await expect(tokens.getByRole('listitem').filter({ hasText: name })).toHaveCount(0)
-    expect((await me(request, token)).status()).toBe(401)
+      await row.getByRole('button', { name: `Revoke ${name}` }).click()
+      await expect(page.getByRole('region', { name: /^Notifications/ }).getByText(`Revoked ${name}.`)).toBeVisible()
+      await expect(tokens.getByRole('listitem').filter({ hasText: name })).toHaveCount(0)
+      expect((await me(request, token)).status()).toBe(401)
+    } finally {
+      await revoke(request, token)
+    }
   })
 })
 

@@ -3,8 +3,8 @@
 module Content
   # The site's /llms.txt (https://llmstxt.org): what QUL is, how an app should use it (download the
   # files and ship them, not call a live API), and links to the agent skill, the catalog JSON, the
-  # starter kits and every docs page as raw Markdown. Built from config/docs.yml, config/kits.yml and
-  # Catalog::Taxonomy, so it follows them without an edit here.
+  # starter kits, and every docs page and resource guide as raw Markdown. Built from config/docs.yml,
+  # config/kits.yml and Catalog::Taxonomy, so it follows them without an edit here.
   module LlmsTxt
     # The docs categories for contributors to QUL itself, listed under Optional.
     CONTRIBUTOR_CATEGORIES = ['contribute-code', 'contribute-data'].freeze
@@ -80,6 +80,7 @@ module Content
       categories = DocsManifest.categories
       main, optional = categories.partition { |category| CONTRIBUTOR_CATEGORIES.exclude?(category.slug) }
       sections = main.map { |category| docs_section("Docs: #{category.title}", [category], base_url) }
+      sections << guides(base_url)
       sections << docs_section('Optional', optional, base_url)
       sections.join("\n")
     end
@@ -93,6 +94,14 @@ module Content
       "## #{heading}\n\n#{lines.join("\n")}\n"
     end
 
+    # The resource guide of each type, the guide_url of its resources in the catalog JSON.
+    def self.guides(base_url)
+      lines = Catalog::Taxonomy::GUIDES.map do |type, key|
+        "- [#{Catalog::Taxonomy.type(type).title} guide](#{base_url}/docs/#{key}.md)"
+      end
+      "## Docs: Resource guides\n\n#{lines.join("\n")}\n"
+    end
+
     # Each page with its title, a child's after its parent's ("Tutorials: Recitation").
     def self.titled(pages, parent = nil)
       pages.flat_map do |page|
@@ -101,6 +110,6 @@ module Content
       end
     end
 
-    private_class_method :intro, :skill, :catalog, :types, :kits, :cli, :docs, :docs_section, :titled
+    private_class_method :intro, :skill, :catalog, :types, :kits, :cli, :docs, :docs_section, :guides, :titled
   end
 end

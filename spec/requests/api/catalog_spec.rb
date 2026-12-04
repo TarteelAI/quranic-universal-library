@@ -1,0 +1,220 @@
+# frozen_string_literal: true
+
+# rubocop:disable Naming/VariableNumber -- md5 is a field of the JSON
+
+require 'clone_helper'
+require_relative '../../support/download_files'
+
+# The public catalog JSON (/api/catalog/*.json, Api::CatalogController): the published catalog,
+# one resource, the starter kits and the guided setup, the same for every visitor and kept by
+# shared caches. Resources and files made here come from spec/support/download_files.rb.
+RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
+  include DownloadFiles
+  include Devise::Test::IntegrationHelpers
+
+  let(:resource) { create_download_resource }
+  let!(:file) { create_download_file(resource) }
+
+  def resource_path(resource, type: resource.resource_type)
+    "/api/catalog/resources/#{type}/#{resource.to_param}.json"
+  end
+
+  def json
+    response.parsed_body.deep_symbolize_keys
+  end
+
+  # SQL statements a block sends to either database, without schema and transaction queries.
+  def count_queries(&)
+    count = 0
+    counter = lambda do |*, payload|
+      count += 1 unless payload[:cached] || ['SCHEMA', 'TRANSACTION'].include?(payload[:name])
+    end
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
+    count
+  end
+
+  def etag_of(path)
+    get path
+    expect(response).to have_http_status(:ok)
+    response.headers['ETag']
+  end
+
+  def attach_blob(file, checksum:)
+    file.file.attach(
+      ActiveStorage::Blob.create!(key: "spec-downloads/#{SecureRandom.hex}", filename: 'spec.json.zip',
+                                  content_type: 'application/zip', byte_size: 7, checksum: checksum,
+                                  service_name: 'qul_exports', metadata: { identified: true, analyzed: true },),
+    )
+  end
+
+  def publish_change(resource, **)
+    ChangeLog.create!(resource_content_id: resource.resource_content_id, user: create_account, title: 'Fixed',
+                      text: '<p>Fixed</p>', excerpt: 'Fixed a word', published: true, **,)
+  end
+
+  [[], ['catalog', 'content', 'start']].each do |groups|
+    describe "with QUL_PAGE_GROUPS=#{groups.join(',').presence || '(none)'}", page_groups: groups do
+      it 'answers every endpoint with shareable, cookie-free JSON and a 304 for a matching ETag' do
+        sign_in create_account
+
+        ['/api/catalog/index.json', resource_path(resource), '/api/catalog/kits.json',
+         '/api/catalog/setup.json',].each do |path|
+          get path
+
+          expect(response).to have_http_status(:ok), path
+          expect(response.media_type).to eq('application/json')
+          headers = response.headers.to_h
+          expect(headers).to include('cache-control' => include('public', 's-maxage=86400',
+                                                                'stale-while-revalidate=86400',),
+                                     'etag' => be_present, 'access-control-allow-origin' => '*',)
+          expect(headers).not_to have_key('set-cookie'), path
+
+          get path, headers: { 'If-None-Match' => headers['etag'] }
+          expect(response).to have_http_status(:not_modified), path
+          expect(response.headers['Set-Cookie']).to be_nil
+        end
+      end
+    end
+  end
+
+  describe 'GET /api/catalog/index.json' do
+    it 'lists every published resource of all 14 types, and no unpublished one' do
+      unpublished = create_download_resource(published: false)
+      restricted = create_download_resource(restricted: true)
+
+      get '/api/catalog/index.json'
+
+      resources = json[:resources]
+      expect(resources.pluck(:slug)).to match_array(DownloadableResource.published.map(&:to_param))
+      expect(resources.pluck(:type).uniq).to match_array(DownloadableResource::RESOURCE_TYPES)
+      expect(resources.pluck(:slug)).not_to include(unpublished.to_param)
+      expect(resources.find { |entry| entry[:slug] == restricted.to_param }).to include(restricted: true)
+      expect(resources.find { |entry| entry[:slug] == resource.to_param }).to eq(
+        slug: resource.to_param, type: 'tafsir', name: resource.catalog_name, summary: resource.summary,
+        languages: [{ code: resource.resource_content.language.iso_code,
+                      name: resource.resource_content.language.name, }],
+        granularity: '1_ayah', script_family: resource.script_family, rendering: resource.rendering,
+        status: resource.status, superseded_by: nil, formats: ['json'], requires: [], pairs_with: [],
+        licence: nil, restricted: false, updated_on: file.file.blob.created_at.to_date.iso8601,
+      )
+    end
+
+    it 'runs the same number of queries whatever the number of published resources' do
+      get '/api/catalog/index.json' # loads the code and the schema
+      Catalog::Derived.latest = nil
+      all = count_queries { get '/api/catalog/index.json' }
+      expect(json[:resources].size).to be > 100
+
+      kept = DownloadableResource.published.order(:id).limit(3).pluck(:id)
+      DownloadableResource.published.where.not(id: kept).update_all(published: false)
+      few = count_queries { get '/api/catalog/index.json' }
+
+      expect(json[:resources].size).to eq(3)
+      expect(all).to be_between(few - 2, few + 2)
+      expect(all).to be <= 25
+    end
+  end
+
+  describe 'GET /api/catalog/resources/:type/:slug.json' do
+    it "gives the resource's files with their blob facts, download URL, format doc, guide and changelog" do
+      older = publish_change(resource, title: 'First', created_at: Time.utc(2026, 1, 2))
+      newer = publish_change(resource, created_at: Time.utc(2026, 3, 4, 5, 6, 7))
+      publish_change(resource, published: false)
+      blob = file.file.blob
+
+      get resource_path(resource)
+
+      expect(json).to include(slug: resource.to_param, type: 'tafsir', restricted: false, restriction: nil,
+                              licence: nil, works_with: [], guide_url: '/docs/resource-tafsirs.md',
+                              page_url: "/resources/tafsir/#{resource.to_param}",)
+      expect(json[:files]).to eq(
+        [{ id: file.id, name: 'spec.json', filename: 'spec.json.zip', format: 'json', file_type: 'json',
+           md5: '73706563', byte_size: 1, updated_at: blob.created_at.utc.iso8601,
+           download_url: "/resources/tafsir/#{resource.to_param}/download/#{file.id}", }],
+      )
+      expect(json[:format_doc][:schemas].first).to include(name: 'SQLite columns')
+      expect(json[:format_doc][:sample]).to include(label: 'JSON', code: start_with('{'))
+      expect(json[:changelog]).to eq(
+        [{ id: newer.id, title: 'Fixed', excerpt: 'Fixed a word', date: '2026-03-04T05:06:07Z' },
+         { id: older.id, title: 'First', excerpt: 'Fixed a word', date: '2026-01-02T00:00:00Z' },],
+      )
+    end
+
+    it 'gives a nil md5 for a blob without a checksum' do
+      file.file.blob.update_columns(checksum: '')
+
+      get resource_path(resource)
+
+      expect(json[:files].first).to include(md5: nil)
+    end
+
+    it 'gives a restricted resource its files without a download URL' do
+      restricted = create_download_resource(restricted: true)
+      create_download_file(restricted)
+
+      get resource_path(restricted)
+
+      expect(json).to include(restricted: true, restriction: be_present)
+      expect(json[:files].size).to eq(1)
+      expect(json[:files].first).not_to have_key(:download_url)
+    end
+
+    it 'is a JSON 404 for an unpublished resource, a wrong type, an id URL and an unknown slug' do
+      unpublished = create_download_resource(published: false)
+
+      [resource_path(unpublished), resource_path(resource, type: 'translation'),
+       "/api/catalog/resources/tafsir/#{resource.id}.json", '/api/catalog/resources/tafsir/no-such-slug.json',]
+        .each do |path|
+        get path
+        expect(response).to have_http_status(:not_found), path
+        expect(json).to eq(error: 'not_found')
+        expect(response.headers['Access-Control-Allow-Origin']).to eq('*')
+      end
+    end
+
+    it 'keeps its ETag across downloads, and changes it for a new blob or a published changelog entry' do
+      path = resource_path(resource)
+      etag = etag_of(path)
+
+      file.update_columns(download_count: file.download_count + 5,
+                          anonymous_download_count: file.anonymous_download_count + 3,)
+      expect(etag_of(path)).to eq(etag)
+
+      attach_blob(file, checksum: 'bmV3')
+      replaced = etag_of(path)
+      expect(replaced).not_to eq(etag)
+      expect(json[:files].first).to include(md5: '6e6577', byte_size: 7)
+
+      publish_change(resource)
+      expect(etag_of(path)).not_to eq(replaced)
+    end
+  end
+
+  describe 'GET /api/catalog/kits.json' do
+    it 'gives each kit with its setup answers and its published items, with what each requires' do
+      get '/api/catalog/kits.json'
+
+      kits = json[:kits]
+      expect(kits.pluck(:key)).to eq(Kits.all.map(&:key))
+      kit = kits.first
+      expect(kit).to include(answers: include(goal: ['reader'], script: ['madani'], lang: ['en']))
+      expect(kit[:items]).to all(include(need: be_present, why: be_present,
+                                         resource: include(:slug, :type, :name), requires: be_an(Array),))
+      published = DownloadableResource.published.pluck(:slug)
+      expect(kits.flat_map { |entry| entry[:items].map { |item| item[:resource][:slug] } }).to all(be_in(published))
+    end
+  end
+
+  describe 'GET /api/catalog/setup.json' do
+    it "gives the guided setup's vocabulary and the catalog's languages" do
+      get '/api/catalog/setup.json'
+
+      expect(json).to include(steps: GuidedSetup::STEPS, required_steps: GuidedSetup::REQUIRED_STEPS)
+      expect(json[:goals].pluck(:key)).to eq(GuidedSetup::GOALS.keys)
+      expect(json[:platforms].first).to eq(key: 'web', label: 'Web', hint: 'JSON files', formats: ['json'])
+      expect(json[:needs].pluck(:key)).to eq(GuidedSetup::NEEDS.keys)
+      expect(json[:languages]).to include(include(key: 'en', name: 'English', count: be_positive))
+    end
+  end
+end
+# rubocop:enable Naming/VariableNumber

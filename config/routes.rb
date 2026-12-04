@@ -26,6 +26,11 @@ Rails.application.routes.draw do
   post '/api/cli/token', to: 'api/cli/tokens#create', format: false
   delete '/api/cli/token', to: 'api/cli/tokens#destroy', format: false
   get '/api/cli/me', to: 'api/cli/tokens#show', format: false
+  # The public catalog JSON for agents and the qul CLI, whatever QUL_PAGE_GROUPS says (Api::CatalogController).
+  get '/api/catalog/index.json', to: 'api/catalog#index', format: false
+  get '/api/catalog/resources/:type/:slug.json', to: 'api/catalog#resource', format: false
+  get '/api/catalog/kits.json', to: 'api/catalog#kits', format: false
+  get '/api/catalog/setup.json', to: 'api/catalog#setup', format: false
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages

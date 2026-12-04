@@ -35,21 +35,14 @@ function wells(page: Page, name: string) {
   )
 }
 
-// Every URL the page's @font-face rules name.
-function declaredFonts(page: Page) {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll('style')).flatMap((style) =>
-      Array.from(style.textContent!.matchAll(/url\('([^']+)'\)/g), (match) => match[1]),
-    ),
-  )
-}
-
 async function settled(page: Page) {
-  await expect(page.locator('[data-testid="card-preview"][data-state="loading"]')).toHaveCount(0)
+  // A preview waits for its fonts, which on the development server can take a while.
+  await expect(page.locator('[data-testid="card-preview"][data-state="loading"]')).toHaveCount(0, { timeout: 15_000 })
   await page.waitForLoadState('networkidle')
 }
 
 test('a type page loads previews and fonts only for the cards on screen', async ({ page }) => {
+  test.slow()
   const seen = record(page)
   const list = 'Quran scripts'
   const requested = (cards: { path: string; state: string }[]) =>
@@ -64,18 +57,18 @@ test('a type page loads previews and fonts only for the cards on screen', async 
 
   const cards = page.getByRole('list', { name: list, exact: true }).locator('article')
   await cards.first().scrollIntoViewIfNeeded()
-  await expect(cards.first().getByTestId('card-preview')).toHaveAttribute('data-state', 'loaded')
+  // The preview shows once its fonts are in too.
+  await expect(cards.first().getByTestId('card-preview')).toHaveAttribute('data-state', 'loaded', { timeout: 15_000 })
   await settled(page)
   const top = await wells(page, list)
   expect(top.at(-1)!.state).toBe('waiting')
   expect(new Set(seen.previews)).toEqual(requested(top))
   expect(seen.fonts.length).toBeGreaterThan(0)
-  expect(await declaredFonts(page)).toEqual(expect.arrayContaining(seen.fonts))
   const before = { previews: seen.previews.length, fonts: seen.fonts.length }
 
   // A jump to the last card skips the cards in between: they never ask for anything.
   await cards.last().scrollIntoViewIfNeeded()
-  await expect(cards.last().getByTestId('card-preview')).toHaveAttribute('data-state', 'loaded')
+  await expect(cards.last().getByTestId('card-preview')).toHaveAttribute('data-state', 'loaded', { timeout: 15_000 })
   await settled(page)
   const after = await wells(page, list)
   expect(after.at(-1)!.state).toBe('loaded')
@@ -84,7 +77,8 @@ test('a type page loads previews and fonts only for the cards on screen', async 
   expect(new Set(seen.previews)).toEqual(requested(after))
   expect(new Set(seen.previews).size).toBe(seen.previews.length)
   expect(seen.unversioned).toEqual([])
-  expect(await declaredFonts(page)).toEqual(expect.arrayContaining(seen.fonts))
+  // A font that several cards draw in is downloaded once.
+  expect(new Set(seen.fonts).size).toBe(seen.fonts.length)
   console.log(
     `[card previews] ${after.length} cards: on load 0 previews and 0 fonts; at the first card ${before.previews} ` +
       `previews and ${before.fonts} fonts; after the jump to the last card ${seen.previews.length} previews and ` +
@@ -92,10 +86,11 @@ test('a type page loads previews and fonts only for the cards on screen', async 
   )
 })
 
-test('the catalog asks for the previews of the first screen only, and a failed one leaves its card plain', async ({
+test('the catalog asks for the previews of the first screen only, and a failed one says so in its place', async ({
   page,
   stubs,
 }) => {
+  test.slow()
   const seen = record(page)
   let failed = ''
   await stubs.route(PREVIEW, async (route) => {
@@ -113,8 +108,12 @@ test('the catalog asks for the previews of the first screen only, and a failed o
   expect(seen.previews.length).toBeLessThan(cards.filter((card) => card.state !== 'none').length)
 
   const plain = cards.find((card) => `${card.path}/preview` === failed)!
-  expect(plain.state).toBe('none')
-  await expect(page.locator(`h3 a[href="${plain.path}"]`)).toBeVisible()
+  expect(plain.state).toBe('empty')
+  const well = page.locator(`article:has(h3 a[href="${plain.path}"]) [data-testid="card-preview"]`)
+  await expect(well).toHaveText('No preview')
+  // The same height as a loaded preview of its kind, so the grid stays in line.
+  const loaded = page.locator('[data-testid="card-preview"][data-kind="recitation"][data-state="loaded"]').first()
+  expect((await well.boundingBox())!.height).toBe((await loaded.boundingBox())!.height)
   console.log(
     `[card previews] /resources: ${cards.length} cards, ${cards.filter((card) => card.state !== 'none').length} ` +
       `preview wells after one failed; on load ${seen.previews.length} previews and ${seen.fonts.length} fonts`,
@@ -133,11 +132,11 @@ for (const path of ['/resources?category=tafsir', '/resources/font']) {
     await settled(page)
     const cards = page.locator('article:has([data-testid="card-preview"])')
     expect(await cards.count()).toBeGreaterThan(0)
-    // Each card in turn, until its preview has loaded (a card scrolled past at once may never be
-    // seen). A failed preview removes its well, so it fails here too.
+    // Each card in turn, until its preview has loaded or says there is none (a font whose files
+    // are missing); a card scrolled past at once may never be seen.
     for (const card of await cards.all()) {
       await card.scrollIntoViewIfNeeded()
-      await expect(card.locator('[data-testid="card-preview"]')).toHaveAttribute('data-state', 'loaded', {
+      await expect(card.locator('[data-testid="card-preview"]')).toHaveAttribute('data-state', /^(loaded|empty)$/, {
         timeout: 15_000,
       })
     }
@@ -151,3 +150,106 @@ for (const path of ['/resources?category=tafsir', '/resources/font']) {
     expect(widths).toEqual({ inner: width, scroll: width })
   })
 }
+
+// On a slow network with an empty cache: each card's preview shows only once every font it draws
+// in has loaded, all of it at once, and the cards keep their size while they load. A layout
+// without a preview (an SVG layout) says so in a well of the same size. Prints the time from the
+// scroll to the first and the last preview shown, and the font requests.
+test('layout previews show whole, on a slow network, without moving the page', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'measured at desktop width')
+  test.slow()
+  const seen = record(page)
+  // Every well, from the first frame: when it first shows its preview, and whether the fonts it
+  // draws in had all loaded by then; and the layout shifts.
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      shown: Record<string, { at: number; missing: string[] }>
+      full: Record<string, number>
+      shift: number
+    }
+    w.shown = {}
+    w.full = {}
+    w.shift = 0
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!entry.hadRecentInput) w.shift += entry.value
+    }).observe({ type: 'layout-shift', buffered: true })
+    const check = () => {
+      document.querySelectorAll<HTMLElement>('[data-testid="card-preview"]').forEach((well, index) => {
+        const key = well.closest('article')?.querySelector('h3 a')?.getAttribute('href') ?? String(index)
+        if (w.full[key] || !well.querySelector('[data-line]')) return
+        const families = Array.from(well.querySelectorAll<HTMLElement>('[style*="font-family"]'), (element) =>
+          element.style.fontFamily.replace(/"/g, ''),
+        )
+        const missing = families.filter((family) => !document.fonts.check(`12px "${family}"`))
+        w.shown[key] ??= { at: performance.now(), missing }
+        if (missing.length === 0) w.full[key] = performance.now()
+      })
+      requestAnimationFrame(check)
+    }
+    requestAnimationFrame(check)
+  })
+
+  // A short window, so no card is near it while the page itself loads at full speed.
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.goto('/resources/mushaf-layout')
+  await page.waitForLoadState('networkidle')
+  const wellsOf = page.locator('[data-testid="card-preview"]')
+  expect(await wellsOf.evaluateAll((wells) => wells.map((well) => well.dataset.state))).not.toContain('loaded')
+  expect(seen.fonts).toEqual([])
+
+  // Throttled from here (cache empty: a new browser context), then the cards come on screen.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  // Only the shifts from here on: the previews', not the page's own load.
+  const start = await page.evaluate(() => {
+    ;(window as unknown as { shift: number }).shift = 0
+    document.querySelector('article:has([data-testid="card-preview"])')!.scrollIntoView()
+    return performance.now()
+  })
+  await expect(wellsOf.first()).not.toHaveAttribute('data-state', 'waiting')
+  await expect(page.locator('[data-testid="card-preview"][data-state="loading"]')).toHaveCount(0, {
+    timeout: 90_000,
+  })
+  await page.waitForLoadState('networkidle')
+
+  const result = await page.evaluate(() => {
+    const w = window as unknown as {
+      shown: Record<string, { at: number; missing: string[] }>
+      full: Record<string, number>
+      shift: number
+    }
+    return { shown: w.shown, full: w.full, shift: w.shift }
+  })
+  const shown = Object.values(result.shown)
+  const early = shown.filter((entry) => entry.missing.length > 0)
+  const empty = page.locator('[data-testid="card-preview"][data-state="empty"]')
+  const times = Object.values(result.full)
+    .map((at) => Math.round(at - start))
+    .sort((a, b) => a - b)
+  console.log(
+    `[card previews] /resources/mushaf-layout, throttled, cold cache: ${times.length} previews in full, the first ` +
+      `${times[0]} ms and the last ${times.at(-1)} ms after the scroll; ${early.length} shown before their fonts; ` +
+      `${seen.fonts.length} font requests ` +
+      `(${new Set(seen.fonts).size} distinct); ${await empty.count()} without a preview; layout shift ` +
+      `${result.shift.toFixed(4)}`,
+  )
+  expect(shown.length).toBeGreaterThan(0)
+  expect(early).toEqual([])
+  expect(result.shift).toBeLessThan(0.01)
+
+  // Every well that has loaded or given up is as high as the others.
+  const settledWells = page.locator(
+    '[data-testid="card-preview"][data-state="loaded"], [data-testid="card-preview"][data-state="empty"]',
+  )
+  const heights = await settledWells.evaluateAll((wells) => wells.map((well) => well.getBoundingClientRect().height))
+  expect(new Set(heights).size).toBe(1)
+  for (const well of await empty.all()) await expect(well).toHaveText('No preview')
+})

@@ -23,7 +23,7 @@ module Account
     Download = Data.define(:id, :type, :name, :path, :date, :update_available)
     Contribution = Data.define(:id, :icon, :type, :label, :reference, :path, :date)
     Access = Data.define(:id, :tool, :name, :path, :approved, :date)
-    Request = Data.define(:id, :title, :status, :status_label, :votes, :date)
+    Request = Data.define(:id, :title, :status, :status_label, :reviewed, :votes, :date)
 
     # The user's "about me" as the settings form edits it: plain text. Text saved by the old
     # page's editor is HTML, so its paragraphs and line breaks become line breaks. Plain text stays
@@ -274,18 +274,19 @@ module Account
       )
     end
 
-    # ---- Requests: the visible resource requests the user sent, newest first, with their votes.
+    # ---- Requests: the resource requests the user sent and editors have not hidden, newest first,
+    # with their votes. Those awaiting review are among them, so the user can see them.
 
     def own_requests
-      ResourceRequest.visible.where(user_id: user.id)
+      ResourceRequest.where(user_id: user.id, hidden: false)
     end
 
     def requests
       own_requests.left_joins(:votes).group(:id).order(created_at: :desc)
         .select('resource_requests.*, COUNT(resource_request_votes.id) AS votes_count')
         .map do |request|
-        Request.new(id: request.id, title: request.title, status: request.status,
-                    status_label: request.status_label, votes: request.votes_count, date: date(request.created_at),)
+        Request.new(id: request.id, title: request.title, status: request.status, status_label: request.status_label,
+                    reviewed: request.reviewed, votes: request.votes_count, date: date(request.created_at),)
       end
     end
   end

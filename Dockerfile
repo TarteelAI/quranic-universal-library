@@ -1,4 +1,4 @@
-FROM phusion/passenger-customizable:3.2.3
+FROM phusion/passenger-customizable:3.2.4
 
 # set correct environment variables
 ENV HOME /root
@@ -22,7 +22,7 @@ RUN corepack enable
 RUN /pd_build/ruby-3.3.*.sh && \
     apt-get remove -y rustc && apt-get autoremove -y && \
     rm -rf /usr/local/rvm/src /usr/local/rvm/archives /var/lib/apt/lists/*
-RUN bash -lc 'rvm --default use ruby-3.3.13'
+RUN bash -lc 'rvm --default use ruby-3.3.14'
 # As app, the user Passenger runs QUL as: it looks in that user's ~/.passenger. Otherwise every
 # app process start compiles it under /tmp (extconf.rb + make in a shell).
 RUN setuser app bash -lc 'passenger-config build-native-support' && rm -f /tmp/passenger_native_support-*.log
@@ -99,6 +99,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends wget \
     && apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/*
+
+# Build-only and unused tools; the app runs without them.
+RUN apt-get remove -y python3-setuptools && \
+    rm -rf /usr/bin/pebble /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx node_modules/@esbuild/*/bin/esbuild node_modules/esbuild/bin/esbuild
 
 # cleanup apt
 RUN apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

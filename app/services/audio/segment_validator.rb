@@ -125,7 +125,7 @@ module Audio
 
       from = segment.timestamp_from
       text =
-        if present?(from) && from >= duration
+        if present?(from) && from > duration
           "#{segment.verse_key} starts at #{from}, after the audio ends at #{duration} ms."
         else
           "#{segment.verse_key} ends at #{to} which is #{to - duration} ms past the audio duration (#{duration} ms)."

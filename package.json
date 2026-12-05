@@ -128,7 +128,9 @@
     "lint:frontend": "eslint app/frontend spec/browser vite.config.mts vitest.config.mts playwright.config.ts",
     "format:frontend": "prettier --check app/frontend spec/browser vite.config.mts vitest.config.mts playwright.config.ts eslint.config.mjs",
     "test:frontend": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "canvas:dev": "vite --config app/frontend/canvas/vite.config.mts",
+    "canvas:build": "vite build --config app/frontend/canvas/vite.config.mts"
   },
   "lint-staged": {
     "app/**/*.{js,jsx,json}": [

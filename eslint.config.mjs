@@ -8,7 +8,12 @@ import tseslint from 'typescript-eslint'
 export default tseslint.config(
   { ignores: ['app/frontend/routes/**', 'app/frontend/types/serializers/**'] },
   {
-    files: ['app/frontend/**/*.{ts,tsx}', 'vite.config.mts', 'vitest.config.mts'],
+    files: [
+      'app/frontend/**/*.{ts,tsx}',
+      'app/frontend/canvas/vite.config.mts',
+      'vite.config.mts',
+      'vitest.config.mts',
+    ],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],
     languageOptions: { globals: globals.browser },
   },

@@ -29,6 +29,16 @@ module V1
     end
 
     protected
+
+    # The [from, to] ayah range asked for, or nil. Without `to`, it covers
+    # per_page ayahs starting at `from` (both ends are inclusive).
+    def requested_ayah_range
+      return unless lookahead.selects?(:from)
+
+      from = params[:from].to_i
+      [from, (params[:to] || [from, 1].max + per_page - 1).to_i]
+    end
+
     def filter_chapter
       chapter = (params[:chapter] ||
       params[:chapter_id] ||

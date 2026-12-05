@@ -283,3 +283,77 @@ them is in [`AGENTS.md`](AGENTS.md).
   provider from settings, so it works on the current one as it is.
 - **Cost:** `R2Service` and `service: R2` keep a name that no longer says where files are, and
   neither does `amazon_s3`, which points at the storage endpoint, not AWS.
+
+## Sprint 003: Agent-native QUL
+
+### Agent-native QUL is download-first; no live ayah API v2 or MCP in v1
+
+- **Decision:** QUL's agent-native surface is built around discovery (`/llms.txt`, raw
+  `/docs/:key.md`, edge-cached `/api/catalog/*.json` and `/api/catalog/manifest.json`),
+  versioned dataset downloads to self-host, an official `/skill/SKILL.md`, and a minimal `qul`
+  CLI with `qul.lock`. No live per-ayah REST API v2 and no MCP server ship in this sprint;
+  `/api/v1/*` remains unchanged and unpromoted for third-party app backends.
+- **Why:** Third-party apps querying live per-ayah endpoints would send production app traffic to
+  QUL's origin. Download-and-self-host fits QUL's existing catalog, formats, docs and storage model
+  while letting coding agents discover, verify and update datasets end to end.
+- **Cost:** Chat-only clients that require an MCP server wait for a thin follow-up wrapper over the
+  edge JSON, and apps needing live server-side ayah search must still index downloaded datasets
+  themselves.
+
+### CLI tokens and PKCE auth codes live in the CMS database, separate from `ApiClient`
+
+- **Decision:** CLI authentication uses new CMS-database (`ApplicationRecord`) tables
+  (`cli_tokens` and `cli_authorization_codes`) storing SHA-256 digests, PKCE `S256` challenges,
+  strict loopback-only `redirect_uri` validation (`http://127.0.0.1:<port>/callback` and
+  `http://localhost:<port>/callback`), an always-on Inertia `/cli/authorize` consent page, a
+  `--manual` / `QUL_TOKEN` fallback, and Bearer authentication on `Catalog::DownloadsController`
+  that works in both `QUL_DOWNLOAD_MODE=sign_in` and `QUL_DOWNLOAD_MODE=public`. In-app throttling
+  uses DB-backed per-user caps plus Rails 8 `rate_limit` (backed by Memcached via `Rails.cache` in
+  production and `MemoryStore` in dev/test) on `/cli/authorize`, `/api/cli/token` and
+  `Catalog::DownloadsController`, paired with Cloudflare edge rate-limit rules; zero
+  ActiveJob/Sidekiq jobs are enqueued. `ApiClient` (`QulQuranRecord`) is untouched.
+- **Why:** `ApiClient` lives in the Quran content database (never migrated) and enqueues Sidekiq
+  jobs; dev and test use `Rails.cache = null_store`, so DB caps and an explicit test/dev
+  `MemoryStore` keep `429` locally provable without Redis or new gems while production uses the
+  existing Memcached service (`Dockerfile:41-43`). Building the auth path regardless of
+  `QUL_DOWNLOAD_MODE` lets QUL toggle public downloads at deploy time and lays the foundation for
+  future authenticated CLI actions.
+- **Cost:** Two token models exist until legacy `ApiClient` is retired, and token revocation in the
+  browser lives on `/profile/edit` (`account` group) while `DELETE /api/cli/token` covers
+  revocation regardless of page groups.
+
+### Active Storage blobs are the file version and integrity primitive
+
+- **Decision:** Downloadable file versioning and integrity reuse each file's attached
+  `ActiveStorage::Blob` (`checksum` decoded to hex MD5, `byte_size`, and `created_at` as
+  `updated_at`). No custom SHA-256 column, integer `file_version`, backfill task, or exporter
+  hashing changes are added. `/api/catalog/manifest.json` serves one full edge-cacheable manifest
+  (no `?slugs=` cache-key fragmentation), `Catalog::DownloadsController` emits live
+  `X-QUL-File-MD5`, `X-QUL-File-Byte-Size` and `X-QUL-File-Updated-At` headers on `302` redirects
+  so the CLI reconciles a temporarily cached manifest against a freshly refreshed file without
+  false mismatches, and `qul check` surfaces `ChangeLog` entries dated after the lockfile's
+  `updated_at` rather than introducing structured `to_version` / `breaking` columns in v1.
+- **Why:** Every exporter run (`QulExportedFileKeyGenerator`) and ActiveAdmin direct upload
+  already attaches a fresh blob with a Rails-computed MD5 checksum, byte size and timestamp (and
+  `Catalog::ResourcePage` already exposes `md5`). Reusing the blob covers both export and admin
+  upload paths immediately with zero backfill, zero migrations to existing tables, zero
+  `lib/exporter/` merge conflicts with `origin/qiraat/*`, and avoids non-deterministic SQLite
+  export churn. MD5 catches truncated or corrupted transfers; SHA-256 served from the same origin
+  would not add tamper-proofing.
+- **Cost:** A manual admin refresh with no underlying content change still produces a new blob MD5
+  (rare because refreshes are manual per resource, and `qul check` shows no newer changelog), and
+  there is no integer version number or machine-readable `breaking` flag until a later sprint
+  needs one.
+
+### The `qul` CLI is a standalone zero-dependency Node 24 ESM package in `cli/`
+
+- **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency ESM
+  Node package (`cli/package.json`, `cli/bin/qul.mjs`, `cli/src/`, tested with `node --test`),
+  using pure-JS `node:zlib` ZIP extraction and excluded from the Rails production image via
+  `.dockerignore`.
+- **Why:** Keeps the CLI independent of the monolith's root `package.json` and Yarn 1 resolutions,
+  keeps the Rails Docker image clean, and leaves `cli/` ready to publish cleanly when a human
+  decides to distribute it.
+- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip path
+  checks) and lives outside `app/frontend`'s TypeScript toolchain.
+

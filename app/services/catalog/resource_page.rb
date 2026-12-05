@@ -74,6 +74,11 @@ module Catalog
                    md5: Base64.decode64(blob.checksum.to_s).unpack1('H*'),) # rubocop:disable Naming/VariableNumber
     end
 
+    # The hex MD5 of a blob, or nil for a blob made without a checksum.
+    def self.md5(blob) # rubocop:disable Naming/VariableNumber -- the digest's name
+      Base64.decode64(blob.checksum).unpack1('H*') if blob.checksum.present?
+    end
+
     # The licence of a resource's content, or nil (the Licence tab and the bundle's zip README).
     def self.licence(resource)
       licence = resource.resource_content&.resource_permission&.licence
@@ -181,11 +186,20 @@ module Catalog
       "#{ISSUE_FORM}?#{{ template: 'content_issue.yml', resource_type: option, **fields }.to_query}"
     end
 
+    # The published files that have a blob, in order. Files the caller preloaded (with their
+    # blobs) are read as they are, so a page per resource adds no query.
+    def published_files
+      @published_files ||= files_in_order.select { |file| file.file.attached? }
+    end
+
     private
 
-    def published_files
-      @published_files ||= resource.downloadable_files.where(published: true).with_attached_file
-        .order(:position, :id).select { |file| file.file.attached? }
+    # Positions in SQL order: a file without one comes last.
+    def files_in_order
+      files = resource.downloadable_files
+      return files.where(published: true).with_attached_file.order(:position, :id) unless files.loaded?
+
+      files.select(&:published).sort_by { |file| [file.position || Float::INFINITY, file.id] }
     end
 
     def group_links(group, outgoing, incoming)

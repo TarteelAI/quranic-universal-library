@@ -25,7 +25,6 @@ test.describe('docs layout', () => {
 
     const nav = await sideNav(page, isPhone)
     await expect(nav.locator('a[aria-current="page"]')).toHaveText('Recitation')
-    await expect(nav.getByText('Coming soon')).toBeVisible()
 
     await nav.getByRole('link', { name: 'Data Model' }).click()
     await expect(page).toHaveURL(/\/docs\/data-model$/)

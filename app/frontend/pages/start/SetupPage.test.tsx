@@ -113,4 +113,18 @@ describe('start/SetupPage', () => {
     expect(screen.queryByRole('link', { name: /Show matching resources/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Browse resources/ }).getAttribute('href')).toBe('/resources')
   })
+
+  it('offers a coding agent the skill prompt to choose and add the data, with no qul command', () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    vi.spyOn(router, 'replace').mockImplementation(() => {})
+    renderPage(SetupPage, { props: setupPageProps, url: '/start' })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).queryByRole('button', { name: 'Copy qul command' })).toBeNull()
+    fireEvent.click(within(agent).getByRole('button', { name: 'Copy agent prompt' }))
+    expect(writeText).toHaveBeenCalledWith(
+      `Read ${window.location.origin}/skill/SKILL.md and follow it to choose the QUL data this project needs and add it.`,
+    )
+  })
 })

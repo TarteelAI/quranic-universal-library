@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import * as layout from '@/components/layout'
 import * as cardPreview from '@/components/previews/card-preview'
+import * as agentPrompt from '@/components/qul/agent-prompt'
 import * as appIcon from '@/components/qul/app-icon'
 import * as appSubmission from '@/components/qul/app-submission'
 import * as bundle from '@/components/qul/bundle'
@@ -45,6 +46,7 @@ import { kitCard as kitCardProps } from './start'
 const modules = {
   layout,
   cardPreview,
+  agentPrompt,
   appIcon,
   appSubmission,
   bundle,
@@ -88,6 +90,7 @@ export const componentNames = Object.values(modules)
 
 const { Container, SiteShell } = layout
 const { CardPreview, LayoutThumbnail } = cardPreview
+const { AgentPrompt } = agentPrompt
 const { AppIcon } = appIcon
 const { AppSubmissionDialog } = appSubmission
 const { AddToBundle, BundleFormats, BundleToggle, BundleTray } = bundle
@@ -263,6 +266,15 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   CopyButton: { element: <CopyButton text={() => 'copied'} label="Copy link" />, text: 'aria-label="Copy link"' },
   SchemaTable: { element: <SchemaTable schema={resourcePageProps.schemas[0]} />, text: 'the ayah this row is for.' },
   WorksWith: { element: <WorksWith groups={resourcePageProps.worksWith} />, text: 'Digital Khatt' },
+  AgentPrompt: {
+    element: (
+      <AgentPrompt
+        task="add the QUL starter kit Madani reader to this project."
+        command="qul add --kit madani-reader"
+      />
+    ),
+    text: 'qul add --kit madani-reader',
+  },
   AppIcon: { element: <AppIcon app={homePageProps.showcase[3]} />, text: 'QV' },
   ShardRing: { element: <ShardRing className="h-64" />, text: 'data-motion' },
   GitHubMark: { element: <GitHubMark />, text: '<svg' },

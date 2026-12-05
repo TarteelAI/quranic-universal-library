@@ -47,4 +47,22 @@ export const settingsPageProps: AccountProfilesEdit = {
   memberSince: '10 November 2026',
   emailStatus: 'confirmed',
   unconfirmedEmail: null,
+  cliTokens: [
+    {
+      id: 7,
+      name: 'qul CLI on laptop',
+      prefix: 'qul_4fK9aQ2x',
+      createdOn: '2 December 2026',
+      lastUsedOn: '3 December 2026',
+      expiresOn: '2 December 2027',
+    },
+    {
+      id: 8,
+      name: 'qul CLI on ci',
+      prefix: 'qul_Zr81pLm3',
+      createdOn: '1 December 2026',
+      lastUsedOn: null,
+      expiresOn: null,
+    },
+  ],
 }

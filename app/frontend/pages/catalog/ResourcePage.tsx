@@ -7,6 +7,7 @@ import { Container, SiteShell } from '@/components/layout'
 import type { PreviewNavigation, PreviewQuery } from '@/components/previews/navigation'
 import { Preview } from '@/components/previews/preview'
 import { CodeBlock, DocBody } from '@/components/qul/docs'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { DownloadPanel, WorksWith } from '@/components/qul/download-panel'
 import { ResourceIcon } from '@/components/qul/icons'
 import { PageHeader } from '@/components/qul/page-header'
@@ -358,6 +359,13 @@ export default function ResourcePage(props: CatalogResourcesShow) {
               ...(release.updatedOn ? [{ label: 'Updated', value: release.updatedOn }] : []),
             ]}
           />
+          {/* A restricted resource, or one with no files, cannot be downloaded, so no agent or CLI is pointed at it. */}
+          {!props.restriction && files.length > 0 && (
+            <AgentPrompt
+              task={`add the QUL resource ${resource.name} (${resource.toParam}) to this project.`}
+              command={`qul add ${resource.toParam}`}
+            />
+          )}
           <WorksWith groups={worksWith} />
           <a
             href={props.issueUrl}

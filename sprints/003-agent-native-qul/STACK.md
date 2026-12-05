@@ -1,0 +1,9 @@
+# Sprint 003 stack
+
+Layers are cut from `sprint/003-agent-native-qul` at chunk boundaries and opened as draft PRs.
+Each layer's base is the layer below it; the first is based on `main`. Layers are merged forward,
+never rebased or force-pushed, while the sprint runs.
+
+| # | Chunk | Branch | PR | Base | Stories | Files |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | A | `stack/003-01-docs-markdown-edge-base` | #1175 | `main` | 003-01 (+ 2 review fixes) | 11 |

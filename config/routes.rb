@@ -19,6 +19,13 @@ Rails.application.routes.draw do
   constraints(Content::DocsMarkdown) do
     get '/docs/:key', to: 'content/docs_markdown#show', format: false
   end
+  # The qul CLI's sign-in, whatever QUL_PAGE_GROUPS says: the consent page that gives the CLI a one-time
+  # code (Cli::AuthorizationsController) and the JSON token endpoints (Api::Cli::TokensController).
+  get '/cli/authorize', to: 'cli/authorizations#new', format: false
+  post '/cli/authorize', to: 'cli/authorizations#create', format: false
+  post '/api/cli/token', to: 'api/cli/tokens#create', format: false
+  delete '/api/cli/token', to: 'api/cli/tokens#destroy', format: false
+  get '/api/cli/me', to: 'api/cli/tokens#show', format: false
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages

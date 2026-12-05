@@ -1,12 +1,25 @@
 import { MoonIcon, RotateCcwIcon, ScanIcon } from 'lucide-react'
+import { router } from '@inertiajs/react'
 import { toast } from 'sonner'
-import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Component,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { chooseTheme, useTheme } from '@/lib/theme'
 
 import {
+  clampToWorld,
   DEFAULT_CAMERA,
   fitBounds,
   loadCamera,
@@ -89,6 +102,38 @@ const hashGroup = () =>
 
 const isPanSurface = (target: EventTarget | null) => target instanceof Element && target.hasAttribute('data-canvas-pan')
 
+const linksOff = () => toast('Links are off in the canvas', { id: 'canvas-links-off' })
+
+// The zoom readout's own store, so a zoom frame re-renders the readout and nothing else.
+function createZoomStore() {
+  let percent = 100
+  const listeners = new Set<() => void>()
+  return {
+    get: () => percent,
+    set(next: number) {
+      if (next === percent) return
+      percent = next
+      listeners.forEach((listener) => listener())
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+type ZoomStore = ReturnType<typeof createZoomStore>
+
+function ZoomReadout({ store }: { store: ZoomStore }) {
+  const percent = useSyncExternalStore(store.subscribe, store.get)
+  return (
+    <output aria-label="Zoom" aria-live="off" className="w-12 text-center text-xs text-muted-foreground tabular-nums">
+      {percent}%
+    </output>
+  )
+}
+
 type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
 
 // The component canvas: every group in one pannable, zoomable world. Only the camera is stored.
@@ -101,10 +146,11 @@ export function Canvas() {
   const animation = useRef(0)
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const layoutRef = useRef<(Rect & { id: string })[] | null>(null)
+  const worldBounds = useRef<Rect | null>(null)
 
   const [sizes, setSizes] = useState<Record<string, Size>>({})
   const [ready, setReady] = useState(false)
-  const [zoomPercent, setZoomPercent] = useState(100)
+  const [zoomStore] = useState(createZoomStore)
 
   const layout = useMemo(() => {
     const measured = groups.map((group) => sizes[group.id])
@@ -113,14 +159,21 @@ export function Canvas() {
     return groups.map((group, i) => ({ id: group.id, ...positions[i], ...(measured[i] as Size) }))
   }, [sizes])
 
-  // Writes the camera to the world layer. Called from animation frames only.
+  // Writes the camera to the world layer, kept where some of the world shows. Called from
+  // animation frames only.
   const apply = useCallback(() => {
+    if (worldBounds.current) {
+      camera.current = clampToWorld(camera.current, worldBounds.current, {
+        width: window.innerWidth,
+        height: window.innerHeight,
+      })
+    }
     const { x, y, zoom } = camera.current
     if (worldRef.current) worldRef.current.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`
-    setZoomPercent(Math.round(zoom * 100))
+    zoomStore.set(Math.round(zoom * 100))
     clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => saveCamera(storage(), camera.current), SAVE_MS)
-  }, [])
+  }, [zoomStore])
 
   const schedule = useCallback(() => {
     if (frame.current) return
@@ -163,8 +216,7 @@ export function Canvas() {
 
   const fitAll = useCallback(
     (animate: boolean) => {
-      const bounds = unionRects(layoutRef.current ?? [])
-      if (bounds) moveTo(fitBounds(bounds, visibleArea()), animate)
+      if (worldBounds.current) moveTo(fitBounds(worldBounds.current, visibleArea()), animate)
     },
     [moveTo],
   )
@@ -215,14 +267,18 @@ export function Canvas() {
   // Once the layout has stopped changing: go to the linked group, or fit all on a first visit.
   useEffect(() => {
     layoutRef.current = layout
+    worldBounds.current = unionRects(layout ?? [])
     if (!layout || ready) return
     const timer = setTimeout(() => {
       const target = hashGroup()
-      if (!(target && goToGroup(target, false)) && !hadStoredCamera.current) fitAll(false)
+      if (!(target && goToGroup(target, false))) {
+        if (hadStoredCamera.current) schedule()
+        else fitAll(false)
+      }
       setReady(true)
     }, SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [layout, ready, fitAll, goToGroup])
+  }, [layout, ready, fitAll, goToGroup, schedule])
 
   // Gestures, keys, links and focus. Everything here is removed again on unmount.
   useEffect(() => {
@@ -233,6 +289,7 @@ export function Canvas() {
     const pointers = new Map<number, Point>()
     let spaceHeld = false
     let gestureZoom = 1
+    let revealFrame = 0
 
     const update = (next: Camera) => {
       leaveHash()
@@ -318,13 +375,15 @@ export function Canvas() {
       update(panBy(camera.current, -dx, -dy))
     }
 
-    // Safari reports a trackpad pinch as gesture events instead of ctrlKey wheels.
+    // Safari reports a trackpad pinch as gesture events instead of ctrlKey wheels. On iOS a
+    // touch pinch sends both; the pointer pinch handles that one.
     const onGestureStart = (event: Event) => {
       event.preventDefault()
       gestureZoom = camera.current.zoom
     }
     const onGestureChange = (event: Event) => {
       event.preventDefault()
+      if (pointers.size > 0) return
       const { scale, clientX, clientY } = event as GestureEvent
       update(zoomAt(camera.current, gestureZoom * scale, { x: clientX, y: clientY }))
     }
@@ -371,7 +430,9 @@ export function Canvas() {
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target
       if (!(target instanceof Element) || !world.contains(target) || !target.matches(':focus-visible')) return
-      requestAnimationFrame(() => {
+      cancelAnimationFrame(revealFrame)
+      revealFrame = requestAnimationFrame(() => {
+        revealFrame = 0
         const next = reveal(camera.current, target.getBoundingClientRect(), visibleArea())
         if (next !== camera.current) moveTo(next, true)
       })
@@ -395,8 +456,16 @@ export function Canvas() {
         goToGroup(decodeURIComponent(href.slice(HASH_PREFIX.length)), true)
         return
       }
-      toast('Links are off in the canvas', { id: 'canvas-links-off' })
+      linksOff()
     }
+
+    // Every Inertia visit (a Link, a menu button calling router.visit, a prefetch, a reload) is
+    // cancelled through the router's public before event: there is no server behind the canvas.
+    const offBefore = router.on('before', (event) => {
+      const { visit } = event.detail
+      if (!visit.prefetch && !visit.async) linksOff()
+      return false
+    })
 
     const onHashChange = () => {
       const id = hashGroup()
@@ -447,6 +516,8 @@ export function Canvas() {
       document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('click', onClick, true)
       document.removeEventListener('auxclick', onClick, true)
+      offBefore()
+      cancelAnimationFrame(revealFrame)
       stopAnimation()
       cancelAnimationFrame(frame.current)
       frame.current = 0
@@ -507,13 +578,7 @@ export function Canvas() {
         >
           <RotateCcwIcon />
         </Button>
-        <output
-          aria-label="Zoom"
-          aria-live="off"
-          className="w-12 text-center text-xs text-muted-foreground tabular-nums"
-        >
-          {zoomPercent}%
-        </output>
+        <ZoomReadout store={zoomStore} />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -530,7 +595,9 @@ export function Canvas() {
   )
 }
 
-function GroupFrame({ group, position }: { group: CanvasGroup; position: Point | undefined }) {
+// Everything in a group but its previews lets pointers through to a pan layer behind it, which
+// alone takes touch-action: none, so a pan or pinch can start anywhere in the frame.
+const GroupFrame = memo(function GroupFrame({ group, position }: { group: CanvasGroup; position: Point | undefined }) {
   const titleId = `canvas-title-${group.id}`
   return (
     <section
@@ -539,12 +606,12 @@ function GroupFrame({ group, position }: { group: CanvasGroup; position: Point |
       className="absolute"
       style={{ left: position?.x ?? 0, top: position?.y ?? 0, width: groupWidth(group) }}
     >
-      <h2 id={titleId} data-canvas-pan className="mb-2 text-sm text-muted-foreground">
+      <div data-canvas-pan aria-hidden="true" className="absolute inset-0 touch-none" />
+      <h2 id={titleId} className="pointer-events-none relative mb-2 text-sm text-muted-foreground">
         {group.title}
       </h2>
       <div
-        data-canvas-pan
-        className="grid rounded-2xl border border-dashed border-muted-foreground/25"
+        className="pointer-events-none relative grid rounded-2xl border border-dashed border-muted-foreground/25"
         style={{
           padding: GROUP_PADDING,
           columnGap: SLOT_GAP_X,
@@ -553,11 +620,9 @@ function GroupFrame({ group, position }: { group: CanvasGroup; position: Point |
         }}
       >
         {group.examples.map((example) => (
-          <div key={example.id} data-canvas-pan className="flex min-w-0 flex-col items-start gap-3">
-            <p data-canvas-pan className="text-xs text-muted-foreground">
-              {example.label}
-            </p>
-            <div className="w-full min-w-0">
+          <div key={example.id} className="flex min-w-0 flex-col items-start gap-3">
+            <p className="text-xs text-muted-foreground">{example.label}</p>
+            <div className="pointer-events-auto w-full min-w-0">
               <SlotBoundary>{example.render()}</SlotBoundary>
             </div>
           </div>
@@ -565,7 +630,7 @@ function GroupFrame({ group, position }: { group: CanvasGroup; position: Point |
       </div>
     </section>
   )
-}
+})
 
 // One example that throws shows its error in its own slot instead of taking the canvas down.
 class SlotBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {

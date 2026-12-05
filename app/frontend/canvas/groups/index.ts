@@ -28,7 +28,8 @@ export const omissions: CanvasOmission[] = [
   { component: 'Container', reason: 'A max-width wrapper with padding and no look of its own.' },
   {
     component: 'Spotlight',
-    reason: 'Fetches /resources/spotlight as soon as it opens. It is inside the SiteHeader example.',
+    reason:
+      'Not a group of its own: it shows only inside the SiteHeader example (the search button and ⌘K / Ctrl K open it). When it opens it fetches /spotlight from the canvas host, which serves no such index: the answer is not OK, so it shows no popular resources and a search shows its own failure note (Resources could not be loaded) while pages and tools still match. On a static host the request is a 404 the browser logs in the console.',
   },
   {
     component: 'BundleTray',
@@ -72,7 +73,6 @@ export const limits: string[] = [
   'AppIcon is shown with initials only: icon images are QUL paths the canvas origin does not serve.',
   'ResourceCard and ResultCard are shown without a preview (CardPreview fetches; LayoutThumbnail loads CDN fonts); muted is shown on the compact card, where it greys the icon.',
   'BundleToggle, AddToBundle and the ResourceCard bundle toggle write the qul-bundle key in this browser only. A non-empty bundle shows the Bundle button in SiteHeader, and opening that tray fetches the bundle.',
-  'Inertia links to new pages (SiteHeader, MegaMenu, MobileNav, NavAnchor) prefetch on hover or focus: a GET to the same path on the canvas origin, never a write.',
   'ThemeSwitch and ThemeCycle change the theme of the whole canvas (the qul-theme key), as the canvas theme toggle does.',
   'Not used by any page, shown because they are exported and supported: Drawer (all parts), SchemaTable, Button variant destructive and link, Badge variant default, brand and error, ResourceIcon variant ring, Logo variant wordmark, SearchInput size lg.',
 ]

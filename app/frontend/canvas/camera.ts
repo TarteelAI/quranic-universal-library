@@ -6,7 +6,8 @@ export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
 export type Rect = Point & Size
 
-export const MIN_ZOOM = 0.1
+// Low enough that fit-all shows the whole world on a phone.
+export const MIN_ZOOM = 0.02
 export const MAX_ZOOM = 4
 // How far the camera may pan, in screen px. Far past any layout, small enough to stay finite.
 export const MAX_OFFSET = 100_000
@@ -27,6 +28,21 @@ export function clampCamera({ x, y, zoom }: Camera): Camera {
     x: clamp(Number.isFinite(x) ? x : DEFAULT_CAMERA.x, -MAX_OFFSET, MAX_OFFSET),
     y: clamp(Number.isFinite(y) ? y : DEFAULT_CAMERA.y, -MAX_OFFSET, MAX_OFFSET),
     zoom: clampZoom(zoom),
+  }
+}
+
+// Keeps at least `margin` px of the world (screen size at the camera's zoom) inside the viewport,
+// so no camera, stored or panned, shows only empty canvas.
+export function clampToWorld(camera: Camera, world: Rect, viewport: Size, margin = 64): Camera {
+  const { zoom } = camera
+  const limit = (value: number, start: number, size: number, viewSize: number) => {
+    const edge = Math.min(margin, (size * zoom) / 2, viewSize / 2)
+    return clamp(value, edge - (start + size) * zoom, viewSize - edge - start * zoom)
+  }
+  return {
+    x: limit(camera.x, world.x, world.width, viewport.width),
+    y: limit(camera.y, world.y, world.height, viewport.height),
+    zoom,
   }
 }
 

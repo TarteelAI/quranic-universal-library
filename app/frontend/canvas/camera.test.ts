@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   clampCamera,
+  clampToWorld,
   DEFAULT_CAMERA,
   fitBounds,
   loadCamera,
@@ -30,6 +31,20 @@ describe('clampCamera', () => {
       y: DEFAULT_CAMERA.y,
       zoom: 1,
     })
+  })
+})
+
+describe('clampToWorld', () => {
+  const world = { x: 0, y: 0, width: 1000, height: 500 }
+  const viewport = { width: 400, height: 300 }
+
+  it('brings a camera far from the world back to its edge', () => {
+    expect(clampToWorld({ x: 1e5, y: -1e5, zoom: 1 }, world, viewport)).toEqual({ x: 336, y: -436, zoom: 1 })
+  })
+
+  it('leaves a camera that shows the world alone', () => {
+    const camera = { x: -200, y: -100, zoom: 1 }
+    expect(clampToWorld(camera, world, viewport)).toEqual(camera)
   })
 })
 

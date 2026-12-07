@@ -7,3 +7,4 @@ never rebased or force-pushed, while the sprint runs.
 | # | Chunk | Branch | PR | Base | Stories | Files |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | A | `stack/003-01-docs-markdown-edge-base` | #1175 | `main` | 003-01 (+ 2 review fixes) | 11 |
+| 2 | B | `stack/003-02-cli-auth-migrations` | #1177 | layer 1 | 003-02 | 6 |

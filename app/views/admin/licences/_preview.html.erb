@@ -1,0 +1,132 @@
+<% downloadable = example && DownloadableResource.find_by(resource_content_id: example.resource_content_id) %>
+<% resource_name = downloadable&.name || example&.resource_content&.name %>
+<% tab_url = downloadable&.licence_tab_url || "#{SeoHelper::HOST}/resources/[type]/[slug]?tab=licence" %>
+<% card = 'bg-white border border-gray-200 rounded-xl p-5' %>
+<% label = 'text-xs font-semibold uppercase tracking-wider text-gray-500' %>
+<% rich = 'prose prose-sm max-w-none prose-li:my-0.5' %>
+<% usage = [
+     ['Allowed', 'Allowed without asking', licence.allowed_usage, 'border-green-200 bg-green-50', 'text-green-800'],
+     ['Ask first', 'Needs the copyright holder’s permission', licence.allowed_usage_with_permission, 'border-amber-200 bg-amber-50', 'text-amber-800'],
+     ['Not allowed', 'Not permitted under any circumstances', licence.prohibited_usage, 'border-red-200 bg-red-50', 'text-red-800']
+   ].select { |row| row[2].present? }
+%>
+<% attribution = example&.attribution.presence || licence.attribution.presence %>
+<% credits = [licence.credits, example&.credits].compact_blank %>
+<% thanks = [licence.special_thanks, example&.special_thanks].compact_blank %>
+<% holders = licence.copyright_holders %>
+
+<div class="bg-gray-50 rounded-xl p-5 flex flex-col gap-5" style="font-size: 14px">
+  <% if example %>
+    <%= form_with url: cms_licence_path(licence, anchor: 'licence-preview'), method: :get, class: 'flex flex-wrap items-center gap-2 text-sm text-gray-600' do |form| %>
+      <span>Showing it as it appears for</span>
+      <%= form.select :example, licence.resource_contents.order(:sub_type, :name).pluck(:name, :sub_type, :id).map { |name, type, id| ["#{name} (#{type})", id] },
+                      { selected: example.resource_content_id }, class: 'border border-gray-300 rounded px-2 py-1 text-sm', onchange: 'this.form.requestSubmit()' %>
+      <% if downloadable %>
+        <%= link_to 'Open the local page', tab_url.sub(SeoHelper::HOST, ''), target: '_blank', rel: 'noopener' %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <p class="text-sm text-gray-600 m-0">No resource uses this licence yet, so the parts that come from a resource (its credit line, credits, special thanks and source) are left out.</p>
+  <% end %>
+
+  <div class="flex flex-wrap gap-5 items-start">
+    <div class="flex flex-col gap-4 min-w-0" style="flex: 999 1 480px">
+      <section class="<%= card %> flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="<%= label %>">Licence</span>
+          <% if licence.short_name.present? %>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-gray-100 text-gray-800"><%= licence.short_name %></span>
+          <% end %>
+          <% if licence.publish_on_qul? %>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-green-100 text-green-800">Published on QUL</span>
+          <% else %>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-red-100 text-red-800">Not published: resources under it are hidden</span>
+          <% end %>
+        </div>
+        <h2 class="m-0 text-2xl font-semibold"><%= licence.title %></h2>
+        <% if licence.summary.present? %>
+          <p class="m-0 text-gray-700 leading-relaxed"><%= licence.summary %></p>
+        <% end %>
+        <% if licence.url.present? %>
+          <%= link_to 'Read the full licence ↗', licence.url, target: '_blank', rel: 'noopener', class: 'text-sm' %>
+        <% end %>
+      </section>
+
+      <% if usage.any? %>
+        <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))">
+          <% usage.each do |title, subtitle, html, box, heading| %>
+            <section class="border rounded-xl p-4 <%= box %>">
+              <h3 class="m-0 text-base font-semibold <%= heading %>"><%= title %></h3>
+              <p class="m-0 mb-2 text-xs text-gray-600"><%= subtitle %></p>
+              <div class="<%= rich %>"><%= safe_html html %></div>
+              <% if title == 'Ask first' && licence.contact.present? %>
+                <p class="mt-2 mb-0 text-xs">Ask: <%= licence_contact_link(licence.contact) %></p>
+              <% end %>
+            </section>
+          <% end %>
+        </div>
+      <% end %>
+
+      <% if licence.terms_and_conditions.present? %>
+        <section class="<%= card %>">
+          <h3 class="m-0 mb-2 text-base font-semibold">Terms and conditions</h3>
+          <div class="<%= rich %>"><%= safe_html licence.terms_and_conditions %></div>
+        </section>
+      <% end %>
+
+      <section class="<%= card %> flex flex-col gap-2">
+        <h3 class="m-0 text-base font-semibold">How to credit</h3>
+        <p class="m-0 text-xs text-gray-600">
+          <% if example&.attribution.present? %>
+            This resource’s own credit line, which replaces the licence’s.
+          <% elsif attribution %>
+            The licence’s credit line.
+          <% else %>
+            No credit line on the licence or the resource, so QUL gives the resource name and this page.
+          <% end %>
+        </p>
+        <div class="font-mono text-xs leading-relaxed bg-gray-50 border border-gray-200 rounded-lg p-3 break-words">
+          <%= attribution || resource_name || '[Resource name]' %><br>
+          <span class="text-gray-500">via Quranic Universal Library (QUL): <%= tab_url %></span>
+        </div>
+      </section>
+
+      <% [['Credits', credits], ['Special thanks', thanks]].each do |title, parts| %>
+        <% next if parts.empty? %>
+        <section class="<%= card %>">
+          <h3 class="m-0 mb-2 text-base font-semibold"><%= title %></h3>
+          <% parts.each do |html| %>
+            <div class="<%= rich %>"><%= safe_html html %></div>
+          <% end %>
+        </section>
+      <% end %>
+    </div>
+
+    <% if holders.present? || licence.contact.present? || example&.source_url.present? %>
+      <aside class="<%= card %> flex flex-col gap-4 min-w-0" style="flex: 1 1 240px">
+        <% if holders.present? %>
+          <div>
+            <div class="<%= label %> mb-1">Copyright</div>
+            <div class="<%= rich %>"><%= safe_html holders %></div>
+          </div>
+        <% end %>
+        <% if licence.contact.present? %>
+          <div>
+            <div class="<%= label %> mb-1">Contact</div>
+            <%= licence_contact_link(licence.contact) %>
+          </div>
+        <% end %>
+        <% if example&.source_url.present? %>
+          <div>
+            <div class="<%= label %> mb-1">Source</div>
+            <% if example.source_url.match?(%r{\Ahttps?://}) %>
+              <%= link_to example.source_url, example.source_url, target: '_blank', rel: 'noopener', class: 'break-all' %>
+            <% else %>
+              <%= example.source_url %>
+            <% end %>
+          </div>
+        <% end %>
+      </aside>
+    <% end %>
+  </div>
+</div>

@@ -13,7 +13,9 @@ module Catalog
 
     def call
       scope = DownloadableResource.published.preload(
-        :language, :downloadable_files, resource_content: :language,
+        :language,
+        :downloadable_files,
+        resource_content: :language,
       )
       scope = scope.where(resource_type: @type) if @type
       scope.sort_by { |resource| resource.name.downcase }

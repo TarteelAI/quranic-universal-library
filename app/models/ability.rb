@@ -20,6 +20,8 @@ class Ability
     cannot :notify_users, DownloadableResource
     cannot :read, Contributor
     cannot :read, Licence
+    cannot :read, ResourceLicence
+    cannot :read, ResourcePermission
     cannot :read, App
     cannot :read, ResourceRequest
     cannot :read, ActiveAdmin::Page, name: 'Analytics'
@@ -77,7 +79,6 @@ class Ability
     if user.is_normal_user?
       cannot :read, AdminTodo
       cannot :read, Feedback
-      cannot :read, ResourcePermission
       cannot :read, UserProject
       cannot :read, ActiveAdmin::Comment
       cannot :read, Faq

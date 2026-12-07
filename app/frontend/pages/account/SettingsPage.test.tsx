@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { settingsPageProps } from '@/test/account'
@@ -57,5 +57,28 @@ describe('account/SettingsPage', () => {
 
     expect(screen.getByText('Change pending')).toBeDefined()
     expect(screen.getByText('Waiting for you to verify new@example.test.')).toBeDefined()
+  })
+
+  it('lists the active CLI tokens by name, prefix and dates, and revokes one with a click', () => {
+    const destroy = vi.spyOn(router, 'delete').mockImplementation(() => {})
+    renderPage(SettingsPage, { props: settingsPageProps, shared, url: '/profile/edit' })
+
+    const rows = within(screen.getByRole('list', { name: 'Active CLI tokens' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toContain('qul CLI on laptop')
+    expect(rows[0].textContent).toContain('qul_4fK9aQ2x…')
+    expect(rows[0].textContent).toContain('Created 2 December 2026, last used 3 December 2026, expires 2 December 2027')
+    expect(rows[1].textContent).toContain('Created 1 December 2026, never used')
+
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Revoke qul CLI on ci' }))
+    expect(destroy).toHaveBeenCalledTimes(1)
+    expect(destroy.mock.calls[0][0]).toBe('/profile/cli_tokens/8')
+  })
+
+  it('says so when there are no active CLI tokens', () => {
+    renderPage(SettingsPage, { props: { ...settingsPageProps, cliTokens: [] }, shared, url: '/profile/edit' })
+
+    expect(screen.queryByRole('list', { name: 'Active CLI tokens' })).toBeNull()
+    expect(screen.getByText('No active CLI tokens.')).toBeDefined()
   })
 })

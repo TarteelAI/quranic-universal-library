@@ -1,5 +1,5 @@
-import { cleanup, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import { hydratePage, renderPage } from '@/test/inertia'
 import { nav } from '@/test/shell'
@@ -58,6 +58,21 @@ describe('start/KitPage', () => {
     renderPage(KitPage, { props: kitPageProps, shared: { nav: { ...nav, bundle: false } }, url: '/kits/madani-reader' })
     expect(screen.queryByRole('link', { name: 'Sign in to download' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Download kit' })).toBeNull()
+  })
+
+  it('offers a coding agent the skill prompt and the qul add command for the kit', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderPage(KitPage, { props: kitPageProps, url: '/kits/madani-reader' })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).getByText('qul add --kit madani-reader')).toBeDefined()
+    fireEvent.click(within(agent).getByRole('button', { name: 'Copy agent prompt' }))
+    expect(writeText).toHaveBeenCalledWith(
+      `Read ${window.location.origin}/skill/SKILL.md and follow it to add the QUL starter kit Madani reader (madani-reader) to this project.`,
+    )
+    fireEvent.click(within(agent).getByRole('button', { name: 'Copy qul command' }))
+    expect(writeText).toHaveBeenLastCalledWith('qul add --kit madani-reader')
   })
 
   it('hydrates the server HTML without a mismatch', async () => {

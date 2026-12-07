@@ -85,7 +85,6 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       tutorials = navigation.first[:pages]
       expect(tutorials.find { |page| page[:key] == tutorial }).to include(title: 'Recitation', depth: 1)
       expect(tutorials.find { |page| page[:key] == 'tutorials' }).to include(depth: 0)
-      expect(navigation.find { |category| category[:key] == 'api' }).to include(badge: 'Coming soon')
     end
 
     it 'serves the docs index from the manifest, with the old title and description' do

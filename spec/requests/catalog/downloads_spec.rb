@@ -400,7 +400,7 @@ RSpec.describe 'File downloads', type: :request do
       rules.any? { |rule| path.match?(/\A#{Regexp.escape(rule).gsub('\*', '.*')}/) }
     end
 
-    it 'disallows both download URLs for every user agent, and leaves the resource pages open' do
+    it 'disallows both download URLs for every user agent, and leaves the resource pages and agent discovery open' do
       get '/robots.txt'
       lines = response.body.lines.map(&:strip).reject { |line| line.empty? || line.start_with?('#') }
       group = lines.drop_while { |line| line != 'User-agent: *' }.drop(1)
@@ -411,6 +411,9 @@ RSpec.describe 'File downloads', type: :request do
       expect(disallowed?(rules, "/resources/tafsir/#{resource.slug}/download/#{file.id}")).to be(true)
       expect(disallowed?(rules, "/resources/tafsir/#{resource.slug}")).to be(false)
       expect(disallowed?(rules, '/resources/tafsir')).to be(false)
+      ['/llms.txt', '/skill/SKILL.md', '/api/catalog/index.json', '/api/catalog/manifest.json'].each do |path|
+        expect(disallowed?(rules, path)).to be(false), path
+      end
     end
   end
 end

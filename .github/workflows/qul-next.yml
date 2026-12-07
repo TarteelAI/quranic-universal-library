@@ -25,6 +25,10 @@ jobs:
           node-version-file: .node-version
           cache: yarn
 
+      # The qul CLI has no dependencies, so it runs before the install.
+      - name: qul CLI tests
+        run: node --test cli/test/*.test.mjs
+
       # Install scripts only download Cypress and Puppeteer browsers, which nothing here uses.
       - name: Install
         run: yarn install --frozen-lockfile --ignore-scripts

@@ -14,9 +14,9 @@ describe the rules the code follows rather than weaknesses of the running site.
 ## Quality gate
 
 ```bash
-bin/gate                 # standalone tests, RuboCop on changed files, generated-types drift check,
-                         # tsc, ESLint + Prettier, RSpec and Vitest; needs fresh test clones and
-                         # the development clones
+bin/gate                 # standalone tests, qul CLI tests, RuboCop on changed files,
+                         # generated-types drift check, tsc, ESLint + Prettier, RSpec and Vitest;
+                         # needs fresh test clones and the development clones
 ```
 
 In the Docker setup (`qul-dev`, below) `bin/gate` cannot run whole in one place: the container
@@ -38,15 +38,16 @@ yarn lint:frontend && yarn format:frontend   # ESLint and Prettier on app/fronte
 yarn test:frontend                           # Vitest (component and SSR render tests)
 bin/vite build --ssr                         # SSR bundle that request specs using SsrServer need
 yarn test:browser                            # Playwright against real Rails (see Browser tests)
+node --test cli/test/*.test.mjs              # qul CLI (cli/): Node built-ins only, no install
 ```
 
 What CI runs and what stays local:
 
 - `.github/workflows/qul-next.yml` runs on pushes to, and pull requests based on, `qul-next`,
-  `sprint/**` and `stack/**` (never `main`). It needs no database, `.env` or secret: install
-  (`--frozen-lockfile --ignore-scripts`), `yarn typecheck` (which also compiles the committed
-  generated types and routes), `yarn lint:frontend`, `yarn format:frontend`,
-  `yarn test:frontend`, `vite build` and `vite build --ssr`.
+  `sprint/**` and `stack/**` (never `main`). It needs no database, `.env` or secret: the qul
+  CLI tests, install (`--frozen-lockfile --ignore-scripts`), `yarn typecheck` (which also
+  compiles the committed generated types and routes), `yarn lint:frontend`,
+  `yarn format:frontend`, `yarn test:frontend`, `vite build` and `vite build --ssr`.
 - `.github/workflows/tests.yml` runs the standalone `test/` suite on every pull request.
 - Local only, because they need the snapshot: `bin/rails typelizer:check` (some serializers
   read column types from the database), RSpec and `yarn test:browser`. Run `bin/gate` before

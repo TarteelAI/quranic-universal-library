@@ -82,8 +82,23 @@
       "needsOwner": [
         "worktree-env"
       ],
-      "passes": false,
-      "notes": "Protected surface (db/migrate/, db/schema.rb). Never run db:reset/db:prepare/maintain_test_schema! against the snapshot; use bin/snapshot-clones and commit only your own lines of db/schema.rb. Keep this chunk strictly to the two new table migrations so maintainers get one tiny, easy-to-review migration PR."
+      "passes": true,
+      "notes": "Protected surface (db/migrate/, db/schema.rb). Never run db:reset/db:prepare/maintain_test_schema! against the snapshot; use bin/snapshot-clones and commit only your own lines of db/schema.rb. Keep this chunk strictly to the two new table migrations so maintainers get one tiny, easy-to-review migration PR.",
+      "completedAt": "2026-12-03T23:51:32Z",
+      "handoff": {
+        "decisions": [
+          "Migrations 20261203120000_create_cli_tokens and 20261203120100_create_cli_authorization_codes, Migration[8.0] like their neighbours; user_id references null: false, FK on_delete: :cascade (deleting a user removes their tokens and codes).",
+          "NOT NULL on the fields 003-03 always sets: cli_tokens name/token_digest/token_prefix/scopes (default [\"read\"]); cli_authorization_codes code_digest/code_challenge/code_challenge_method/expires_at. cli_tokens.expires_at, redirect_uri, state, client_name stay nullable: tokens may be non-expiring, and manual mode has no redirect_uri.",
+          "Indexes: unique token_digest and code_digest, plus the user_id index from t.references (enough for the per-user caps in 003-03). No extra composite indexes.",
+          "db/schema.rb was hand-trimmed from the db:migrate dump: only the two create_table blocks, their two add_foreign_key lines and the version number. The dump header said Schema[8.1] (Rails 8.1.4.1 installed); kept the committed Schema[8.0] so nothing outside this story changes.",
+          "No frozen_string_literal comment: .rubocop.yml excludes db/migrate/** and bin/gate runs RuboCop with --force-exclusion. Neighbouring migrations also have no comment."
+        ],
+        "concerns": [
+          "Evidence (development clone, fresh from bin/snapshot-clones development, which applied 14 pending CMS migrations including these two): md5 of every other CMS table`s columns, indexes and FKs = d1826ed9110decb86266edb80fb2594e after migrate, after db:rollback STEP=2 (both reverted; 61 -> 59 tables) and after re-migrate (both migrated; 59 -> 61). Migrations use only the CMS connection, so QulQuranRecord/ApiClient cannot be touched. They are pure DDL, so no jobs are enqueued.",
+          "git diff db/schema.rb: +34/-1 (version line 2026_11_27_120000 -> 2026_12_03_120100, cli_authorization_codes + cli_tokens blocks, 2 FKs).",
+          "bin/gate was not run by the builder (protocol: driver runs checkpoint_cmd). Test clones were remade and have both tables; typelizer:check is clean."
+        ]
+      }
     },
     {
       "id": "003-03",

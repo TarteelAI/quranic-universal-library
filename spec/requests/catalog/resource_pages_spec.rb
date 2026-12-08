@@ -181,11 +181,78 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
       expect(props[:restriction]).to eq('<h5>Notice</h5>x()Ask first.')
     end
 
+    it 'leaves out the copyright notice of a restricted resource that has a licence' do
+      restricted = create_download_resource(restricted: true)
+      ResourcePermission.create!(resource_content_id: restricted.resource_content_id, copyright_notice: 'Old notice')
+      ResourceLicence.find_or_initialize_by(resource_content_id: restricted.resource_content_id)
+        .update!(licence: Licence.create!(name: 'Spec licence', title: 'Spec licence'))
+
+      get page_path(restricted)
+
+      expect(props[:restriction]).to include('See the Licence tab for how you may use it')
+      expect(props[:restriction]).not_to include('Old notice')
+    end
+
     describe 'tabs' do
       it 'has no changelog for a resource without changelog rows, and says the licence is not yet confirmed' do
         get page_path(resource, 'tab=changelog')
 
         expect(props).to include(changelog: [], licence: nil, tab: 'data')
+      end
+
+      it "gives the licence's full terms, sanitized, with what the resource's own link adds" do
+        licence = Licence.create!(
+          name: 'Spec licence', title: 'Spec licence terms', short_name: 'Spec', url: '', summary: 'In short.',
+          allowed_usage: '<ul><li onclick="x()">Reading</li></ul>', prohibited_usage: '<ul><li>Selling</li></ul>',
+          terms_and_conditions: '<blockquote>As is.</blockquote><script>x()</script>',
+          attribution: 'Spec publisher', copyright_holders: '<p>Spec publisher</p>', contact: 'spec@example.test',
+          credits: '<p>Licence credits</p>',
+        )
+        ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id).update!(
+          licence:, credits: '<p>Resource credits</p>', notes: '<p>A note</p>', source_url: 'https://example.test/src',
+        )
+
+        get page_path(resource, 'tab=licence')
+
+        expect(props[:tab]).to eq('licence')
+        expect(props[:licence]).to eq(
+          name: 'Spec', title: 'Spec licence terms', shortName: 'Spec', summary: 'In short.', url: nil,
+          allowed: '<ul><li>Reading</li></ul>', askFirst: nil, prohibited: '<ul><li>Selling</li></ul>',
+          terms: '<blockquote>As is.</blockquote>x()', notes: '<p>A note</p>',
+          copyrightHolders: '<p>Spec publisher</p>', credits: ['<p>Licence credits</p>', '<p>Resource credits</p>'],
+          specialThanks: [], contact: { label: 'spec@example.test', href: 'mailto:spec@example.test' },
+        )
+        expect(props[:attribution]).to eq(
+          line: 'Spec publisher',
+          qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): #{resource.licence_tab_url}",
+        )
+        expect(props[:source]).to eq(label: 'https://example.test/src', href: 'https://example.test/src')
+      end
+
+      it 'links the licence and source URLs only when they are web URLs' do
+        licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', url: 'javascript:alert(1)')
+        ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
+          .update!(licence:, source_url: 'data:text/html,x')
+
+        get page_path(resource, 'tab=licence')
+        expect(props[:licence][:url]).to be_nil
+        expect(props[:source]).to eq(label: 'data:text/html,x', href: nil)
+
+        licence.update!(url: ' https://example.test/licence ')
+        get page_path(resource, 'tab=licence')
+        expect(props[:licence][:url]).to eq('https://example.test/licence')
+      end
+
+      it "prefers the resource's own credit line, and gives QUL's line alone without a licence" do
+        get page_path(resource, 'tab=licence')
+        expect(props[:attribution]).to eq(line: nil, qul: "#{resource.catalog_name}, via Quranic Universal " \
+                                                          "Library (QUL): #{resource.licence_tab_url}",)
+
+        licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', attribution: 'Licence line')
+        ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
+          .update!(licence:, attribution: 'Resource line')
+        get page_path(resource, 'tab=licence')
+        expect(props[:attribution][:line]).to eq('Resource line')
       end
 
       it 'lists the published changelog entries, newest first, without their author' do
@@ -326,7 +393,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
       expect(props[:resource]).to include(status: 'stable', scriptFamily: 'Madani',
                                           summary: start_with('Mushaf layout with 604 pages'),)
       expect(props[:facts]).to include({ label: 'Script family', value: 'Madani' },
-                                       { label: 'Rendering', value: 'Glyph font for each page' },)
+                                       { label: 'Rendering', value: 'Glyph font for each page' })
       # The header has the type and the download panel the updated date.
       expect(props[:facts].pluck(:label)).not_to include('Type', 'Updated')
 
@@ -336,7 +403,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
       expect(props[:resource]).to include(name: 'Madinah layout', status: 'beta', scriptFamily: 'IndoPak')
       expect(props[:facts]).to include({ label: 'Script family', value: 'IndoPak' },
-                                       { label: 'Rendering', value: 'SVG' },)
+                                       { label: 'Rendering', value: 'SVG' })
     end
 
     describe 'the download sign-in returned for (?download=)' do
@@ -389,8 +456,10 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
     # Every key of the page's own props, at any depth. A key outside this list fails the spec, so
     # a new prop is a decision: no data source, changelog author, download count or user field.
     allowed_keys = [
-      :resource, :type, :statuses, :files, :facts, :worksWith, :changelog, :licence, :tab, :downloadMode,
-      :download, :issueUrl, :canDownload, :restriction, :release, :version, :updatedOn, :guidePath, :formatGuide,
+      :resource, :type, :statuses, :files, :facts, :worksWith, :changelog, :licence, :tab, :downloadMode, :download,
+      :attribution, :source, :line, :qul, :shortName, :allowed, :askFirst, :prohibited, :terms, :notes,
+      :copyrightHolders, :credits, :specialThanks, :contact, :href, :issueUrl, :canDownload, :restriction, :release,
+      :version, :updatedOn, :guidePath, :formatGuide,
       :schemas, :codeSample, :kind, :html, :language, :code, :columns, :id, :name, :toParam, :status, :scriptFamily,
       :language, :granularity, :summary, :info, :supersededBy, :rendering,
       :key, :label, :title, :description, :category, :filename, :format, :formatLabel, :byteSize,

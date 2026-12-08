@@ -14,6 +14,7 @@ import * as downloadPanel from '@/components/qul/download-panel'
 import * as fileDrop from '@/components/qul/file-drop'
 import * as gatedForm from '@/components/qul/gated-form'
 import * as icons from '@/components/qul/icons'
+import * as licence from '@/components/qul/licence'
 import * as nav from '@/components/qul/nav'
 import * as pageHeader from '@/components/qul/page-header'
 import * as requestDialog from '@/components/qul/request-dialog'
@@ -35,7 +36,7 @@ import * as overlays from '@/components/ui/overlays'
 import * as sonner from '@/components/ui/sonner'
 import * as tabs from '@/components/ui/tabs'
 
-import { catalogPageProps, resourcePageProps } from './catalog'
+import { catalogPageProps, licenceTerms, resourcePageProps } from './catalog'
 import { docsNavigation, tutorialDoc } from './content'
 import { cardLayoutPreview } from './previews'
 import { appsPageProps, homePageProps } from './site'
@@ -57,6 +58,7 @@ const modules = {
   fileDrop,
   gatedForm,
   icons,
+  licence,
   nav,
   pageHeader,
   requestDialog,
@@ -102,6 +104,7 @@ const { CodeBlock, DocBody, DocContents, DocsLayout, DocsNav, Playground } = doc
 const { DownloadPanel, WorksWith } = downloadPanel
 const { FileDrop } = fileDrop
 const { GatedForm } = gatedForm
+const { LicenceTab } = licence
 const { GoalCard, GoalIcon, KitCard, ResultCard } = start
 const { GitHubMark, QulIcon, ResourceIcon } = icons
 const { MegaMenu, MobileNav, NavAnchor } = nav
@@ -263,6 +266,18 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   CopyButton: { element: <CopyButton text={() => 'copied'} label="Copy link" />, text: 'aria-label="Copy link"' },
   SchemaTable: { element: <SchemaTable schema={resourcePageProps.schemas[0]} />, text: 'the ayah this row is for.' },
   WorksWith: { element: <WorksWith groups={resourcePageProps.worksWith} />, text: 'Digital Khatt' },
+  LicenceTab: {
+    element: (
+      <LicenceTab
+        licence={licenceTerms}
+        attribution={resourcePageProps.attribution}
+        source={resourcePageProps.source}
+        restriction={null}
+        issueUrl={resourcePageProps.issueUrl}
+      />
+    ),
+    text: 'Selling the fonts',
+  },
   AppIcon: { element: <AppIcon app={homePageProps.showcase[3]} />, text: 'QV' },
   ShardRing: { element: <ShardRing className="h-64" />, text: 'data-motion' },
   GitHubMark: { element: <GitHubMark />, text: '<svg' },

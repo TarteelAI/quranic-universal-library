@@ -13,7 +13,19 @@ module Catalog
     Fact = Data.define(:label, :value)
     Link = Data.define(:resource)
     Group = Data.define(:key, :label, :links)
+    VIEW_ONLY = 'The publisher allows this resource to be viewed here but not downloaded.'
+
     Licence = Data.define(:name, :url, :summary)
+    # The Licence tab: the licence's terms (usage lists, terms and conditions, copyright holders:
+    # sanitized HTML), what the resource's own link adds to them (a note, credits, special thanks,
+    # its source) and how to reach the copyright holder.
+    LicenceTerms = Data.define(:name, :title, :short_name, :summary, :url, :allowed, :ask_first, :prohibited,
+                               :terms, :notes, :credits, :special_thanks, :copyright_holders, :contact,)
+    # A label with a link where there is one (an email address, a web page).
+    Reference = Data.define(:label, :href)
+    # How to credit the resource: the credit line of the resource's link or its licence, and the
+    # line QUL adds, which names the resource and links to its Licence tab.
+    Attribution = Data.define(:line, :qul)
     Change = Data.define(:id, :title, :excerpt, :date)
 
     # Data (the default: an overview of the format, then the preview), Docs (the whole format doc),
@@ -61,7 +73,7 @@ module Catalog
 
     def self.find(param)
       DownloadableResource.published
-        .preload(:language, :downloadable_resource_tags, resource_content: :language)
+        .preload(:language, :downloadable_resource_tags, resource_content: [:language, { resource_licence: :licence }])
         .find_by_slug_or_id!(param)
     end
 
@@ -74,10 +86,16 @@ module Catalog
                    md5: Base64.decode64(blob.checksum.to_s).unpack1('H*'),) # rubocop:disable Naming/VariableNumber
     end
 
+    # A URL an editor typed, if it is a web URL: the page links it, so javascript: and the like stay out.
+    def self.web_url(url)
+      url = url.to_s.strip
+      url if url.match?(%r{\Ahttps?://})
+    end
+
     # The licence of a resource's content, or nil (the Licence tab and the bundle's zip README).
     def self.licence(resource)
       licence = resource.resource_content&.resource_licence&.licence
-      Licence.new(name: licence.badge_name, url: licence.url.presence, summary: licence.summary.presence) if licence
+      Licence.new(name: licence.badge_name, url: web_url(licence.url), summary: licence.summary.presence) if licence
     end
 
     def files
@@ -88,13 +106,15 @@ module Catalog
       self.class.download_allowed?(resource, @viewer)
     end
 
-    # Why a restricted resource cannot be downloaded: the copyright notice its permission row
-    # holds, as sanitized HTML, or a general sentence.
+    # Why a restricted resource cannot be downloaded, as sanitized HTML, for the download panel.
+    # With a licence, a general sentence that points to the licence's terms of use (the old
+    # permission row's notice is not shown); without one, that notice, or a general sentence.
     def restriction
       return unless resource.restrict_download?
+      return "#{VIEW_ONLY} See the Licence tab for how you may use it." if licence
 
       self.class.sanitize(resource.resource_content&.resource_permission&.copyright_notice) ||
-        'The publisher allows this resource to be viewed here but not downloaded. Ask them for permission to use it.'
+        "#{VIEW_ONLY} Ask them for permission to use it."
     end
 
     def summary
@@ -153,7 +173,22 @@ module Catalog
     end
 
     def licence
-      self.class.licence(resource)
+      return @licence if defined?(@licence)
+
+      @licence = licence_terms
+    end
+
+    def attribution
+      line = resource_licence&.attribution_text.to_s.strip.presence
+      Attribution.new(line:, qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): " \
+                                  "#{resource.licence_tab_url}",)
+    end
+
+    # Where the resource comes from, as its licence link names it. The content's data source is
+    # not sent (the props carry none).
+    def source
+      url = resource_licence&.source_url.to_s.strip.presence
+      Reference.new(label: url, href: self.class.web_url(url)) if url
     end
 
     def changelog
@@ -182,6 +217,39 @@ module Catalog
     end
 
     private
+
+    def resource_licence
+      resource.resource_content&.resource_licence
+    end
+
+    def licence_terms # rubocop:disable Metrics/AbcSize -- one prop per licence field
+      link = resource_licence
+      licence = link&.licence
+      return unless licence
+
+      sanitize = ->(html) { self.class.sanitize(html) }
+      LicenceTerms.new(
+        name: licence.badge_name, title: licence.title, short_name: licence.short_name.presence,
+        summary: licence.summary.presence, url: self.class.web_url(licence.url),
+        allowed: sanitize.call(licence.allowed_usage), ask_first: sanitize.call(licence.allowed_usage_with_permission),
+        prohibited: sanitize.call(licence.prohibited_usage), terms: sanitize.call(licence.terms_and_conditions),
+        notes: sanitize.call(link.notes), copyright_holders: sanitize.call(licence.copyright_holders),
+        credits: [licence.credits, link.credits].filter_map(&sanitize),
+        special_thanks: [licence.special_thanks, link.special_thanks].filter_map(&sanitize),
+        contact: contact(licence.contact),
+      )
+    end
+
+    # An email address, a web page or plain text.
+    def contact(value)
+      value = value.to_s.strip
+      return if value.empty?
+
+      href = if value.match?(URI::MailTo::EMAIL_REGEXP) then "mailto:#{value}"
+             elsif value.match?(%r{\Ahttps?://}) then value
+             end
+      Reference.new(label: value, href:)
+    end
 
     def published_files
       @published_files ||= resource.downloadable_files.where(published: true).with_attached_file

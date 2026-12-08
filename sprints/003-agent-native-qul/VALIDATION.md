@@ -30,7 +30,7 @@ admin tables, no token and no connection detail. Storage URLs are shortened to t
 | Discovery and docs parity (`/llms.txt`, `/skill/SKILL.md`, `/api/catalog/*`, every `config/docs.yml` key) | pass | [Discovery and docs parity](#discovery-and-docs-parity) |
 | Fresh-clone migration replay (migrate, roll back, migrate again, existing tables unchanged) | pass | [Migration replay](#migration-replay-on-fresh-clones) |
 | Production image: `cli/` absent, Memcached, SSR, new routes, no Redis or Sidekiq keys | pass on `linux/arm64`; `linux/amd64` is built by GitHub Actions | [Production image](#production-image) |
-| Full gate and Playwright at both widths, 0 failures | pass (one animation timing test passed on its rerun) | [Gate](#gate), [Browser suite](#full-browser-suite) |
+| Full gate, and Playwright at both widths | partial: gate passed; full browser run 258 passed, 1 failed, 43 skipped (the failure, an unrelated home animation timing test, passed when `home.spec.ts` was rerun alone; the changed specs passed 30/30 on their rerun). The full suite was not rerun. | [Gate](#gate), [Browser suite](#full-browser-suite) |
 
 ## Downloads in both modes
 

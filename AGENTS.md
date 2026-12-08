@@ -476,7 +476,7 @@ says: they sit in their own block of `config/routes.rb`, above the page-group co
 | --- | --- | --- |
 | `/llms.txt`, `/skill/SKILL.md` | `Content::AgentController` | the agent index and the [agent skill](GLOSSARY.md) (`config/agent/SKILL.md`) |
 | `/docs/:key.md`; `/docs/:key` with `Accept: text/markdown` | `Content::DocsMarkdownController` | a docs page's Markdown source |
-| `/api/catalog/index.json`, `resources/:type/:slug.json`, `kits.json`, `setup.json`, `manifest.json` | `Api::CatalogController` (`Catalog::PublicApi`) | the [catalog index](GLOSSARY.md), one resource, the kits, the guided setup's vocabulary, the [download manifest](GLOSSARY.md) |
+| `/api/catalog/index.json`, `/api/catalog/resources/:type/:slug.json`, `/api/catalog/kits.json`, `/api/catalog/setup.json`, `/api/catalog/manifest.json` | `Api::CatalogController` (`Catalog::PublicApi`) | the [catalog index](GLOSSARY.md), one resource, the kits, the guided setup's vocabulary, the [download manifest](GLOSSARY.md) |
 | `/cli/authorize` (GET, POST) | `Cli::AuthorizationsController` | the CLI sign-in's consent page (Inertia, `pages/cli`) |
 | `/api/cli/token` (POST, DELETE), `/api/cli/me` | `Api::Cli::TokensController` | code-for-token exchange, revocation, who a token is |
 
@@ -519,7 +519,10 @@ and a per-IP limit in front. Applying them is a production change, so a person d
 - **Cache Rules**, Eligible for cache, Edge TTL "Use cache-control header if present"
   (`respect_origin`), Browser TTL respecting the origin: `/llms.txt`, `/skill/SKILL.md`,
   `/docs/*.md` and `/api/catalog/*`. Query string excluded from the cache key on
-  `/api/catalog/*`: no catalog answer reads it.
+  `/api/catalog/*`: no catalog answer reads it. Not the extensionless `/docs/:key` (Markdown
+  with `Accept: text/markdown`): Cloudflare ignores `Vary: Accept` for non-image responses, so
+  it would serve Markdown to browsers. It stays origin-served unless a separate rule matches the
+  `Accept` request header.
 - Never cache `/api/cli/*`, `/cli/authorize` or the download URLs (`/resources/*/*/download/*`,
   `/resources/*/*/download`): their answers depend on who asks.
 - **Rate Limiting Rules**, counted per IP (`ip.src`), Block: `/api/cli/*`, `/api/catalog/*`,

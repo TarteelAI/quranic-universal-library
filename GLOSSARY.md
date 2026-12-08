@@ -51,13 +51,15 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
   `pairs_with` links and licence (`Catalog::PublicApi`). The same for every visitor and cached at
   the edge.
 - **Download manifest**: the public JSON of every published file, `/api/catalog/manifest.json`,
-  keyed by resource slug: each file's id, format, MD5, byte size, `updated_at` and download URL
-  (all from its Active Storage blob), the resource's status, `superseded_by` and `requires`, and
-  its recent changelog entries. One response for every request, cached at the edge.
+  keyed by resource slug: each file's `DownloadableFile` id, format and download URL (none when
+  restricted), with MD5, byte size and `updated_at` from its Active Storage blob, the resource's
+  status, `superseded_by` and `requires`, and its recent changelog entries. One response for
+  every request, cached at the edge.
 - **Lockfile (`qul.lock`)**: the JSON file the `qul` CLI writes in a developer's project and the
   project commits (`version: 1`, `cli/src/lock.mjs`): per resource slug the type, format, file
   id, MD5, byte size, `updated_at`, local path, whether it was extracted and the licence.
-  `qul install` restores it, `qul check` compares it with QUL and `qul update` moves it forward.
+  `qul install` restores the listed files, `qul check` compares the lock with QUL and `qul update`
+  moves it forward.
 - **CLI token**: a user's revocable Bearer token for the `qul` CLI or a script (`CliToken`, CMS
   database, stored as a SHA-256 digest). It is issued by the `/cli/authorize` sign-in, with a
   localhost callback or a code pasted by hand (`--manual`), lasts a year and is revoked by

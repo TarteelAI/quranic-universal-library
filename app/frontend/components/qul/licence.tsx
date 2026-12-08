@@ -108,8 +108,8 @@ export type LicenceTabProps = {
   licence: CatalogLicenceTerms | null
   attribution: CatalogAttribution
   source: CatalogReference | null
-  // Sanitized HTML: why the resource cannot be downloaded. Shown only without a licence, whose
-  // terms say it instead.
+  // Sanitized HTML: why the resource cannot be downloaded. Shown only without a licence; with one,
+  // the tab shows the licence alone and the download panel says the resource is view-only.
   restriction: string | null
   issueUrl: string
 }

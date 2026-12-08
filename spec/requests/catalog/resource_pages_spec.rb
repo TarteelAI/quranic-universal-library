@@ -189,7 +189,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
       get page_path(restricted)
 
-      expect(props[:restriction]).to include('See the Licence tab')
+      expect(props[:restriction]).to include('See the Licence tab for how you may use it')
       expect(props[:restriction]).not_to include('Old notice')
     end
 
@@ -227,6 +227,20 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
           qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): #{resource.licence_tab_url}",
         )
         expect(props[:source]).to eq(label: 'https://example.test/src', href: 'https://example.test/src')
+      end
+
+      it 'links the licence and source URLs only when they are web URLs' do
+        licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', url: 'javascript:alert(1)')
+        ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
+          .update!(licence:, source_url: 'data:text/html,x')
+
+        get page_path(resource, 'tab=licence')
+        expect(props[:licence][:url]).to be_nil
+        expect(props[:source]).to eq(label: 'data:text/html,x', href: nil)
+
+        licence.update!(url: ' https://example.test/licence ')
+        get page_path(resource, 'tab=licence')
+        expect(props[:licence][:url]).to eq('https://example.test/licence')
       end
 
       it "prefers the resource's own credit line, and gives QUL's line alone without a licence" do

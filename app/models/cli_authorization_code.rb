@@ -38,8 +38,8 @@ class CliAuthorizationCode < ApplicationRecord
   end
 
   # The code issued for this code_verifier and redirect_uri (nil in manual mode), if it was unused
-  # and unexpired. A code is used up by its first exchange, whether that one matches or not: only one
-  # request can win the UPDATE.
+  # and unexpired and its user is not locked. A code is used up by its first exchange, whether that one
+  # matches or not: only one request can win the UPDATE.
   def self.consume!(code, code_verifier:, redirect_uri:)
     record = find_by(code_digest: CliToken.digest(code))
     return unless record
@@ -48,7 +48,8 @@ class CliAuthorizationCode < ApplicationRecord
     unused = where(id: record.id, consumed_at: nil).where('expires_at > ?', now)
     return unless unused.update_all(consumed_at: now) == 1
 
-    record if record.redirect_uri == redirect_uri && record.verifier_matches?(code_verifier)
+    record if record.redirect_uri == redirect_uri && record.verifier_matches?(code_verifier) &&
+              !record.user.access_locked?
   end
 
   def manual?

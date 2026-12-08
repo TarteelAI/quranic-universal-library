@@ -276,6 +276,14 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
         expect_oauth_error(:bad_request, 'invalid_grant')
       end
 
+      it 'fails while the user is locked, and mints no token' do
+        user.lock_access!(send_instructions: false)
+
+        exchange(code)
+        expect_oauth_error(:bad_request, 'invalid_grant')
+        expect(CliToken.where(user:).count).to eq(0)
+      end
+
       it 'keeps the code and its verifier out of the logs' do
         exchange(code)
 

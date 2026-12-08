@@ -67,6 +67,24 @@ test('install --force refuses a symlinked destination file and writes nothing ou
   assert.equal(await readFile(target, 'utf8'), 'not mine')
 })
 
+test('update refuses a symlinked destination file before fetching anything', async (t) => {
+  const { catalog, files, qul, path } = await added(t)
+  const outside = await tempDir(t)
+  const target = join(outside, 'b.json')
+  await writeFile(target, 'not mine')
+  await rm(await path('b'))
+  await symlink(target, await path('b'))
+  replaceBlob(files.b, 'b v2')
+  const hits = storageHits(catalog)
+
+  const result = await qul('update', 'b')
+  assert.equal(result.code, 1)
+  assert.match(result.stderr, /Cannot write b: \S+ is a symbolic link\./)
+  assert.equal(storageHits(catalog), hits, 'storage is never reached')
+  assert.deepEqual(await readdir(outside), ['b.json'])
+  assert.equal(await readFile(target, 'utf8'), 'not mine')
+})
+
 test('install fails, naming the slugs, when QUL has moved past qul.lock', async (t) => {
   const { catalog, files, qul, path } = await added(t)
   await rm(await path('b'))

@@ -40,8 +40,13 @@ class CliToken < ApplicationRecord
     OpenSSL::Digest::SHA256.hexdigest(token)
   end
 
+  # Revokes the token if it is still active; true when this call revoked it. One conditional UPDATE, so
+  # of two concurrent revokes only one wins, and an expired token is left as it is.
   def revoke!
-    update!(revoked_at: Time.current)
+    now = Time.current
+    revoked = CliToken.active.where(id:).update_all(revoked_at: now, updated_at: now) == 1
+    reload if revoked
+    revoked
   end
 
   private

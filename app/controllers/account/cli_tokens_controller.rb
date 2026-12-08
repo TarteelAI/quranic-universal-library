@@ -9,11 +9,8 @@ module Account
 
     def destroy
       token = CliToken.where(user: current_user).find(params.expect(:id))
-      unless CliToken.active.exists?(token.id)
-        return redirect_to account_settings_path, alert: 'That token was already revoked or expired.'
-      end
+      return redirect_to account_settings_path, alert: 'That token was already revoked or expired.' unless token.revoke!
 
-      token.revoke!
       redirect_to account_settings_path, notice: "Revoked #{token.name}. The CLI that used it is signed out."
     end
 

@@ -36,6 +36,30 @@ RSpec.describe CliToken do
     end
   end
 
+  describe '#revoke!' do
+    let(:record) { described_class.issue!(user:, name: 'qul').first }
+
+    it 'revokes an active token once, and reports whether this call revoked it' do
+      freeze_time do
+        expect(record.revoke!).to be(true)
+        expect(record.revoked_at).to eq(Time.current)
+        expect(record.reload.revoked_at).to eq(Time.current)
+      end
+
+      travel 1.minute do
+        expect(record.revoke!).to be(false)
+        expect(record.reload.revoked_at).to be < Time.current
+      end
+    end
+
+    it 'leaves an expired token as it is' do
+      record.update!(expires_at: 1.second.ago)
+
+      expect(record.revoke!).to be(false)
+      expect(record.reload.revoked_at).to be_nil
+    end
+  end
+
   describe '.authenticate' do
     let!(:issued) { described_class.issue!(user:, name: 'qul') }
     let(:record) { issued.first }

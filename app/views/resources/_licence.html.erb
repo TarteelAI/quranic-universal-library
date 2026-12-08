@@ -18,7 +18,7 @@
 
       <% if licence.url.present? %>
         <p class="mt-2 mb-0">
-          <%= link_to 'Read the full licence', licence.url, target: '_blank', rel: 'noopener' %>
+          <%= web_link licence.url, 'Read the full licence' %>
         </p>
       <% end %>
     </div>
@@ -81,7 +81,7 @@
         <% if link.source_url.present? %>
           <tr>
             <th class="w-48">Source</th>
-            <td><%= link.source_url.match?(%r{\Ahttps?://}) ? link_to(link.source_url, link.source_url, target: '_blank', rel: 'noopener') : link.source_url %></td>
+            <td><%= web_link link.source_url %></td>
           </tr>
         <% elsif source %>
           <tr>

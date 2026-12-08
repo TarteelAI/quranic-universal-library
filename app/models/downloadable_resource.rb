@@ -35,10 +35,6 @@ class DownloadableResource < ApplicationRecord
   validates :name, :cardinality_type, :resource_type, :resource_content, presence: true
 
   scope :published, -> { where published: true }
-
-  def licence_tab_url
-    "#{SeoHelper::HOST}/resources/#{resource_type}/#{slug.presence || id}?tab=licence"
-  end
   scope :quran_script, -> { where resource_type: 'quran-script' }
 
   RESOURCE_TYPES = [
@@ -105,6 +101,11 @@ class DownloadableResource < ApplicationRecord
     else
       downloadable_resource_tags.pluck(:name)
     end
+  end
+
+  # The resource's Licence tab on the production host, which credit lines link to.
+  def licence_tab_url
+    "#{SeoHelper::HOST}/resources/#{resource_type}/#{slug.presence || id}?tab=licence"
   end
 
   def run_export_action

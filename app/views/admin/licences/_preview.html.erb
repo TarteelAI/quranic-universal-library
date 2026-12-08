@@ -40,7 +40,7 @@
           <% if licence.publish_on_qul? %>
             <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-green-100 text-green-800">Published on QUL</span>
           <% else %>
-            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-red-100 text-red-800">Not published: resources under it are hidden</span>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-red-100 text-red-800">Not marked for publishing on QUL</span>
           <% end %>
         </div>
         <h2 class="m-0 text-2xl font-semibold"><%= licence.title %></h2>
@@ -48,7 +48,7 @@
           <p class="m-0 text-gray-700 leading-relaxed"><%= licence.summary %></p>
         <% end %>
         <% if licence.url.present? %>
-          <%= link_to 'Read the full licence ↗', licence.url, target: '_blank', rel: 'noopener', class: 'text-sm' %>
+          <%= web_link licence.url, 'Read the full licence ↗', class: 'text-sm' %>
         <% end %>
       </section>
 
@@ -65,6 +65,13 @@
             </section>
           <% end %>
         </div>
+      <% end %>
+
+      <% if example&.notes.present? %>
+        <section class="<%= card %>">
+          <h3 class="m-0 mb-2 text-base font-semibold">About this resource</h3>
+          <div class="<%= rich %>"><%= safe_html example.notes %></div>
+        </section>
       <% end %>
 
       <% if licence.terms_and_conditions.present? %>
@@ -119,11 +126,7 @@
         <% if example&.source_url.present? %>
           <div>
             <div class="<%= label %> mb-1">Source</div>
-            <% if example.source_url.match?(%r{\Ahttps?://}) %>
-              <%= link_to example.source_url, example.source_url, target: '_blank', rel: 'noopener', class: 'break-all' %>
-            <% else %>
-              <%= example.source_url %>
-            <% end %>
+            <%= web_link example.source_url, class: 'break-all' %>
           </div>
         <% end %>
       </aside>

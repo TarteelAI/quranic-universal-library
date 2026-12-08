@@ -40,7 +40,7 @@ ActiveAdmin.register Licence do
           elsif Licence::HTML_FIELDS.include?(field)
             div safe_html(value), class: 'prose prose-sm max-w-none'
           elsif field == :url
-            link_to value, value, target: '_blank', rel: 'noopener'
+            web_link value
           else
             value.to_s
           end
@@ -109,13 +109,14 @@ ActiveAdmin.register Licence do
 
     # Case-sensitive, only surrounding whitespace is ignored.
     if params[:confirm_name].to_s.strip != resource.name
-      return redirect_to [:cms, resource], alert: "The name you typed doesn't match, nothing was deleted."
+      return redirect_to [:cms, resource], alert: "The name you typed doesn't match, nothing was deleted.",
+                                           status: :see_other
     end
 
     name = resource.name
     resource.destroy!
 
-    redirect_to cms_licences_path, notice: "#{name} has been deleted."
+    redirect_to cms_licences_path, notice: "#{name} has been deleted.", status: :see_other
   end
 
   member_action :add_resources, method: [:get, :post] do
@@ -125,7 +126,8 @@ ActiveAdmin.register Licence do
       ids = Array(params[:resource_content_ids]).compact_blank.map(&:to_i)
       resource.add_resource_contents(ids)
 
-      redirect_to [:cms, resource], notice: "Added #{ids.size} #{'resource'.pluralize(ids.size)} to this licence."
+      redirect_to [:cms, resource], notice: "Added #{ids.size} #{'resource'.pluralize(ids.size)} to this licence.",
+                                    status: :see_other
     else
       query = params[:q].to_s.strip
       type = params[:type].presence
@@ -158,7 +160,7 @@ ActiveAdmin.register Licence do
   member_action :remove_resource, method: :delete do
     authorize! :update, resource
     resource.resource_licences.where(resource_content_id: params[:resource_content_id].to_i).destroy_all
-    redirect_to [:cms, resource], notice: 'Resource removed from this licence.'
+    redirect_to [:cms, resource], notice: 'Resource removed from this licence.', status: :see_other
   end
 
   permit_params :name, :title, :short_name, :url, :publish_on_qul, :summary, :allowed_usage,

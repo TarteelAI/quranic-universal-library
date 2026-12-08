@@ -228,9 +228,7 @@ GEM
       domain_name (~> 0.5)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
-    image_processing (1.14.0)
-      mini_magick (>= 4.9.5, < 6)
-      ruby-vips (>= 2.0.17, < 3)
+    image_processing (2.3.0)
     inertia_rails (3.23.0)
       railties (>= 6)
     inherited_resources (1.14.0)
@@ -307,8 +305,6 @@ GEM
     mime-types (3.5.2)
       mime-types-data (~> 3.2015)
     mime-types-data (3.2024.0702)
-    mini_magick (5.3.1)
-      logger
     mini_mime (1.1.5)
     mini_portile2 (2.8.9)
     minitest (6.1.0)
@@ -674,7 +670,7 @@ DEPENDENCIES
   escompress (~> 1.0)
   ffi-hunspell
   groupdate
-  image_processing
+  image_processing (>= 2.3.0)
   inertia_rails (~> 3.23.0)
   inline_svg (~> 1.10)
   jbuilder (~> 2.13)
@@ -705,6 +701,7 @@ DEPENDENCIES
   rubocop-rails
   rubocop-rspec
   ruby-lokalise-api (~> 4.5.1)
+  ruby-vips
   rubyzip (~> 3.4)
   sassc-rails (= 2.1.2)
   sentry-rails (~> 6.1.2)

@@ -14,7 +14,8 @@
 #   Most rows carry only the licence. The table is in the CMS database, keyed by
 #   resource_content_id, because the content database is never migrated. Rows are copied from
 #   the resource_permissions that name a licence, with their credit line and their own terms (as
-#   the note); resource_permissions is dropped later.
+#   the note). resource_permissions stays: a row without a licence keeps its notice, credit line
+#   and terms there, and they must move before the table is dropped.
 #
 # `down` restores the columns but keeps the HTML the lists were turned into.
 class ReworkLicences < ActiveRecord::Migration[8.0]

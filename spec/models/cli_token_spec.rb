@@ -80,4 +80,36 @@ RSpec.describe CliToken do
       expect(described_class.authenticate('')).to be_nil
     end
   end
+
+  # Issues racing on separate connections for the last active slot; these examples commit their rows.
+  describe '.issue! under concurrent exchanges' do
+    self.use_transactional_tests = false
+
+    after do
+      described_class.where(user:).delete_all
+      user.delete
+    end
+
+    it 'issues only one of many concurrent tokens at ACTIVE_LIMIT - 1' do
+      (described_class::ACTIVE_LIMIT - 1).times { described_class.issue!(user:, name: 'qul') }
+      ready = Queue.new
+      start = Queue.new
+      threads = Array.new(4) do
+        Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do
+            ready << true
+            start.pop
+            described_class.issue!(user:, name: 'qul').first
+          rescue ActiveRecord::RecordInvalid
+            nil
+          end
+        end
+      end
+      4.times { ready.pop }
+      4.times { start << true }
+
+      expect(threads.filter_map(&:value).size).to eq(1)
+      expect(described_class.active.where(user:).count).to eq(described_class::ACTIVE_LIMIT)
+    end
+  end
 end

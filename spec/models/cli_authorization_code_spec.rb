@@ -142,6 +142,15 @@ RSpec.describe CliAuthorizationCode do
       expect(described_class.consume!(code, code_verifier: verifier, redirect_uri: callback)).to eq(record)
     end
 
+    it 'fails while the user is locked, and uses the code up' do
+      user.lock_access!(send_instructions: false)
+      expect(described_class.consume!(code, code_verifier: verifier, redirect_uri: callback)).to be_nil
+
+      user.unlock_access!
+      expect(described_class.consume!(code, code_verifier: verifier, redirect_uri: callback)).to be_nil
+      expect(record.reload.consumed_at).to be_present
+    end
+
     it 'takes a manual code without a redirect_uri' do
       manual = build_code(redirect_uri: nil, state: nil)
       manual_code = manual.issue!
@@ -180,6 +189,38 @@ RSpec.describe CliAuthorizationCode do
       4.times { start << true }
 
       expect(threads.filter_map(&:value)).to eq([record])
+    end
+  end
+
+  # Consents racing on separate connections for the last code of the hour; these examples commit their rows.
+  describe '#issue! under concurrent consents' do
+    self.use_transactional_tests = false
+
+    after do
+      described_class.where(user:).delete_all
+      user.delete
+    end
+
+    it 'issues only one of many concurrent codes at HOURLY_LIMIT - 1' do
+      (described_class::HOURLY_LIMIT - 1).times { build_code.issue! }
+      ready = Queue.new
+      start = Queue.new
+      threads = Array.new(4) do
+        Thread.new do
+          ActiveRecord::Base.connection_pool.with_connection do
+            ready << true
+            start.pop
+            build_code.issue!
+          rescue ActiveRecord::RecordInvalid
+            nil
+          end
+        end
+      end
+      4.times { ready.pop }
+      4.times { start << true }
+
+      expect(threads.filter_map(&:value).size).to eq(1)
+      expect(described_class.where(user:).count).to eq(described_class::HOURLY_LIMIT)
     end
   end
 end

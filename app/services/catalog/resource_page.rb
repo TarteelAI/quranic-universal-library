@@ -76,8 +76,8 @@ module Catalog
 
     # The licence of a resource's content, or nil (the Licence tab and the bundle's zip README).
     def self.licence(resource)
-      licence = resource.resource_content&.resource_permission&.licence
-      Licence.new(name: licence.display_name, url: licence.url.presence, summary: licence.summary.presence) if licence
+      licence = resource.resource_content&.resource_licence&.licence
+      Licence.new(name: licence.badge_name, url: licence.url.presence, summary: licence.summary.presence) if licence
     end
 
     def files

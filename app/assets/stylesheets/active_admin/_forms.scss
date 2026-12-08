@@ -143,6 +143,11 @@ form {
       margin: 0.5em 0 0 20%;
     }
 
+    /* A checkbox's label floats across the row; start its hint below it. */
+    &.boolean p.inline-hints {
+      clear: both;
+    }
+
     /* Date and Time Fields */
     &.date_select, &.time_select, &.datetime_select {
       fieldset ol li {

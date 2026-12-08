@@ -76,7 +76,7 @@ ActiveAdmin.register ImportantNote do
       if note.save
         redirect_to [:cms, note], notice: 'Note created successfully'
       else
-        render action: :new
+        render action: :new, status: :unprocessable_entity
       end
     end
   end

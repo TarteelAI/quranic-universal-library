@@ -1,10 +1,6 @@
-<% if items.any? %>
+<% if html.present? %>
   <div class="licence-terms-card licence-terms-<%= kind %>">
     <h3><%= title %></h3>
-    <ul>
-      <% items.each do |item| %>
-        <li><%= item %></li>
-      <% end %>
-    </ul>
+    <%= safe_html html %>
   </div>
 <% end %>

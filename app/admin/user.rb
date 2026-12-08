@@ -161,7 +161,7 @@ ActiveAdmin.register User do
       if resource.update(attributes)
         redirect_to [:cms, resource], notice: 'Updated successfully'
       else
-        render action: :edit
+        render action: :edit, status: :unprocessable_entity
       end
     end
 

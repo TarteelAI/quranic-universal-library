@@ -41,3 +41,8 @@ en:
         source_url: "Source code link"
         uses: "Resources used"
         contact: "Contact email"
+      licence:
+        url: "URL"
+        publish_on_qul: "Publish on QUL"
+      resource_licence:
+        source_url: "Source URL"

@@ -15,7 +15,7 @@
                   <span class="text-gray-500"><%= content.sub_type %><%= " · #{content.language_name}" if content.language_name.present? %></span>
                 </label>
                 <% if (other = other_licences[content.id]) %>
-                  <div class="text-xs text-amber-700">Currently on <%= other.licence.display_name %>, adding it moves it here</div>
+                  <div class="text-xs text-amber-700">Currently on <%= other.licence.name %>, adding it moves it here</div>
                 <% end %>
               </td>
             </tr>

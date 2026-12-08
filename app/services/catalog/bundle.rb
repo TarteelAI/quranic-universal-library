@@ -25,7 +25,7 @@ module Catalog
 
     def items
       resources = DownloadableResource.published.where(id: @ids)
-        .preload(downloadable_files: { file_attachment: :blob }, resource_content: { resource_permission: :licence })
+        .preload(downloadable_files: { file_attachment: :blob }, resource_content: { resource_licence: :licence })
         .index_by(&:id)
       @ids.map do |id|
         resource = resources[id]

@@ -181,6 +181,18 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
       expect(props[:restriction]).to eq('<h5>Notice</h5>x()Ask first.')
     end
 
+    it 'leaves out the copyright notice of a restricted resource that has a licence' do
+      restricted = create_download_resource(restricted: true)
+      ResourcePermission.create!(resource_content_id: restricted.resource_content_id, copyright_notice: 'Old notice')
+      ResourceLicence.find_or_initialize_by(resource_content_id: restricted.resource_content_id)
+        .update!(licence: Licence.create!(name: 'Spec licence', title: 'Spec licence'))
+
+      get page_path(restricted)
+
+      expect(props[:restriction]).to include('See the Licence tab')
+      expect(props[:restriction]).not_to include('Old notice')
+    end
+
     describe 'tabs' do
       it 'has no changelog for a resource without changelog rows, and says the licence is not yet confirmed' do
         get page_path(resource, 'tab=changelog')

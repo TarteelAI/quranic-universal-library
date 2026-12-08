@@ -98,10 +98,12 @@ module Catalog
       self.class.download_allowed?(resource, @viewer)
     end
 
-    # Why a restricted resource cannot be downloaded: the copyright notice its permission row
-    # holds, as sanitized HTML, or a general sentence.
+    # Why a restricted resource cannot be downloaded, as sanitized HTML. With a licence, the
+    # Licence tab has the terms and the old permission row's notice is not shown; without one,
+    # that notice, or a general sentence.
     def restriction
       return unless resource.restrict_download?
+      return 'The publisher allows this resource to be viewed here but not downloaded. See the Licence tab.' if licence
 
       self.class.sanitize(resource.resource_content&.resource_permission&.copyright_notice) ||
         'The publisher allows this resource to be viewed here but not downloaded. Ask them for permission to use it.'

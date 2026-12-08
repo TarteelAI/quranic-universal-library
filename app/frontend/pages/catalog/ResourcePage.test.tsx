@@ -232,7 +232,7 @@ describe('catalog/ResourcePage', () => {
 
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByRole('heading', { name: 'QCF V4 Tajweed font notice' })).toBeDefined()
-    expect(within(panel).getByText('Confirmed')).toBeDefined()
+    expect(within(panel).queryByText('Confirmed')).toBeNull()
     for (const [title, item] of [
       ['Allowed', 'Charitable, non-commercial use'],
       ['Ask first', 'Printing or publishing'],

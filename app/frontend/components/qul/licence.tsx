@@ -108,14 +108,15 @@ export type LicenceTabProps = {
   licence: CatalogLicenceTerms | null
   attribution: CatalogAttribution
   source: CatalogReference | null
-  // Sanitized HTML: why the resource cannot be downloaded.
+  // Sanitized HTML: why the resource cannot be downloaded. Shown only without a licence, whose
+  // terms say it instead.
   restriction: string | null
   issueUrl: string
 }
 
 // The Licence tab of a resource detail page: the full terms of its licence, how to credit it and
 // who owns it. Every part is left out when the licence has nothing for it. Without a licence it
-// says so, and still gives the credit line and the source.
+// says so, and gives the download restriction, the credit line and the source.
 export function LicenceTab({ licence, attribution, source, restriction, issueUrl }: LicenceTabProps) {
   const restrictionNote = restriction && (
     <div
@@ -179,7 +180,6 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
         <div className="flex flex-wrap items-center gap-2">
           <span className={LABEL}>Licence</span>
           {licence.shortName && <Badge variant="secondary">{licence.shortName}</Badge>}
-          <Badge variant="success">Confirmed</Badge>
         </div>
         <h2 className="text-xl font-medium text-balance">{licence.title}</h2>
         {licence.summary && <p className="max-w-prose text-pretty">{licence.summary}</p>}
@@ -195,8 +195,6 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
           </a>
         )}
       </section>
-
-      {restrictionNote}
 
       {usage.length > 0 && (
         <section aria-labelledby="licence-usage" className="flex flex-col gap-3">

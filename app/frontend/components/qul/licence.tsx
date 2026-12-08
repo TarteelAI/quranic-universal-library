@@ -150,8 +150,8 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
           </div>
           <h2 className="text-xl font-medium">Licence not yet confirmed</h2>
           <p className="max-w-prose text-muted-foreground">
-            We have not confirmed the licence of this resource yet. Until we do, treat it as all rights reserved: use it
-            for personal study, and ask the copyright holder before you publish or redistribute it.
+            We have not confirmed the licence of this resource yet. Until we do, treat it as all rights reserved and
+            check its terms with the publisher before you use it.
           </p>
         </section>
         {restrictionNote}

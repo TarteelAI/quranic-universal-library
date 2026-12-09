@@ -43,7 +43,9 @@ gem "redis", "~> 4.0"
 # Detect language from text
 
 # Image processing
-gem 'image_processing', require: false
+gem 'image_processing', '~> 2.3', require: false
+# image_processing 2 no longer installs a backend; Active Storage uses vips (load_defaults 8.0)
+gem 'ruby-vips', require: false
 
 # Admin panel
 gem 'activeadmin', '~> 3.2.3'

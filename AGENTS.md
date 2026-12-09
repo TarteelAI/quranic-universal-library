@@ -64,7 +64,7 @@ The snapshot is two Postgres databases restored from a production backup (connec
 and restore steps are in the private sprint notes). Nothing runs against the snapshot itself:
 development and test each use their own clones, made with `CREATE DATABASE … TEMPLATE`.
 
-1. Ruby inside the Gemfile range (3.3.3 to 3.3.10; Docker uses 3.3.10), Node 24.19.0
+1. Ruby inside the Gemfile range (3.3.3 to 3.3.10; Docker uses 3.3.10), Node 24.24.0
    (`.node-version`), yarn classic.
 2. `bundle install`, then `yarn install` and `yarn build && yarn build:css` (the old pages need
    `app/assets/builds`).

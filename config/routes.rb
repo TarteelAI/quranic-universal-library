@@ -317,6 +317,15 @@ Rails.application.routes.draw do
     get :mushaf
   end
 
+  namespace :api do
+    get 'resources', to: 'resources#index'
+    get 'resources/recitations', to: 'resources#recitations'
+    get 'resources/translations', to: 'resources#translations'
+    get 'resources/tafsirs', to: 'resources#tafsirs'
+    get 'resources/scripts', to: 'resources#scripts'
+    get 'resources/mushafs', to: 'resources#mushafs'
+  end
+
   get '/ayah/:key', to: 'ayah#show', as: :ayah
   get '/ayah/:key/text', to: 'ayah#text', as: :ayah_text
   get '/ayah/:key/translations', to: 'ayah#translations', as: :ayah_translations

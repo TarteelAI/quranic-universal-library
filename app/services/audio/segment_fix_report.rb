@@ -9,6 +9,7 @@ module Audio
       'ayah_timing'        => 'Ayah timing',
       'ayah_overlap'       => 'Ayah overlap',
       'ayah_gap'           => 'Ayah gap',
+      'ayah_past_duration' => 'Ayah past audio duration',
       'missing_words'      => 'Missing words',
       'word_timing'        => 'Word timing',
       'word_overlap'       => 'Words overlap',
@@ -22,6 +23,7 @@ module Audio
       'ayah_timing'        => 'critical',
       'ayah_overlap'       => 'critical',
       'trailing_gap'       => 'critical',
+      'ayah_past_duration' => 'critical',
       'ayah_gap'           => 'warning',
       'missing_words'      => 'warning',
       'word_timing'        => 'warning',
@@ -31,7 +33,7 @@ module Audio
     }.freeze
 
     CATEGORY_ORDER = %w[
-      missing_segments ayah_timing ayah_overlap ayah_gap trailing_gap
+      missing_segments ayah_timing ayah_overlap ayah_gap trailing_gap ayah_past_duration
       missing_words word_timing word_overlap word_past_duration repeated_words
     ].freeze
 

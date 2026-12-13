@@ -43,7 +43,9 @@ gem "redis", "~> 4.0"
 # Detect language from text
 
 # Image processing
-gem 'image_processing', require: false
+gem 'image_processing', '>= 2.3.0', require: false
+# Soft dependency of image_processing 2.x; Active Storage uses it for image analysis
+gem 'ruby-vips', require: false
 
 # Admin panel
 gem 'activeadmin', '~> 3.2.3'

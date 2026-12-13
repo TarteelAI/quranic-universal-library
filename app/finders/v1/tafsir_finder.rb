@@ -37,17 +37,24 @@ module V1
     def for_ayahs(verse_ids)
       return Tafsir.none if verse_ids.empty?
 
-      min_verse_id = verse_ids.min
-      max_verse_id = verse_ids.max
+      scope = Tafsir
+                .where(archived: false)
+                .where(resource_content_id: @resource_content_id)
 
-      Tafsir
-        .where(archived: false)
-        .where(resource_content_id: @resource_content_id)
-        .where('start_verse_id <= ? AND end_verse_id >= ?', max_verse_id, min_verse_id)
-        .order(Arel.sql("array_position(ARRAY[#{verse_ids.join(',')}], start_verse_id)"))
+      # A tafsir group can span several ayahs, so keep groups overlapping any
+      # requested run of consecutive ayahs (ayah_keys can list unrelated ayahs).
+      overlapping = contiguous_ranges(verse_ids).map do |range|
+        scope.where(start_verse_id: ..range.last, end_verse_id: range.first..)
+      end.reduce(:or)
+
+      overlapping.order(Arel.sql("array_position(ARRAY[#{verse_ids.join(',')}], start_verse_id)"))
     end
 
     protected
+
+    def contiguous_ranges(verse_ids)
+      verse_ids.uniq.sort.slice_when { |previous, current| current != previous + 1 }.map { |run| run.first..run.last }
+    end
 
     def approved_tafsir_resources
       ResourceContent.tafsirs.approved

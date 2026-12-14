@@ -18,8 +18,8 @@ class EdgeCachedController < ApplicationController
   private
 
   # Marks the answer shareable and answers 304 when the request's ETag matches; render only when true.
-  def stale_for_everyone?(etag)
-    expires_in MAX_AGE, public: true, 's-maxage': SHARED_MAX_AGE.to_i, stale_while_revalidate: SHARED_MAX_AGE
+  def stale_for_everyone?(etag, max_age: MAX_AGE, shared_max_age: SHARED_MAX_AGE)
+    expires_in max_age, public: true, 's-maxage': shared_max_age.to_i, stale_while_revalidate: shared_max_age
     stale?(etag: etag, public: true)
   end
 end

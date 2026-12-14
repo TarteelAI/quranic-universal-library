@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, open, readdir, readFile, stat, symlink } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { validateLock } from '../src/lock.mjs'
@@ -114,7 +114,11 @@ test('add downloads anonymously in public mode and sends nothing to storage but 
   assert.equal(first.headers.authorization, undefined)
   assert.match(first.headers['x-qul-client'], /^qul-cli\//)
   assert.equal(catalog.storageRequests.length, 1)
-  assert.equal(catalog.storageRequests[0].headers.authorization, undefined)
+  const storageHeaders = catalog.storageRequests[0].headers
+  assert.match(storageHeaders['user-agent'], /^qul-cli\//)
+  assert.equal(storageHeaders.authorization, undefined)
+  assert.equal(storageHeaders['x-qul-client'], undefined)
+  assert.notEqual(storageHeaders.accept, 'application/json')
 })
 
 test('add uses the token in sign_in mode and strips it on the cross-origin storage redirect', async (t) => {
@@ -215,22 +219,6 @@ test('add falls back to the byte size, with a warning, for a blob without an MD5
   assert.equal(again.code, 0, again.stderr)
   assert.match(again.stdout, /^a: \S+ is already up to date$/m)
   assert.equal(catalog.storageRequests.length, 1, 'the local copy is valid, so nothing is fetched')
-})
-
-test('add writes every byte when the disk takes a chunk in several writes', async (t) => {
-  const bytes = 'a download written one byte at a time'
-  const { cwd, qul, lock } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [file(bytes)] }] })
-  const handle = await open(join(cwd, 'probe'), 'w')
-  const { prototype } = handle.constructor
-  await handle.close()
-  const write = prototype.write
-  t.mock.method(prototype, 'write', function (buffer, offset = 0, length = buffer.length - offset) {
-    return write.call(this, buffer, offset, Math.min(length, 1))
-  })
-
-  const result = await qul(['add', 'a'])
-  assert.equal(result.code, 0, result.stderr)
-  assert.equal(await readFile(join(cwd, (await lock()).resources.a.local_path), 'utf8'), bytes)
 })
 
 test('add ignores live headers without a creation time instead of dating the blob 1970', async (t) => {

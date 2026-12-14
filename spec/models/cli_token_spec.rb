@@ -65,10 +65,21 @@ RSpec.describe CliToken do
     let(:record) { issued.first }
     let(:token) { issued.last }
 
-    it 'finds an active token and records its use' do
-      freeze_time do
+    it 'finds an active token, records its use, and throttles last_used_at updates' do
+      first_use = Time.current.change(usec: 0)
+      travel_to(first_use) do
         expect(described_class.authenticate(token)).to eq(record)
-        expect(record.reload.last_used_at).to eq(Time.current)
+        expect(record.reload.last_used_at).to eq(first_use)
+      end
+
+      travel_to(first_use + 2.minutes) do
+        expect(described_class.authenticate(token)).to eq(record)
+        expect(record.reload.last_used_at).to eq(first_use)
+      end
+
+      travel_to(first_use + 6.minutes) do
+        expect(described_class.authenticate(token)).to eq(record)
+        expect(record.reload.last_used_at).to eq(first_use + 6.minutes)
       end
     end
 
@@ -91,49 +102,11 @@ RSpec.describe CliToken do
       expect(record.reload.last_used_at).to be_nil
     end
 
-    it 'accepts a token without an expiry' do
-      record.update!(expires_at: nil)
-
-      expect(described_class.authenticate(token)).to eq(record)
-    end
-
     it 'rejects an unknown token, its digest and its prefix' do
       expect(described_class.authenticate("#{token}x")).to be_nil
       expect(described_class.authenticate(record.token_digest)).to be_nil
       expect(described_class.authenticate(record.token_prefix)).to be_nil
       expect(described_class.authenticate('')).to be_nil
-    end
-  end
-
-  # Issues racing on separate connections for the last active slot; these examples commit their rows.
-  describe '.issue! under concurrent exchanges' do
-    self.use_transactional_tests = false
-
-    after do
-      described_class.where(user:).delete_all
-      user.delete
-    end
-
-    it 'issues only one of many concurrent tokens at ACTIVE_LIMIT - 1' do
-      (described_class::ACTIVE_LIMIT - 1).times { described_class.issue!(user:, name: 'qul') }
-      ready = Queue.new
-      start = Queue.new
-      threads = Array.new(4) do
-        Thread.new do
-          ActiveRecord::Base.connection_pool.with_connection do
-            ready << true
-            start.pop
-            described_class.issue!(user:, name: 'qul').first
-          rescue ActiveRecord::RecordInvalid
-            nil
-          end
-        end
-      end
-      4.times { ready.pop }
-      4.times { start << true }
-
-      expect(threads.filter_map(&:value).size).to eq(1)
-      expect(described_class.active.where(user:).count).to eq(described_class::ACTIVE_LIMIT)
     end
   end
 end

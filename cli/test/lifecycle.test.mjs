@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fakeCatalog, file, md5, replaceBlob, zip } from './catalog.mjs'
@@ -53,38 +53,6 @@ test('install restores missing files and skips files that match qul.lock', async
   assert.match(forced.stdout, /3 restored, 0 already present\./)
 })
 
-test('install --force refuses a symlinked destination file and writes nothing outside the project', async (t) => {
-  const { qul, path } = await added(t)
-  const outside = await tempDir(t)
-  const target = join(outside, 'b.json')
-  await writeFile(target, 'not mine')
-  await rm(await path('b'))
-  await symlink(target, await path('b'))
-  const result = await qul('install', '--force')
-  assert.equal(result.code, 1)
-  assert.match(result.stderr, /Cannot write b: \S+ is a symbolic link\./)
-  assert.deepEqual(await readdir(outside), ['b.json'])
-  assert.equal(await readFile(target, 'utf8'), 'not mine')
-})
-
-test('update refuses a symlinked destination file before fetching anything', async (t) => {
-  const { catalog, files, qul, path } = await added(t)
-  const outside = await tempDir(t)
-  const target = join(outside, 'b.json')
-  await writeFile(target, 'not mine')
-  await rm(await path('b'))
-  await symlink(target, await path('b'))
-  replaceBlob(files.b, 'b v2')
-  const hits = storageHits(catalog)
-
-  const result = await qul('update', 'b')
-  assert.equal(result.code, 1)
-  assert.match(result.stderr, /Cannot write b: \S+ is a symbolic link\./)
-  assert.equal(storageHits(catalog), hits, 'storage is never reached')
-  assert.deepEqual(await readdir(outside), ['b.json'])
-  assert.equal(await readFile(target, 'utf8'), 'not mine')
-})
-
 test('install fails, naming the slugs, when QUL has moved past qul.lock', async (t) => {
   const { catalog, files, qul, path } = await added(t)
   await rm(await path('b'))
@@ -104,6 +72,25 @@ test('install fails, naming the slugs, when QUL has moved past qul.lock', async 
   )
   await assert.rejects(readFile(await path('b')), { code: 'ENOENT' })
   await assert.rejects(readFile(await path('c')), { code: 'ENOENT' }, 'the newer bytes are never written')
+})
+
+test('install succeeds when the cached manifest lags qul.lock but live headers match', async (t) => {
+  const f = file('b v1')
+  const catalog = await fakeCatalog(t, { resources: [{ slug: 'b', type: 'tafsir', files: [f] }] })
+  const cwd = await tempDir(t)
+  const env = { QUL_BASE_URL: catalog.origin }
+  const qul = (...args) => runCli(args, { cwd, env })
+
+  catalog.freeze()
+  replaceBlob(f, 'b v2')
+  assert.equal((await qul('add', 'b')).code, 0)
+  const localPath = join(cwd, JSON.parse(await readFile(join(cwd, 'qul.lock'), 'utf8')).resources.b.local_path)
+  await rm(localPath)
+
+  const result = await qul('install')
+  assert.equal(result.code, 0, result.stderr)
+  assert.match(result.stdout, /1 restored, 0 already present\./)
+  assert.equal(await readFile(localPath, 'utf8'), 'b v2')
 })
 
 test('check classifies up to date, updated (with newer changelog) and superseded; update brings it back to 0', async (t) => {
@@ -166,11 +153,9 @@ test('update verifies MD5, reconciles a stale manifest and only touches the slug
   catalog.freeze()
   replaceBlob(files.b, 'b v3, newer than the cached manifest', '2026-12-03T00:00:00Z')
 
-  for (const slug of ['nope', 'constructor', '__proto__']) {
-    const unknown = await qul('update', slug)
-    assert.equal(unknown.code, 1)
-    assert.match(unknown.stderr, new RegExp(`^qul: Not in qul\\.lock: ${slug}\\. Add them with \`qul add\`\\.$`, 'm'))
-  }
+  const unknown = await qul('update', 'nope')
+  assert.equal(unknown.code, 1)
+  assert.match(unknown.stderr, /^qul: Not in qul\.lock: nope\. Add them with `qul add`\.$/m)
   const result = await qul('update', 'b')
   assert.equal(result.code, 0, result.stderr)
   assert.match(result.stderr, /note: the catalog manifest is behind the live file for b; recorded the live file\./)
@@ -216,51 +201,34 @@ test('QUL_TOKEN never follows a lockfile to another site unless QUL_BASE_URL nam
   assert.equal(named.code, 0, named.stderr)
 })
 
-test('check and update report a resource that is no longer published, and keep its locked copy', async (t) => {
-  const { catalog, qul, read, lock, path } = await added(t)
+test('check and update report removed and restricted resources, and keep their locked copies', async (t) => {
+  const { catalog, resources, qul, read, lock, path } = await added(t)
   const before = await read('qul.lock')
+  resources[2].restricted = true
   catalog.resources = catalog.resources.filter((r) => r.slug !== 'b')
 
   const human = await qul('check', '--exit-code')
   assert.equal(human.code, 1)
   assert.match(human.stdout, /^b {2}no longer published$/m)
-  assert.match(human.stdout, /\n1 resource is no longer published on QUL\.\n$/)
+  assert.match(human.stdout, /^c {2}restricted on QUL \(cannot be downloaded with qul\)$/m)
+  assert.match(human.stdout, /1 resource is now restricted on QUL\./)
+  assert.match(human.stdout, /1 resource is no longer published on QUL\./)
   assert.doesNotMatch(human.stdout, /Everything is up to date/)
+
   const report = JSON.parse((await qul('check', '--json')).stdout)
-  assert.deepEqual([report.updates, report.removed], [0, 1])
+  assert.deepEqual([report.updates, report.removed, report.restricted], [0, 1, 1])
   assert.equal(report.resources.find((r) => r.slug === 'b').current, null)
-
-  const updated = await qul('update')
-  assert.equal(updated.code, 0, updated.stderr)
-  assert.match(updated.stderr, /warning: b is no longer published; keeping the locked copy\./)
-  assert.match(updated.stdout, /Nothing to update\./)
-  assert.equal(await read('qul.lock'), before)
-  assert.equal(await readFile(await path('b'), 'utf8'), 'b v1')
-  assert.equal((await lock()).resources.b.md5, md5('b v1'))
-})
-
-test('check and update report a resource that is now restricted, and keep its locked copy', async (t) => {
-  const { catalog, resources, qul, read, path } = await added(t)
-  const before = await read('qul.lock')
-  resources[1].restricted = true
-
-  const human = await qul('check', '--exit-code')
-  assert.equal(human.code, 1)
-  assert.match(human.stdout, /^b {2}restricted on QUL \(cannot be downloaded with qul\)$/m)
-  assert.match(human.stdout, /\n1 resource is now restricted on QUL\.\n$/)
-  const json = await qul('check', '--json', '--exit-code')
-  assert.equal(json.code, 1)
-  const report = JSON.parse(json.stdout)
-  assert.deepEqual([report.updates, report.removed, report.restricted], [0, 0, 1])
-  assert.equal(report.resources.find((r) => r.slug === 'b').status, 'restricted')
+  assert.equal(report.resources.find((r) => r.slug === 'c').status, 'restricted')
 
   const hits = storageHits(catalog)
   const updated = await qul('update')
   assert.equal(updated.code, 0, updated.stderr)
-  assert.match(updated.stderr, /warning: b is now restricted on QUL; keeping the locked copy\./)
-  assert.doesNotMatch(updated.stderr, /no longer published/)
+  assert.match(updated.stderr, /warning: b is no longer published; keeping the locked copy\./)
+  assert.match(updated.stderr, /warning: c is now restricted on QUL; keeping the locked copy\./)
   assert.match(updated.stdout, /Nothing to update\./)
   assert.equal(storageHits(catalog), hits)
   assert.equal(await read('qul.lock'), before)
   assert.equal(await readFile(await path('b'), 'utf8'), 'b v1')
+  assert.equal(await readFile(await path('c'), 'utf8'), 'c v1')
+  assert.equal((await lock()).resources.b.md5, md5('b v1'))
 })

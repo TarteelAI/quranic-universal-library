@@ -1,10 +1,19 @@
 {
-  "name": "qul-cli",
+  "name": "@tarteelai/qul",
   "version": "0.1.0",
   "description": "Find, download and keep Quranic Universal Library (QUL) datasets up to date",
-  "private": true,
   "license": "MIT",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TarteelAI/quranic-universal-library.git",
+    "directory": "cli"
+  },
+  "homepage": "https://qul.tarteel.ai/docs/api",
+  "bugs": "https://github.com/TarteelAI/quranic-universal-library/issues",
   "bin": {
     "qul": "./bin/qul.mjs"
   },

@@ -5,17 +5,11 @@ import { fakeQul, json, runCli } from './helpers.mjs'
 const entry = (fields) => ({
   summary: '',
   languages: [],
-  granularity: 'ayah',
   script_family: null,
-  rendering: null,
   status: 'stable',
   superseded_by: null,
   formats: ['json'],
-  requires: [],
-  pairs_with: [],
-  licence: null,
   restricted: false,
-  updated_on: null,
   ...fields,
 })
 

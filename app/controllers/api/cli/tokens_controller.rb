@@ -22,8 +22,8 @@ module Api
       def show
         render json: {
           user: { name: @token.user.name, email: @token.user.email },
-          token: { name: @token.name, prefix: @token.token_prefix, scopes: @token.scopes,
-                   created_at: @token.created_at.iso8601, expires_at: @token.expires_at&.iso8601, },
+          token: { name: @token.name, prefix: @token.token_prefix, scopes: CliToken::SCOPES,
+                   created_at: @token.created_at.iso8601, expires_at: @token.expires_at.iso8601, },
           download_mode: DownloadMode.current,
         }
       end
@@ -59,7 +59,7 @@ module Api
 
       def render_token(token, plaintext)
         render status: :created, json: {
-          access_token: plaintext, token_type: 'Bearer', scope: token.scopes.join(' '),
+          access_token: plaintext, token_type: 'Bearer', scope: CliToken::SCOPES.join(' '),
           expires_at: token.expires_at.iso8601,
         }
       end

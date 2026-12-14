@@ -391,7 +391,8 @@ ActiveAdmin.register ResourceContent do
 
       if can? :read, Licence
         row :licence do
-          permission&.licence
+          link = resource.resource_licence
+          link_to link.licence.name, cms_licence_path(link.licence, example: resource.id, anchor: 'licence-preview') if link
         end
       end
 

@@ -348,6 +348,11 @@ export const resourcePageProps: CatalogResourcesShow = {
     },
   ],
   licence: null,
+  attribution: {
+    line: null,
+    qul: 'Tafsir Ibn Kathir, via Quranic Universal Library (QUL): https://qul.tarteel.ai/resources/tafsir/tafsir-ibn-kathir?tab=licence',
+  },
+  source: { label: 'Quran.com', href: 'https://quran.com' },
   release: { version: '1703808000', updatedOn: '29 December 2023' },
   formatGuide: [
     {
@@ -377,4 +382,22 @@ export const resourcePageProps: CatalogResourcesShow = {
   canDownload: true,
   restriction: null,
   guidePath: '/docs/resource-tafsirs',
+}
+
+// A licence with every part filled, for the Licence tab.
+export const licenceTerms: NonNullable<CatalogResourcesShow['licence']> = {
+  name: 'Charitable use only',
+  title: 'QCF V4 Tajweed font notice',
+  shortName: 'Charitable use only',
+  summary: 'Charitable use only, not for sale.',
+  url: 'https://example.test/licence',
+  allowed: '<ul><li>Charitable, non-commercial use</li></ul>',
+  askFirst: '<ul><li>Printing or publishing</li></ul>',
+  prohibited: '<ul><li>Selling the fonts</li></ul>',
+  terms: '<blockquote>NOT FOR SALE.</blockquote>',
+  notes: '<p>Bundled with the V4 fonts.</p>',
+  copyrightHolders: '<ul><li>King Fahd Glorious Quran Printing Complex</li></ul>',
+  credits: ['<p>Font development: KFGQPC</p>'],
+  specialThanks: ['<p>Dar Al-Maarifah</p>'],
+  contact: { label: 'hello@qul.tarteel', href: 'mailto:hello@qul.tarteel' },
 }

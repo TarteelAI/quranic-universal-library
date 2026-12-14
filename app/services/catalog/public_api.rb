@@ -58,7 +58,7 @@ module Catalog
       preload([resource])
       page = page(resource)
       entry(resource).merge(
-        restriction: page.restriction, licence: page.licence&.to_h, files: files(page),
+        restriction: page.restriction, licence: ResourcePage.licence(resource)&.to_h, files: files(page),
         works_with: works_with(page), format_doc: format_doc(page.format_doc), guide_url: guide_url(resource),
         page_url: routes.catalog_resource_path(type: resource.resource_type, slug: resource.to_param),
         changelog: changes([resource]).fetch(resource.resource_content_id, []),
@@ -117,7 +117,7 @@ module Catalog
       ActiveRecord::Associations::Preloader.new(
         records: resources,
         associations: [{ downloadable_files: { file_attachment: :blob } },
-                       { resource_content: { resource_permission: :licence } },],
+                       { resource_content: { resource_licence: :licence } },],
       ).call
     end
 
@@ -136,7 +136,8 @@ module Catalog
         rendering: resource.rendering, status: resource.status, superseded_by: superseded_by(resource),
         formats: Taxonomy.formats_of(page.published_files.map(&:file_type)),
         requires: links.fetch('requires', []), pairs_with: links.fetch('pairs_with', []),
-        licence: page.licence&.name, restricted: resource.restrict_download?, updated_on: page.updated_on&.iso8601,
+        licence: ResourcePage.licence(resource)&.name, restricted: resource.restrict_download?,
+        updated_on: page.updated_on&.iso8601,
       }
     end
 

@@ -197,8 +197,12 @@ class ResourcePresenter < ApplicationPresenter
     resource.resource_content&.resource_permission
   end
 
+  def resource_licence
+    resource.resource_content&.resource_licence
+  end
+
   def licence
-    resource_permission&.licence
+    resource_licence&.licence
   end
 
   def original_author

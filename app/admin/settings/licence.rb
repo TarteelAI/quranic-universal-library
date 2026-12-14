@@ -1,67 +1,66 @@
+# frozen_string_literal: true
+
 ActiveAdmin.register Licence do
   menu parent: 'Settings'
   actions :all, except: :destroy
 
   filter :name
+  filter :title
   filter :short_name
+  filter :publish_on_qul
   filter :created_at
 
   index do
     id_column
     column :name
+    column :title
     column :short_name
-    column :url
+    column :publish_on_qul
     column :resources do |licence|
-      licence.resource_permissions.size
+      licence.resource_licences.size
     end
     actions
   end
 
   show do
-    attributes_table do
-      row :id
-      row :name
-      row :short_name
-      row :url
-      row :summary
-      row :allowed do
-        simple_format licence.allowed
+    example = licence.resource_licences.includes(:licence).find_by(resource_content_id: params[:example]) ||
+              licence.resource_licences.includes(:licence).order(:id).first
+
+    fields = [:name, :title, :short_name, :url, :publish_on_qul, :summary, :allowed_usage,
+              :allowed_usage_with_permission, :prohibited_usage, :terms_and_conditions, :attribution,
+              :copyright_holders, :contact, :credits, :special_thanks,]
+
+    panel 'Fields' do
+      table_for fields, class: 'licence-fields' do
+        column('Field') { |field| strong Licence.human_attribute_name(field) }
+        column 'Value' do |field|
+          value = licence.public_send(field)
+          if value.blank? && value != false
+            span 'Empty, not shown', class: 'text-gray-400'
+          elsif Licence::HTML_FIELDS.include?(field)
+            div safe_html(value), class: 'prose prose-sm max-w-none'
+          elsif field == :url
+            web_link value
+          else
+            value.to_s
+          end
+        end
       end
-      row :allowed_with_permission do
-        simple_format licence.allowed_with_permission
-      end
-      row :prohibited do
-        simple_format licence.prohibited
-      end
-      row :conditions do
-        simple_format licence.conditions
-      end
-      row :terms do
-        safe_html licence.terms
-      end
-      row :attribution
-      row :copyright_holders do
-        simple_format licence.copyright_holders
-      end
-      row :contact
-      row :credits do
-        safe_html licence.credits
-      end
-      row :special_thanks do
-        safe_html licence.special_thanks
-      end
-      row :created_at
-      row :updated_at
+      para "Created #{l licence.created_at, format: :long}, updated #{l licence.updated_at, format: :long}.",
+           class: 'text-gray-500 text-sm mt-2'
     end
 
-    panel "Resources using this licence (#{licence.resource_permissions.size})" do
+    panel "Resources using this licence (#{licence.resource_licences.size})" do
       div class: 'mb-3' do
         link_to 'Add resources', '#_',
                 class: 'button',
                 data: { controller: 'ajax-modal', css_class: 'modal-lg', url: add_resources_cms_licence_path(licence) }
       end
 
-      permissions = licence.resource_permissions.index_by(&:resource_content_id)
+      para 'Each resource can add its own credit line, credits, special thanks, source and notes. ' \
+           'Edit details to change them.', class: 'text-gray-600 text-sm'
+
+      links = licence.resource_licences.index_by(&:resource_content_id)
 
       table_for licence.resource_contents.order(:sub_type, :name) do
         column :id
@@ -70,18 +69,24 @@ ActiveAdmin.register Licence do
         end
         column :type, &:sub_type
         column :language, &:language_name
-        column :own_attribution do |content|
-          permissions[content.id].attribution.present? ? 'Yes' : ''
+        column 'Own details' do |content|
+          ResourceLicence::DETAILS.select { |field| links[content.id][field].present? }
+            .map { |field| ResourceLicence.human_attribute_name(field) }.join(', ')
         end
         column '' do |content|
           safe_join([
-            link_to('Edit permission', [:edit, :cms, permissions[content.id]]),
+            link_to('Preview', cms_licence_path(licence, example: content.id, anchor: 'licence-preview')),
+            link_to('Edit details', edit_cms_resource_licence_path(links[content.id])),
             link_to('Remove', remove_resource_cms_licence_path(licence, resource_content_id: content.id),
                     method: :delete, class: 'text-danger',
-                    data: { confirm: "Remove #{content.name} from this licence?" })
-          ], ' · ')
+                    data: { confirm: "Remove #{content.name} from this licence? Its own details are deleted too." },),
+          ], ' · ',)
         end
       end
+    end
+
+    panel 'Preview of the Licence tab', id: 'licence-preview' do
+      render 'admin/licences/preview', licence:, example:
     end
 
     active_admin_comments
@@ -104,36 +109,45 @@ ActiveAdmin.register Licence do
 
     # Case-sensitive, only surrounding whitespace is ignored.
     if params[:confirm_name].to_s.strip != resource.name
-      return redirect_to [:cms, resource], alert: "The name you typed doesn't match, nothing was deleted."
+      return redirect_to [:cms, resource], alert: "The name you typed doesn't match, nothing was deleted.",
+                                           status: :see_other
     end
 
     name = resource.name
     resource.destroy!
 
-    redirect_to cms_licences_path, notice: "#{name} has been deleted."
+    redirect_to cms_licences_path, notice: "#{name} has been deleted.", status: :see_other
   end
 
-  member_action :add_resources, method: %i[get post] do
+  member_action :add_resources, method: [:get, :post] do
     authorize! :update, resource
 
     if request.post?
-      ids = Array(params[:resource_content_ids]).reject(&:blank?).map(&:to_i)
+      ids = Array(params[:resource_content_ids]).compact_blank.map(&:to_i)
       resource.add_resource_contents(ids)
 
-      redirect_to [:cms, resource], notice: "Added #{ids.size} #{'resource'.pluralize(ids.size)} to this licence."
+      redirect_to [:cms, resource], notice: "Added #{ids.size} #{'resource'.pluralize(ids.size)} to this licence.",
+                                    status: :see_other
     else
       query = params[:q].to_s.strip
       type = params[:type].presence
-      linked = resource.resource_permissions.pluck(:resource_content_id)
+      linked = resource.resource_licences.pluck(:resource_content_id)
 
       contents = ResourceContent.where.not(id: linked).order(:sub_type, :name).limit(50)
       contents = contents.where(sub_type: type) if type
       if query.present?
-        contents = query.match?(/\A\d+\z/) ? contents.where(id: query) : contents.where('name ILIKE :q OR language_name ILIKE :q', q: "%#{query}%")
+        contents = if query.match?(/\A\d+\z/)
+                     contents.where(id: query)
+                   else
+                     contents.where(
+                       'name ILIKE :q OR language_name ILIKE :q', q: "%#{query}%",
+                     )
+                   end
       end
-      other_licences = ResourcePermission.where(resource_content_id: contents.map(&:id)).where.not(licence_id: nil).includes(:licence).index_by(&:resource_content_id)
+      other_licences = ResourceLicence.where(resource_content_id: contents.map(&:id))
+        .includes(:licence).index_by(&:resource_content_id)
 
-      locals = { licence: resource, contents: contents, other_licences: other_licences, query: query, type: type }
+      locals = { licence: resource, contents:, other_licences:, query:, type: }
 
       if turbo_frame_request?
         render partial: 'admin/licence_resource_results', locals: locals
@@ -145,54 +159,48 @@ ActiveAdmin.register Licence do
 
   member_action :remove_resource, method: :delete do
     authorize! :update, resource
-    resource.remove_resource_content(params[:resource_content_id].to_i)
-    redirect_to [:cms, resource], notice: 'Resource removed from this licence.'
+    resource.resource_licences.where(resource_content_id: params[:resource_content_id].to_i).destroy_all
+    redirect_to [:cms, resource], notice: 'Resource removed from this licence.', status: :see_other
   end
 
-  permit_params do
-    %i[
-      name
-      short_name
-      url
-      summary
-      allowed
-      allowed_with_permission
-      prohibited
-      conditions
-      terms
-      attribution
-      copyright_holders
-      contact
-      credits
-      special_thanks
-    ]
-  end
+  permit_params :name, :title, :short_name, :url, :publish_on_qul, :summary, :allowed_usage,
+                :allowed_usage_with_permission, :prohibited_usage, :terms_and_conditions, :attribution,
+                :copyright_holders, :contact, :credits, :special_thanks
 
   form do |f|
+    rich = { data: { controller: 'tinymce' } }
+
     f.inputs 'Licence' do
-      f.input :name, hint: 'e.g. Creative Commons Attribution 4.0 International'
-      f.input :short_name, hint: 'e.g. CC BY 4.0'
-      f.input :url, hint: 'Link to the official licence text, if there is one'
-      f.input :summary, as: :text, input_html: { rows: 3 }, hint: 'One or two plain sentences'
+      f.input :name, hint: 'Internal label for the licence, used within the CMS for identification.'
+      f.input :title, hint: 'Full name of the licence as seen by users.'
+      f.input :short_name, hint: 'Abbreviated name of the licence, used in badges and lists.'
+      f.input :url, hint: 'Link to the official licence text.'
+      f.input :publish_on_qul, hint: 'Whether resources under this licence may be published on QUL.'
+      f.input :summary, as: :text, input_html: { rows: 3 },
+                        hint: 'Brief summary of the licence.'
     end
 
-    f.inputs 'What users can do (one item per line)' do
-      f.input :allowed, input_html: { rows: 5 }, hint: 'e.g. Personal use'
-      f.input :allowed_with_permission, input_html: { rows: 4 }, hint: 'Allowed only after asking the copyright holder'
-      f.input :prohibited, input_html: { rows: 5 }, hint: 'e.g. Selling the font'
-      f.input :conditions, input_html: { rows: 3 }, hint: 'Rules that apply to every use, e.g. No ads'
+    f.inputs 'What users can do' do
+      f.input :allowed_usage, input_html: rich,
+                              hint: 'What is allowed for users to do without asking for special permission.'
+      f.input :allowed_usage_with_permission, input_html: rich,
+                                              hint: 'What is allowed for users to do only with special permission(i.e commercial use)'
+      f.input :prohibited_usage, input_html: rich,
+                                 hint: 'What is not allowed for users to do.'
+      f.input :terms_and_conditions, input_html: rich,
+                                     hint: 'Full terms and conditions of the licence.'
     end
 
     f.inputs 'Attribution and credits' do
-      f.input :attribution, input_html: { rows: 3 }, hint: 'Plain text users should copy into their app or site. A resource can override it.'
-      f.input :copyright_holders, input_html: { rows: 4 }, hint: 'One per line'
-      f.input :contact, hint: 'Public email or link for permission requests'
-      f.input :credits, input_html: { data: { controller: 'tinymce' } }
-      f.input :special_thanks, input_html: { data: { controller: 'tinymce' } }
-    end
-
-    f.inputs 'Full terms' do
-      f.input :terms, input_html: { data: { controller: 'tinymce' } }
+      f.input :attribution, input_html: { rows: 3 },
+                            hint: 'How users should attribute the work.'
+      f.input :copyright_holders, input_html: rich,
+                                  hint: 'Who holds the copyright for the work.'
+      f.input :contact, hint: 'Contact information for permission requests.'
+      f.input :credits, input_html: rich,
+                        hint: 'Credits for the work, e.g. authors, developers, sources of the text.'
+      f.input :special_thanks, input_html: rich,
+                               hint: 'People to thank who are not credited above, e.g. those who reviewed or proofread the work.'
     end
 
     f.actions

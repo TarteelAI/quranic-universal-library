@@ -1,62 +1,53 @@
 <% permission = @presenter.resource_permission %>
-<% licence = @presenter.licence %>
+<% link = @presenter.resource_licence %>
+<% licence = link&.licence %>
 
 <div class="qul-docs">
-  <% if permission&.licence_details? %>
+  <% if licence %>
     <div class="licence-header">
       <div class="flex flex-wrap items-center gap-3">
-        <% if licence %>
-          <span class="licence-badge"><%= licence.display_name %></span>
-          <% if licence.short_name.present? %>
-            <span class="text-gray-600"><%= licence.name %></span>
-          <% end %>
-        <% else %>
-          <span class="licence-badge">Custom terms</span>
+        <span class="licence-badge"><%= licence.badge_name %></span>
+        <% if licence.short_name.present? %>
+          <span class="text-gray-600"><%= licence.title %></span>
         <% end %>
       </div>
 
-      <% if licence&.summary.present? %>
+      <% if licence.summary.present? %>
         <p class="mt-3 mb-0"><%= licence.summary %></p>
       <% end %>
 
-      <% if licence&.url.present? %>
+      <% if licence.url.present? %>
         <p class="mt-2 mb-0">
-          <%= link_to 'Read the full licence', licence.url, target: '_blank', rel: 'noopener' %>
+          <%= web_link licence.url, 'Read the full licence' %>
         </p>
       <% end %>
     </div>
 
-    <% if permission.copyright_notice.present? %>
+    <% if permission&.copyright_notice.present? %>
       <%= render 'licence_notice', permission: permission %>
     <% end %>
 
-    <% if licence && (licence.allowed_list + licence.allowed_with_permission_list + licence.prohibited_list).any? %>
+    <% if [licence.allowed_usage, licence.allowed_usage_with_permission, licence.prohibited_usage].any?(&:present?) %>
       <h2>What you can do</h2>
 
       <div class="licence-terms">
-        <%= render 'licence_terms', title: 'Allowed', kind: 'allowed', items: licence.allowed_list %>
-        <%= render 'licence_terms', title: 'Ask first', kind: 'ask', items: licence.allowed_with_permission_list %>
-        <%= render 'licence_terms', title: 'Not allowed', kind: 'prohibited', items: licence.prohibited_list %>
+        <%= render 'licence_terms', title: 'Allowed', kind: 'allowed', html: licence.allowed_usage %>
+        <%= render 'licence_terms', title: 'Ask first', kind: 'ask', html: licence.allowed_usage_with_permission %>
+        <%= render 'licence_terms', title: 'Not allowed', kind: 'prohibited', html: licence.prohibited_usage %>
       </div>
     <% end %>
 
-    <% if licence&.conditions_list.present? %>
-      <div class="docs-callout docs-callout-warning">
-        <strong>Every use must follow these rules:</strong>
-        <ul class="mt-2 mb-0">
-          <% licence.conditions_list.each do |condition| %>
-            <li><%= condition %></li>
-          <% end %>
-        </ul>
-      </div>
+    <% if link.notes.present? %>
+      <h2>About this resource</h2>
+      <div class="licence-rich-text"><%= safe_html link.notes %></div>
     <% end %>
 
-    <% if permission.custom_terms.present? %>
-      <h2>Terms for this resource</h2>
-      <div class="licence-rich-text"><%= sanitize permission.custom_terms %></div>
+    <% if licence.terms_and_conditions.present? %>
+      <h2>Terms and conditions</h2>
+      <div class="licence-rich-text"><%= safe_html licence.terms_and_conditions %></div>
     <% end %>
 
-    <% if permission.attribution_text.present? %>
+    <% if link.attribution_text.present? %>
       <h2>Attribution</h2>
       <p>Show this wherever you use the resource:</p>
       <div class="docs-code">
@@ -64,25 +55,21 @@
           <span>Attribution</span>
           <button type="button" class="docs-copy-btn" data-action="docs-copy#copy">Copy</button>
         </div>
-        <pre class="whitespace-pre-wrap"><code><%= permission.attribution_text.strip %></code></pre>
+        <pre class="whitespace-pre-wrap"><code><%= link.attribution_text.strip %></code></pre>
       </div>
     <% end %>
 
     <% author = @presenter.original_author %>
     <% source = @presenter.data_source %>
-    <% holders = licence&.copyright_holders_list || [] %>
-    <% if holders.any? || author || source || licence&.contact.present? %>
+    <% holders = licence.copyright_holders %>
+    <% if holders.present? || author || source || link.source_url.present? || licence.contact.present? %>
       <h2>Ownership</h2>
       <table>
         <tbody>
-        <% if holders.any? %>
+        <% if holders.present? %>
           <tr>
             <th class="w-48">Copyright</th>
-            <td>
-              <% holders.each do |holder| %>
-                <div><%= holder.start_with?('©') ? holder : "© #{holder}" %></div>
-              <% end %>
-            </td>
+            <td class="licence-rich-text"><%= safe_html holders %></td>
           </tr>
         <% end %>
         <% if author %>
@@ -91,13 +78,18 @@
             <td><%= author %></td>
           </tr>
         <% end %>
-        <% if source %>
+        <% if link.source_url.present? %>
+          <tr>
+            <th class="w-48">Source</th>
+            <td><%= web_link link.source_url %></td>
+          </tr>
+        <% elsif source %>
           <tr>
             <th class="w-48">Source</th>
             <td><%= source.url.present? ? link_to(source.name, source.url, target: '_blank', rel: 'noopener') : source.name %></td>
           </tr>
         <% end %>
-        <% if licence&.contact.present? %>
+        <% if licence.contact.present? %>
           <tr>
             <th class="w-48">Contact</th>
             <td><%= licence_contact_link(licence.contact) %></td>
@@ -107,21 +99,13 @@
       </table>
     <% end %>
 
-    <% if licence&.credits.present? %>
-      <h2>Credits</h2>
-      <div class="licence-rich-text"><%= sanitize licence.credits %></div>
-    <% end %>
-
-    <% if licence&.special_thanks.present? %>
-      <h2>Special thanks</h2>
-      <div class="licence-rich-text"><%= sanitize licence.special_thanks %></div>
-    <% end %>
-
-    <% if licence&.terms.present? %>
-      <details class="licence-full-terms">
-        <summary>Full licence terms</summary>
-        <div class="licence-rich-text"><%= sanitize licence.terms %></div>
-      </details>
+    <% [['Credits', :credits], ['Special thanks', :special_thanks]].each do |title, field| %>
+      <% parts = [licence[field], link[field]].compact_blank %>
+      <% next if parts.empty? %>
+      <h2><%= title %></h2>
+      <% parts.each do |html| %>
+        <div class="licence-rich-text"><%= safe_html html %></div>
+      <% end %>
     <% end %>
   <% else %>
     <h2>Licence</h2>

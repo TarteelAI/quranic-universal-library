@@ -46,20 +46,13 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
   unpublished until an editor publishes it.
 - **Gated form**: a form only a signed-in user can send (`GatedForm`). A visitor who is not
   signed in sees the whole form disabled, with a sign-in link that returns to the open form.
-- **Catalog index**: the public JSON list of every published resource, `/api/catalog/index.json`:
-  slug, type, computed name, status and `superseded_by`, formats, languages, `requires` and
-  `pairs_with` links and licence (`Catalog::PublicApi`). The same for every visitor and cached at
-  the edge.
-- **Download manifest**: the public JSON of every published file, `/api/catalog/manifest.json`,
-  keyed by resource slug: each file's `DownloadableFile` id, format and download URL (none when
-  restricted), with MD5, byte size and `updated_at` from its Active Storage blob, the resource's
-  status, `superseded_by` and `requires`, and its recent changelog entries. One response for
-  every request, cached at the edge.
-- **Lockfile (`qul.lock`)**: the JSON file the `qul` CLI writes in a developer's project and the
-  project commits (`version: 1`, `cli/src/lock.mjs`): per resource slug the type, format, file
-  id, MD5, byte size, `updated_at`, local path, whether it was extracted and the licence.
-  `qul install` restores the listed files, `qul check` compares the lock with QUL and `qul update`
-  moves it forward.
+- **Catalog index**: the public, edge-cached JSON list of every published resource at
+  `/api/catalog/index.json` (shape defined in `Catalog::PublicApi`).
+- **Download manifest**: the public, edge-cached JSON of every published resource and its files at
+  `/api/catalog/manifest.json`, keyed by resource slug (`Catalog::PublicApi`; 5-minute edge TTL).
+- **Lockfile (`qul.lock`)**: the deterministic JSON file the `qul` CLI writes in a developer's
+  project (`version: 1`, schema validated in `cli/src/lock.mjs`). `qul install` restores the listed
+  files, `qul check` compares the lock with QUL and `qul update` moves it forward.
 - **CLI token**: a user's revocable Bearer token for the `qul` CLI or a script (`CliToken`, CMS
   database, stored as a SHA-256 digest). It is issued by the `/cli/authorize` sign-in, with a
   localhost callback or a code pasted by hand (`--manual`), lasts a year and is revoked by

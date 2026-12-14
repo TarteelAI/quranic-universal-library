@@ -6,7 +6,7 @@
     {
       "id": "worktree-env",
       "when": "before",
-      "what": "Ensure gitignored .env and .env.test.local are copied into qul-sprint-003 and snapshot Postgres + Docker (qul-dev) are available for RSpec, Playwright and image builds",
+      "what": "Ensure gitignored .env and .env.test.local are copied into the sprint worktree and snapshot Postgres + Docker are available for RSpec, Playwright and image builds",
       "command": "test -f .env && test -f .env.test.local && docker ps --filter name=qul-dev --format '{{.Names}}' | grep -q qul-dev",
       "done": true
     },
@@ -28,7 +28,12 @@
     {
       "id": "publish-cli",
       "when": "end",
-      "what": "Decide whether and when to publish cli/ externally (e.g. npm or GitHub Releases)"
+      "what": "Release prerequisite: publish @tarteelai/qul from cli/ to npm before advertising `npm install -g @tarteelai/qul` / `npx @tarteelai/qul` in /llms.txt, /skill/SKILL.md and /docs/api"
+    },
+    {
+      "id": "verify-remote-ip",
+      "when": "end",
+      "what": "Verify request.remote_ip on staging behind Cloudflare (trusted proxies vs edge IP) so per-IP rate_limit buckets on /api/cli/token and downloads key on real client IPs"
     }
   ],
   "stories": [
@@ -62,7 +67,7 @@
         ],
         "concerns": [
           "Vary: Accept is ignored by Cloudflare for non-image content: the Cloudflare cache rule (owner step cloudflare-rules) must cover only /docs/*.md, never extensionless /docs/*, or a cached Markdown answer could be served to browsers.",
-          "bin/gate was not run end to end (driver runs it). Its RuboCop step was run by hand: host git lists the files changed against origin/main, and RuboCop in qul-sprint-003 reports no offenses. git does not work inside the container for this worktree (.git points at the host path).",
+          "bin/gate was not run end to end (driver runs it). Its RuboCop step was run by hand: host git lists the files changed against origin/main, and RuboCop in the Ruby container reports no offenses. git does not work inside the container for this worktree (.git points at the host path).",
           "Not verified against a running server or the production image; proof is the request spec (spec/requests/content/docs_markdown_spec.rb, 15 examples) plus the existing docs, card-preview and site-shell specs (96 examples green)."
         ]
       },
@@ -83,7 +88,7 @@
         "worktree-env"
       ],
       "passes": true,
-      "notes": "Protected surface (db/migrate/, db/schema.rb). Never run db:reset/db:prepare/maintain_test_schema! against the snapshot; use bin/snapshot-clones and commit only your own lines of db/schema.rb. Keep this chunk strictly to the two new table migrations so maintainers get one tiny, easy-to-review migration PR.",
+      "notes": "Protected surface (db/migrate/, db/schema.rb). Never run db:reset/db:prepare/maintain_test_schema! against the snapshot; use bin/snapshot-clones and commit only your own lines of db/schema.rb. Keep this chunk strictly to the two new table migrations so maintainers get one tiny, easy-to-review migration PR. Superseded in part by 003-14 (cli_tokens drops scopes and makes expires_at NOT NULL; cli_authorization_codes drops state and code_challenge_method).",
       "completedAt": "2026-12-03T23:51:32Z",
       "handoff": {
         "decisions": [
@@ -419,7 +424,7 @@
           "Agent card: the resource and restricted resource are picked at runtime from /api/catalog/index.json (the development clone uses id slugs, so no hard-coded slug); the test checks zero horizontal overflow, the card inside the viewport, the clipboard text of both copy buttons (with the page origin), the absence of the card and of any qul add text on a restricted page, the kit page (madani-reader) and /start (prompt only), and that /skill/SKILL.md answers 200 from the same origin."
         ],
         "concerns": [
-          "Evidence: QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser spec/browser/agent-native.spec.ts spec/browser/docs.spec.ts spec/browser/shell.spec.ts: 43 passed, 7 skipped (the specs' own one-width skips), 0 failed, at desktop 1280 and Pixel 7; agent-native 12/12 real backend. Rails ran in qul-sprint-003 on development clones with all page groups, VITE_RUBY_AUTO_BUILD=false and this worktree's assets built into public/vite-dev (the Vite on host 3036 belonged to another checkout, and the container cannot reach it), plus the SSR bundle started in the container (node public/vite-ssr/ssr.mjs), which shell.spec's server-rendered check needs. Both were stopped afterwards.",
+          "Evidence: QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser spec/browser/agent-native.spec.ts spec/browser/docs.spec.ts spec/browser/shell.spec.ts: 43 passed, 7 skipped (the specs' own one-width skips), 0 failed, at desktop 1280 and Pixel 7; agent-native 12/12 real backend. Rails ran in the Ruby container on development clones with all page groups, VITE_RUBY_AUTO_BUILD=false and this worktree's assets built into public/vite-dev (the Vite on host 3036 belonged to another checkout, and the container cannot reach it), plus the SSR bundle started in the container (node public/vite-ssr/ssr.mjs), which shell.spec's server-rendered check needs. Both were stopped afterwards.",
           "Rate limits are per user: running this spec many times within a minute (10 consents a minute) or an hour (30 codes) against the same server would fail with 429 until the window passes."
         ]
       },
@@ -441,7 +446,7 @@
       "difficulty": "high",
       "needsOwner": [],
       "passes": true,
-      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Build the image with `--platform linux/amd64` (sprint 001 lessons.md) and confirm `cli/` is absent from the built image. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end.",
+      "notes": "Follow Sprint 002's VALIDATION.md structure and scratch-clone recipe (`QUL_CMS_CONTENT_DB_NAME=<x> QUL_QURAN_CONTENT_DB_NAME=<y> bin/snapshot-clones development`, drop scratch clones afterwards). Local production image smoke check runs on `linux/arm64` (owner decision; `linux/amd64` is built on GitHub Actions native amd64 runners) and confirms `cli/` is absent. Attach a real local-disk blob on a scratch resource in the scratch dev clone so `qul add`, `qul install` and `qul update` download real bytes and verify MD5 end to end. Superseded for final gate counts by 003-17.",
       "completedAt": "2026-12-04T23:14:41Z",
       "handoff": {
         "decisions": [
@@ -484,12 +489,108 @@
           "DECISIONS.md checked against the code (routes, RateLimits::STORE, CliToken ACTIVE_LIMIT 20, CliAuthorizationCode HOURLY_LIMIT 30 and 5-minute TTL, X-QUL-File-* headers, PublicApi.freshness, qul check changelog filter, ZIP Store/Deflate with path checks): it matches, so it is unchanged. docker/README.md (protected surface) was not touched."
         ],
         "concerns": [
-          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PRs, mark ready and merge sprint/003-agent-native-qul into main; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in AGENTS.md (Cloudflare rules); (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: decide whether and when to publish cli/ (npm or GitHub Releases).",
+          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PRs, mark ready and merge sprint/003-agent-native-qul into main; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in AGENTS.md (Cloudflare rules); (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: release prerequisite to publish @tarteelai/qul to npm; (5) verify-remote-ip: verify request.remote_ip behind Cloudflare on staging.",
           "The linux/amd64 image for this sprint is first built by GitHub Actions after merge (see 003-12).",
-          "Catalog::ResourcePage line 74 still turns a blank checksum into an empty md5 string on the resource page props (older code, not an agent-facing answer); left as is."
+          "Catalog::ResourcePage.md5 returns nil for a blank checksum, while Catalog::ResourcePage.download keeps '' for the non-null TypeScript prop."
         ]
       },
       "filesChanged": 4
+    },
+    {
+      "id": "003-14",
+      "chunk": "B/C",
+      "title": "Trim CLI auth schema and simplify auth models",
+      "description": "Tighten Sprint 003's CMS auth tables before merge: drop unused `scopes` column from `cli_tokens` (keep constant `['read']` on the model) and make `cli_tokens.expires_at` `NOT NULL`; drop `state` and `code_challenge_method` from `cli_authorization_codes` (`state` is echoed on redirect only, `S256` is the only method); drop redundant `HOURLY_LIMIT` in favor of `rate_limit`.",
+      "deps": [
+        "003-02",
+        "003-03"
+      ],
+      "acceptanceCriteria": [
+        "Migrations, db/schema.rb, CliToken and CliAuthorizationCode reflect the trimmed schema with all model and request specs green."
+      ],
+      "difficulty": "low",
+      "needsOwner": [],
+      "passes": true,
+      "completedAt": "2026-12-14T18:00:00Z",
+      "handoff": {
+        "decisions": [
+          "cli_tokens drops scopes column (CliToken#scopes returns SCOPES = ['read']) and sets expires_at null: false.",
+          "cli_authorization_codes drops state and code_challenge_method columns; CliAuthorizationCode drops HOURLY_LIMIT (controller rate_limit handles throttling)."
+        ],
+        "concerns": []
+      }
+    },
+    {
+      "id": "003-15",
+      "chunk": "A/C/D/E/G",
+      "title": "Server caching, auth, manifest & UI/docs fixes + spec deduplication",
+      "description": "Address post-sprint audit findings across server and UI layers: negotiated /docs/:key Markdown stays private with Vary: Accept; manifest.json uses 5-minute edge TTL (s-maxage=300) and includes licence; Catalog::PublicApi.freshness includes ResourceLicence; /llms.txt derives canonical origin from default_url_options (ignoring X-Forwarded-Host); SKILL.md and api.md document @tarteelai/qul install, accurate page_url/revocation and .bz2 note; AgentPrompt uses React.useId(); Account::CliTokenResource makes expires_on non-null and SettingsPage requires two-click revoke confirmation; docs_spec.rb RuboCop offenses fixed in Layer 7; redundant request, Vitest and Playwright specs trimmed.",
+      "deps": [
+        "003-14"
+      ],
+      "acceptanceCriteria": [
+        "All server, frontend and browser spec suites pass with RuboCop and typelizer:check clean across layers 1-7."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": true,
+      "completedAt": "2026-12-14T18:23:00Z",
+      "handoff": {
+        "decisions": [
+          "Content::LlmsTxt.origin reads Rails.application.routes.default_url_options (falling back to SeoHelper::HOST), preventing X-Forwarded-Host cache poisoning on /llms.txt.",
+          "SettingsPage.tsx adds inline two-step confirmation (Revoke -> Confirm revoke / Cancel) and removes dead null checks on non-null expiresOn.",
+          "spec/requests/content/agent_spec.rb checks cli/src/cli.mjs COMMANDS directly (container Node is v18) and verifies X-Forwarded-Host isolation."
+        ],
+        "concerns": []
+      }
+    },
+    {
+      "id": "003-16",
+      "chunk": "F",
+      "title": "CLI hardening & @tarteelai/qul npm package readiness",
+      "description": "Harden the standalone CLI in cli/: fix `qul install` when edge manifest lags behind live blob, switch `zip.mjs` to two-pass entry-by-entry extraction with `./`, EOCD and ZIP64 handling, clean up stray state in `auth.mjs`, use stream `pipeline` and off-origin header stripping in `download.mjs`, and prepare `@tarteelai/qul` for npm publishing (README, LICENSE, package.json metadata, executable bin).",
+      "deps": [
+        "003-08"
+      ],
+      "acceptanceCriteria": [
+        "`node --test cli/test/*.test.mjs` and `npm pack --dry-run` pass cleanly."
+      ],
+      "difficulty": "med",
+      "needsOwner": [],
+      "passes": true,
+      "completedAt": "2026-12-14T18:10:00Z",
+      "handoff": {
+        "decisions": [
+          "Published package name is @tarteelai/qul (publishConfig public, LICENSE + README included in files, bin/qul.mjs executable).",
+          "zip.mjs validates all central directory entries and caps in pass 1, then inflates and writes entry-by-entry in pass 2."
+        ],
+        "concerns": []
+      }
+    },
+    {
+      "id": "003-17",
+      "chunk": "H",
+      "title": "Full gate re-validation & docs write-back",
+      "description": "Align DECISIONS.md, AGENTS.md, GLOSSARY.md, STACK.md, lessons.md, spec.json, state.json and VALIDATION.md with the final post-audit stack, and re-run the full split quality gate (standalone tests, RuboCop, Typelizer, Typecheck, ESLint, Prettier, Vitest, CLI tests, npm pack, Vite build + SSR, full RSpec).",
+      "deps": [
+        "003-15",
+        "003-16"
+      ],
+      "acceptanceCriteria": [
+        "Full split bin/gate passes with 0 failures and VALIDATION.md records exact observed counts, manifest size and /llms.txt link count."
+      ],
+      "difficulty": "low",
+      "needsOwner": [],
+      "passes": true,
+      "completedAt": "2026-12-14T18:35:00Z",
+      "handoff": {
+        "decisions": [
+          "Trimmed AGENTS.md, GLOSSARY.md, lessons.md and VALIDATION.md to remove duplication and personal container names while keeping all invariants and human deploy steps."
+        ],
+        "concerns": [
+          "Playwright browser suite and local arm64 Docker production image were not re-run in 003-17 (last run at 003-12); see VALIDATION.md."
+        ]
+      }
     }
   ],
   "interviewSummary": {

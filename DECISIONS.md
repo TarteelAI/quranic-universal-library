@@ -303,21 +303,23 @@ them is in [`AGENTS.md`](AGENTS.md).
 ### CLI tokens and PKCE auth codes live in the CMS database, separate from `ApiClient`
 
 - **Decision:** CLI authentication uses new CMS-database (`ApplicationRecord`) tables
-  (`cli_tokens` and `cli_authorization_codes`) storing SHA-256 digests, PKCE `S256` challenges,
-  strict loopback-only `redirect_uri` validation (`http://127.0.0.1:<port>/callback` and
-  `http://localhost:<port>/callback`), an always-on Inertia `/cli/authorize` consent page, a
+  (`cli_tokens` — dropping `scopes` in favor of a constant `['read']` and making `expires_at`
+  `NOT NULL` — and `cli_authorization_codes` — dropping `state` and `code_challenge_method` since
+  `state` is echo-only and `S256` is the only method) storing SHA-256 digests, PKCE `S256`
+  challenges, strict loopback-only `redirect_uri` validation (`http://127.0.0.1:<port>/callback`
+  and `http://localhost:<port>/callback`), an always-on Inertia `/cli/authorize` consent page, a
   `--manual` / `QUL_TOKEN` fallback, and Bearer authentication on `Catalog::DownloadsController`
   that works in both `QUL_DOWNLOAD_MODE=sign_in` and `QUL_DOWNLOAD_MODE=public`. In-app throttling
-  uses DB-backed per-user caps plus Rails 8 `rate_limit` (backed by Memcached via `Rails.cache` in
-  production and `MemoryStore` in dev/test) on `/cli/authorize`, `/api/cli/token` and
+  uses DB-backed per-user active token cap (`ACTIVE_LIMIT = 20`, no separate `HOURLY_LIMIT` on auth
+  codes) plus Rails 8 `rate_limit` (backed by Memcached via `Rails.cache` in production and
+  `MemoryStore` in dev/test) on `/cli/authorize`, `/api/cli/token` and
   `Catalog::DownloadsController`, paired with Cloudflare edge rate-limit rules; zero
   ActiveJob/Sidekiq jobs are enqueued. `ApiClient` (`QulQuranRecord`) is untouched.
 - **Why:** `ApiClient` lives in the Quran content database (never migrated) and enqueues Sidekiq
-  jobs; dev and test use `Rails.cache = null_store`, so DB caps and an explicit test/dev
-  `MemoryStore` keep `429` locally provable without Redis or new gems while production uses the
-  existing Memcached service (`Dockerfile:41-43`). Building the auth path regardless of
-  `QUL_DOWNLOAD_MODE` lets QUL toggle public downloads at deploy time and lays the foundation for
-  future authenticated CLI actions.
+  jobs; dev and test use `Rails.cache = null_store`, so `rate_limit` with Memcached in production
+  and `MemoryStore` in dev/test keeps `429` locally provable without Redis or new gems. Building
+  the auth path regardless of `QUL_DOWNLOAD_MODE` lets QUL toggle public downloads at deploy time
+  and lays the foundation for future authenticated CLI actions.
 - **Cost:** Two token models exist until legacy `ApiClient` is retired, and token revocation in the
   browser lives on `/profile/edit` (`account` group) while `DELETE /api/cli/token` covers
   revocation regardless of page groups.
@@ -328,7 +330,9 @@ them is in [`AGENTS.md`](AGENTS.md).
   `ActiveStorage::Blob` (`checksum` decoded to hex MD5, `byte_size`, and `created_at` as
   `updated_at`). No custom SHA-256 column, integer `file_version`, backfill task, or exporter
   hashing changes are added. `/api/catalog/manifest.json` serves one full edge-cacheable manifest
-  (no `?slugs=` cache-key fragmentation), `Catalog::DownloadsController` emits live
+  (no `?slugs=` cache-key fragmentation, 5-minute edge TTL `s-maxage=300`, including each
+  resource's `licence`), with `Catalog::PublicApi.freshness` covering `ResourceLicence` alongside
+  derived fields, blobs, changelogs and permissions. `Catalog::DownloadsController` emits live
   `X-QUL-File-MD5`, `X-QUL-File-Byte-Size` and `X-QUL-File-Updated-At` headers on `302` redirects
   so the CLI reconciles a temporarily cached manifest against a freshly refreshed file without
   false mismatches, and `qul check` surfaces `ChangeLog` entries dated after the lockfile's
@@ -348,12 +352,14 @@ them is in [`AGENTS.md`](AGENTS.md).
 ### The `qul` CLI is a standalone zero-dependency Node 24 ESM package in `cli/`
 
 - **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency ESM
-  Node package (`cli/package.json`, `cli/bin/qul.mjs`, `cli/src/`, tested with `node --test`),
-  using pure-JS `node:zlib` ZIP extraction and excluded from the Rails production image via
-  `.dockerignore`.
+  Node package (`@tarteelai/qul` in `cli/package.json`, `cli/bin/qul.mjs`, `cli/src/`, tested with
+  `node --test`), using a two-pass entry-by-entry pure-JS `node:zlib` ZIP extractor (`cli/src/zip.mjs`)
+  and excluded from the Rails production image via `.dockerignore`. Publishing `@tarteelai/qul` to
+  npm is a release prerequisite before advertising `npm install -g @tarteelai/qul` / `npx @tarteelai/qul`.
 - **Why:** Keeps the CLI independent of the monolith's root `package.json` and Yarn 1 resolutions,
-  keeps the Rails Docker image clean, and leaves `cli/` ready to publish cleanly when a human
-  decides to distribute it.
-- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip path
-  checks) and lives outside `app/frontend`'s TypeScript toolchain.
+  keeps the Rails Docker image clean, and avoids buffering all uncompressed ZIP entries in memory
+  at once while still validating every entry path and cap before writing any file.
+- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip, EOCD
+  and ZIP64 checks; `.bz2` archives unpack with `bunzip2`) and lives outside `app/frontend`'s
+  TypeScript toolchain.
 

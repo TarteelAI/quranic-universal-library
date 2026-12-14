@@ -1,4 +1,4 @@
-<% count = licence.resource_permissions.size %>
+<% count = licence.resource_licences.size %>
 
 <div id=title>
   Delete <%= licence.name %>
@@ -9,8 +9,8 @@
     <div class="px-4 py-3 rounded mb-4 bg-red-100 border border-red-400 text-red-700">
       <strong>This cannot be undone.</strong>
       <% if count.positive? %>
-        <%= pluralize(count, 'resource') %> will lose this licence, and their Licence tab will no longer
-        show its terms, attribution or credits.
+        <%= pluralize(count, 'resource') %> will lose this licence, along with their own credit line,
+        credits, special thanks, source and notes. Their Licence tab will say the licence is not yet confirmed.
       <% else %>
         No resources use this licence.
       <% end %>

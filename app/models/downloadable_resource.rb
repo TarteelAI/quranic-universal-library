@@ -37,21 +37,21 @@ class DownloadableResource < ApplicationRecord
   scope :published, -> { where published: true }
   scope :quran_script, -> { where resource_type: 'quran-script' }
 
-  RESOURCE_TYPES = %w[
-    quran-script
-    recitation
-    translation
-    tafsir
-    mutashabihat
-    similar-ayah
-    surah-info
-    mushaf-layout
-    ayah-theme
-    ayah-topics
-    transliteration
-    morphology
-    quran-metadata
-    font
+  RESOURCE_TYPES = [
+    'quran-script',
+    'recitation',
+    'translation',
+    'tafsir',
+    'mutashabihat',
+    'similar-ayah',
+    'surah-info',
+    'mushaf-layout',
+    'ayah-theme',
+    'ayah-topics',
+    'transliteration',
+    'morphology',
+    'quran-metadata',
+    'font',
   ].freeze
 
   delegate :one_ayah?, :one_word?, :chapter?, to: :resource_content
@@ -71,9 +71,7 @@ class DownloadableResource < ApplicationRecord
     names.each do |tag_name|
       tag = DownloadableResourceTag.where('LOWER(name) = ?', tag_name.downcase).first_or_create(name: tag_name)
       downloadable_resource_taggings
-        .where(
-          downloadable_resource_tag_id: tag.id
-        ).first_or_create
+        .where(downloadable_resource_tag_id: tag.id).first_or_create
     end
   end
 
@@ -105,10 +103,15 @@ class DownloadableResource < ApplicationRecord
     end
   end
 
+  # The resource's Licence tab on the production host, which credit lines link to.
+  def licence_tab_url
+    "#{SeoHelper::HOST}/resources/#{resource_type}/#{slug.presence || id}?tab=licence"
+  end
+
   def run_export_action
     attrs = {
       files_count: downloadable_files.count,
-      published: published.nil? ? true : published
+      published: published.nil? || published,
     }
 
     update_columns(attrs)
@@ -236,7 +239,6 @@ class DownloadableResource < ApplicationRecord
   end
 
   def sample_text
-
   end
 
   def humanize
@@ -340,7 +342,7 @@ class DownloadableResource < ApplicationRecord
     when 'quran-metadata'
       'Quran data, surahs, ayahs, words, juz etc.'
     when 'font'
-      "Quran fonts"
+      'Quran fonts'
     end.html_safe
   end
 
@@ -354,13 +356,14 @@ class DownloadableResource < ApplicationRecord
 
   def notify_users
     downloads = UserDownload
-                  .where(downloadable_file_id: downloadable_files.pluck(:id))
-                  .includes(:user)
+      .where(downloadable_file_id: downloadable_files.pluck(:id))
+      .includes(:user)
     change_log = update_email_change_log
 
     notified = {}
     downloads.each do |user_download|
       next if notified[user_download.user_id]
+
       notified[user_download.user_id] = true
 
       DownloadableResourceMailer.new_update(self, user_download.user, change_log).deliver_later
@@ -368,7 +371,7 @@ class DownloadableResource < ApplicationRecord
   end
 
   def restrict_download?
-    !! meta_value('copyright')
+    !!meta_value('copyright')
   end
 
   def update_email_change_log

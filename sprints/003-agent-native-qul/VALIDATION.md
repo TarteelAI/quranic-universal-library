@@ -227,7 +227,7 @@ and not on a restricted resource's page.
 
 `bin/snapshot-clones development` into the two scratch databases applied the 14 CMS migrations
 the snapshot lacks, this sprint's two (`20261203120000 CreateCliTokens`,
-`20261203120100 CreateCliAuthorizationCodes`) last, without dumping `db/schema.rb`. Then a runner
+`20261203120100 CreateCliAuthorizationCodes`, since renumbered 20261214120000 and 20261214120100) last, without dumping `db/schema.rb`. Then a runner
 script rolled both back and migrated again, comparing a SHA-256 of every table's columns, indexes
 and constraints:
 

@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/input'
 import type { PreviewsFont, PreviewsScriptSurah } from '@/types/serializers'
 
 // The query-string keys of a preview (Previews::QUERY_KEYS). Each preview sets the keys it reads.
@@ -15,7 +16,7 @@ export type PreviewNavigation = {
   loading: boolean
 }
 
-export const selectClass = 'h-8 max-w-56 rounded-md border bg-card px-2 text-sm text-foreground shadow-xs'
+export const selectClass = 'h-8 max-w-56 rounded-md'
 
 export function PreviewToolbar({ children, loading }: { children: React.ReactNode; loading: boolean }) {
   return (
@@ -117,13 +118,13 @@ export function SurahSelect({
   return (
     <label className="flex items-center gap-1.5 text-muted-foreground">
       Surah
-      <select className={selectClass} value={surah} onChange={(event) => onSelect(Number(event.target.value))}>
+      <Select className={selectClass} value={surah} onChange={(event) => onSelect(Number(event.target.value))}>
         {surahs.map((entry) => (
           <option key={entry.number} value={entry.number}>
             {entry.number}. {entry.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   )
 }

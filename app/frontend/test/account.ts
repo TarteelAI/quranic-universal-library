@@ -62,7 +62,7 @@ export const settingsPageProps: AccountProfilesEdit = {
       prefix: 'qul_Zr81pLm3',
       createdOn: '1 December 2026',
       lastUsedOn: null,
-      expiresOn: null,
+      expiresOn: '1 December 2027',
     },
   ],
 }

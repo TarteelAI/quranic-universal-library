@@ -230,20 +230,24 @@ function SignInForm({ email, emailStatus, unconfirmedEmail }: AccountProfilesEdi
   )
 }
 
-/** One active token: what the user knows it by, its dates and its Revoke button. */
+/** One active token: what the user knows it by, its dates and a two-step Revoke action. */
 function CliTokenRow({ token }: { token: AccountCliToken }) {
+  const [confirming, setConfirming] = React.useState(false)
   const [revoking, setRevoking] = React.useState(false)
   const revoke = () =>
     router.delete(accountCliToken(token.id).url, {
       preserveScroll: true,
       onStart: () => setRevoking(true),
-      onFinish: () => setRevoking(false),
+      onFinish: () => {
+        setRevoking(false)
+        setConfirming(false)
+      },
     })
   const dates = [
     `Created ${token.createdOn}`,
     token.lastUsedOn ? `last used ${token.lastUsedOn}` : 'never used',
-    token.expiresOn && `expires ${token.expiresOn}`,
-  ].filter(Boolean)
+    `expires ${token.expiresOn}`,
+  ]
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
@@ -253,9 +257,26 @@ function CliTokenRow({ token }: { token: AccountCliToken }) {
           <code className="font-mono text-xs">{token.prefix}…</code> · {dates.join(', ')}
         </span>
       </div>
-      <Button variant="outline" size="sm" onClick={revoke} disabled={revoking} aria-label={`Revoke ${token.name}`}>
-        Revoke
-      </Button>
+      {confirming ? (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={revoke}
+            disabled={revoking}
+            aria-label={`Confirm revoke ${token.name}`}
+          >
+            Confirm revoke
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(false)} disabled={revoking}>
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setConfirming(true)} aria-label={`Revoke ${token.name}`}>
+          Revoke
+        </Button>
+      )}
     </li>
   )
 }

@@ -64,7 +64,7 @@ module Account
       CliToken.active.where(user:).order(created_at: :desc, id: :desc).map do |token|
         CliTokenRow.new(id: token.id, name: token.name, prefix: token.token_prefix,
                         created_on: token.created_at.strftime(DATE), last_used_on: token.last_used_at&.strftime(DATE),
-                        expires_on: token.expires_at&.strftime(DATE),)
+                        expires_on: token.expires_at.strftime(DATE),)
       end
     end
 

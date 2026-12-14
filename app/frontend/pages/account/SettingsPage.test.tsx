@@ -59,7 +59,7 @@ describe('account/SettingsPage', () => {
     expect(screen.getByText('Waiting for you to verify new@example.test.')).toBeDefined()
   })
 
-  it('lists the active CLI tokens by name, prefix and dates, and revokes one with a click', () => {
+  it('lists the active CLI tokens by name, prefix and dates, and confirms before revoking one', () => {
     const destroy = vi.spyOn(router, 'delete').mockImplementation(() => {})
     renderPage(SettingsPage, { props: settingsPageProps, shared, url: '/profile/edit' })
 
@@ -68,9 +68,15 @@ describe('account/SettingsPage', () => {
     expect(rows[0].textContent).toContain('qul CLI on laptop')
     expect(rows[0].textContent).toContain('qul_4fK9aQ2x…')
     expect(rows[0].textContent).toContain('Created 2 December 2026, last used 3 December 2026, expires 2 December 2027')
-    expect(rows[1].textContent).toContain('Created 1 December 2026, never used')
+    expect(rows[1].textContent).toContain('Created 1 December 2026, never used, expires 1 December 2027')
 
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Revoke qul CLI on ci' }))
+    expect(destroy).not.toHaveBeenCalled()
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Cancel' }))
+    expect(within(rows[1]).getByRole('button', { name: 'Revoke qul CLI on ci' })).toBeDefined()
+
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Revoke qul CLI on ci' }))
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Confirm revoke qul CLI on ci' }))
     expect(destroy).toHaveBeenCalledTimes(1)
     expect(destroy.mock.calls[0][0]).toBe('/profile/cli_tokens/8')
   })

@@ -213,9 +213,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_14_120100) do
     t.bigint "user_id", null: false
     t.string "code_digest", null: false
     t.string "code_challenge", null: false
-    t.string "code_challenge_method", null: false
     t.string "redirect_uri"
-    t.string "state"
     t.string "client_name"
     t.datetime "expires_at", null: false
     t.datetime "consumed_at"
@@ -230,9 +228,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_14_120100) do
     t.string "name", null: false
     t.string "token_digest", null: false
     t.string "token_prefix", null: false
-    t.string "scopes", default: ["read"], null: false, array: true
     t.datetime "last_used_at"
-    t.datetime "expires_at"
+    t.datetime "expires_at", null: false
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

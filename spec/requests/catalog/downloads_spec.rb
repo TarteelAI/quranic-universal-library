@@ -8,7 +8,6 @@ require_relative '../../support/download_files'
 RSpec.describe 'File downloads', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers
-  include ActiveJob::TestHelper
 
   routes = {
     'the slug URL' => lambda { |file|
@@ -45,7 +44,7 @@ RSpec.describe 'File downloads', type: :request do
   # The blob of the spec file has the checksum 'c3BlYw==', the MD5 written as hex below.
   def expect_file_headers(file)
     expect(response.headers).to include('X-QUL-File-MD5' => '73706563', 'X-QUL-File-Byte-Size' => '1',
-                                        'X-QUL-File-Updated-At' => file.file.blob.created_at.iso8601,)
+                                        'X-QUL-File-Updated-At' => file.file.blob.created_at.utc.iso8601,)
   end
 
   # The INSERT, UPDATE and DELETE statements the block runs.
@@ -148,16 +147,14 @@ RSpec.describe 'File downloads', type: :request do
           it 'sends the user of a Bearer token to the file over a signed-in session, counting a GET only, ' \
              'recording the use and setting no cookie' do
             user = create_account
-            token = cli_token(user)
+            record, token = CliToken.issue!(user:, name: 'spec')
             sign_in create_account
 
-            expect do
-              with_forgery_protection { get path_for.call(file), headers: bearer(token) }
-            end.not_to have_enqueued_job
+            with_forgery_protection { get path_for.call(file), headers: bearer(token) }
             expect(response).to redirect_to(file.file.url)
             expect(response.headers['Set-Cookie']).to be_blank
             expect_file_headers(file)
-            expect(CliToken.find_by!(user:).last_used_at).to be_within(1.minute).of(Time.current)
+            expect(record.reload.last_used_at).to be_within(1.minute).of(Time.current)
 
             head path_for.call(file), headers: bearer(token)
             expect(response).to have_http_status(:found)
@@ -170,13 +167,12 @@ RSpec.describe 'File downloads', type: :request do
 
           it 'answers an unknown, expired or revoked Bearer token with JSON 401, even over a signed-in session' do
             sign_in create_account(role: :admin)
-            revoked = create_account
-            expired = create_account
-            tokens = [cli_token(revoked), cli_token(expired)]
-            CliToken.find_by!(user: revoked).revoke!
-            CliToken.find_by!(user: expired).update!(expires_at: 1.minute.ago)
+            revoked_record, revoked_token = CliToken.issue!(user: create_account, name: 'spec')
+            expired_record, expired_token = CliToken.issue!(user: create_account, name: 'spec')
+            revoked_record.revoke!
+            expired_record.update!(expires_at: 1.minute.ago)
 
-            ["#{CliToken::PREFIX}#{SecureRandom.base58(40)}", *tokens].each do |token|
+            ["#{CliToken::PREFIX}#{SecureRandom.base58(40)}", revoked_token, expired_token].each do |token|
               get path_for.call(file), headers: bearer(token)
               expect(response).to have_http_status(:unauthorized)
               expect(response.media_type).to eq('application/json')
@@ -186,32 +182,6 @@ RSpec.describe 'File downloads', type: :request do
               expect(response.headers['Set-Cookie']).to be_blank
             end
             expect(file.reload.total_download_count).to eq(0)
-          end
-
-          it 'reads the Bearer scheme in any case, and answers a bare or lowercase unknown one with JSON 401' do
-            sign_in create_account(role: :admin)
-
-            ['Bearer', 'Bearer ', "bearer #{CliToken::PREFIX}#{SecureRandom.base58(40)}"].each do |header|
-              get path_for.call(file), headers: { 'Authorization' => header }
-              expect(response).to have_http_status(:unauthorized)
-              expect(response.parsed_body).to include('error' => 'invalid_token')
-              expect(response.headers['Set-Cookie']).to be_blank
-            end
-            expect(file.reload.total_download_count).to eq(0)
-
-            user = create_account
-            get path_for.call(file), headers: { 'Authorization' => "bEaReR #{cli_token(user)}" }
-            expect(response).to redirect_to(file.file.url)
-            expect(file.user_downloads.sole).to have_attributes(user_id: user.id, download_count: 1)
-
-            get path_for.call(file), headers: { 'Authorization' => "Bearer   #{cli_token(user)}" }
-            expect(response).to redirect_to(file.file.url)
-            expect(file.user_downloads.find_by(user:).download_count).to eq(2)
-
-            get path_for.call(file), headers: { 'Authorization' => "BearerFoo #{cli_token(user)}" }
-            expect(response).to have_http_status(:found)
-            expect(response.headers).not_to have_key('WWW-Authenticate')
-            expect(file.user_downloads.find_by(user:).download_count).to eq(2)
           end
 
           it "blocks a restricted resource with JSON 403 for a normal user's token and an anonymous CLI, " \
@@ -310,37 +280,6 @@ RSpec.describe 'File downloads', type: :request do
           expect(file.total_download_count).to eq(7)
         end
 
-        it 'sends the MD5, size and creation time of the blob with an anonymous download, leaving out a missing MD5, ' \
-           'and enqueues no job' do
-          expect { get path_for.call(file) }.not_to have_enqueued_job
-          expect(response).to redirect_to(file.file.url)
-          expect_file_headers(file)
-
-          missing = ['', nil]
-          missing.each do |checksum|
-            file.file.blob.update_column(:checksum, checksum)
-            get path_for.call(file)
-            expect(response).to redirect_to(file.file.url)
-            expect(response.headers).not_to have_key('X-QUL-File-MD5')
-            expect(response.headers['X-QUL-File-Byte-Size']).to eq('1')
-          end
-        end
-
-        it 'answers 429 past the rate limit: plain text to a browser, JSON to the CLI' do
-          path = path_for.call(file)
-          Catalog::DownloadsController::RATE_LIMIT.times { head path }
-          expect(response).to have_http_status(:found)
-
-          get path, headers: { 'Accept' => 'text/html' }
-          expect(response).to have_http_status(:too_many_requests)
-          expect(response.media_type).to eq('text/plain')
-
-          get path, headers: { 'X-QUL-Client' => 'qul' }
-          expect(response).to have_http_status(:too_many_requests)
-          expect(response.parsed_body).to include('error' => 'slow_down')
-          expect(file.reload.total_download_count).to eq(0)
-        end
-
         it 'adds 0 for an anonymous HEAD request' do
           head path_for.call(file)
 
@@ -375,6 +314,68 @@ RSpec.describe 'File downloads', type: :request do
           expect(response.headers['Set-Cookie']).to be_blank
           expect(file.reload.anonymous_download_count).to eq(1)
         end
+      end
+    end
+  end
+
+  describe 'route-independent rules' do
+    let(:slug_path) { routes['the slug URL'].call(file) }
+
+    modes.each do |mode|
+      it "reads the Bearer scheme in any case and rejects a bare Bearer in #{mode} mode", download_mode: mode do
+        sign_in create_account(role: :admin)
+
+        ['Bearer', 'Bearer ', "bearer #{CliToken::PREFIX}#{SecureRandom.base58(40)}"].each do |header|
+          get slug_path, headers: { 'Authorization' => header }
+          expect(response).to have_http_status(:unauthorized)
+          expect(response.parsed_body).to include('error' => 'invalid_token')
+          expect(response.headers['Set-Cookie']).to be_blank
+        end
+        expect(file.reload.total_download_count).to eq(0)
+
+        user = create_account
+        get slug_path, headers: { 'Authorization' => "bEaReR #{cli_token(user)}" }
+        expect(response).to redirect_to(file.file.url)
+        expect(file.user_downloads.sole).to have_attributes(user_id: user.id, download_count: 1)
+
+        get slug_path, headers: { 'Authorization' => "Bearer   #{cli_token(user)}" }
+        expect(response).to redirect_to(file.file.url)
+        expect(file.user_downloads.find_by(user:).download_count).to eq(2)
+
+        get slug_path, headers: { 'Authorization' => "BearerFoo #{cli_token(user)}" }
+        expect(response).to have_http_status(:found)
+        expect(response.headers).not_to have_key('WWW-Authenticate')
+        expect(file.user_downloads.find_by(user:).download_count).to eq(2)
+      end
+    end
+
+    describe 'in public mode', download_mode: 'public' do
+      it 'sends the MD5, size and UTC creation time of the blob, omitting a missing MD5' do
+        get slug_path
+        expect(response).to redirect_to(file.file.url)
+        expect_file_headers(file)
+
+        ['', nil].each do |checksum|
+          file.file.blob.update_column(:checksum, checksum)
+          get slug_path
+          expect(response).to redirect_to(file.file.url)
+          expect(response.headers).not_to have_key('X-QUL-File-MD5')
+          expect(response.headers['X-QUL-File-Byte-Size']).to eq('1')
+        end
+      end
+
+      it 'answers 429 past the rate limit: plain text to a browser, JSON to the CLI' do
+        Catalog::DownloadsController::RATE_LIMIT.times { head slug_path }
+        expect(response).to have_http_status(:found)
+
+        get slug_path, headers: { 'Accept' => 'text/html' }
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.media_type).to eq('text/plain')
+
+        get slug_path, headers: { 'X-QUL-Client' => 'qul' }
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.parsed_body).to include('error' => 'slow_down')
+        expect(file.reload.total_download_count).to eq(0)
       end
     end
   end

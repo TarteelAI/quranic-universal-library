@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_27_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -700,11 +700,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_120000) do
     t.string "short_name"
     t.string "url"
     t.text "summary"
-    t.text "allowed"
-    t.text "allowed_with_permission"
-    t.text "prohibited"
-    t.text "conditions"
-    t.text "terms"
+    t.text "allowed_usage"
+    t.text "allowed_usage_with_permission"
+    t.text "prohibited_usage"
+    t.text "terms_and_conditions"
     t.text "attribution"
     t.text "copyright_holders"
     t.string "contact"
@@ -712,6 +711,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_120000) do
     t.text "special_thanks"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "publish_on_qul", default: false, null: false
+    t.string "title", null: false
   end
 
   create_table "morphology_matching_verses", force: :cascade do |t|
@@ -857,6 +858,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["sub_type"], name: "index_raw_data_resources_on_sub_type"
+  end
+
+  create_table "resource_licences", force: :cascade do |t|
+    t.integer "resource_content_id", null: false
+    t.bigint "licence_id", null: false
+    t.text "attribution"
+    t.text "credits"
+    t.text "special_thanks"
+    t.string "source_url"
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["licence_id"], name: "index_resource_licences_on_licence_id"
+    t.index ["resource_content_id"], name: "index_resource_licences_on_resource_content_id", unique: true
   end
 
   create_table "resource_permissions", force: :cascade do |t|
@@ -1103,6 +1118,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_27_120000) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "apps", "users", on_delete: :nullify
   add_foreign_key "downloadable_files", "downloadable_resources"
+  add_foreign_key "resource_licences", "licences"
   add_foreign_key "resource_request_votes", "resource_requests", on_delete: :cascade
   add_foreign_key "resource_request_votes", "users", on_delete: :cascade
   add_foreign_key "resource_requests", "users", on_delete: :nullify

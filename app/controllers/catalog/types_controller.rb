@@ -44,7 +44,8 @@ module Catalog
       return if facets.empty? && @total <= SEARCH_ABOVE
 
       filters = SearchFilters.from(request.query_parameters.slice('q', 'sort', 'page', *facets.map(&:key)))
-      result = SearchQuery.new(filters.with(type: @type.key, sort: filters.sort || 'name'), rows: query.rows).call
+      filters = filters.with(type: @type.key, sort: filters.sort || 'name', script: filters.script.first(1))
+      result = SearchQuery.new(filters, rows: query.rows).call
       pages = pages_of(result.matches)
       page = filters.page.clamp(1, pages.size)
 

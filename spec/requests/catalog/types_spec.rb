@@ -358,6 +358,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
 
       expect(inertia.props[:search][:filters].first).to include(key: 'language', value: 'ur')
       expect(inertia.props[:resources].pluck(:language)).to all(eq('Urdu'))
+      expect(inertia.props[:search][:matches]).to eq(languages.count { |language| language.iso_code == 'ur' })
 
       # A search that leaves fewer languages keeps the type's count, which picks the control.
       get '/resources/translation', params: { q: 'urdu' }
@@ -365,7 +366,6 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       language = inertia.props[:search][:filters].first
       expect(language[:options].size).to be < choices
       expect(language[:choices]).to eq(choices)
-      expect(inertia.props[:search][:matches]).to eq(languages.count { |language| language.iso_code == 'ur' })
     end
 
     it 'takes only the query, the sort, the filters of the type and the page from the query string' do
@@ -409,10 +409,12 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     end
 
     it 'sends no search state and every card for a type with few resources and no filter for it' do
+      published = DownloadableResource.published.where(resource_type: 'quran-metadata')
+      expect(published.count).to be <= Catalog::TypesController::SEARCH_ABOVE
+
       get '/resources/quran-metadata', params: { q: 'zzzz', page: 2 }
 
       expect(inertia.props[:search]).to be_nil
-      published = DownloadableResource.published.where(resource_type: 'quran-metadata')
       expect(inertia.props[:total]).to eq(published.count)
       expect(inertia.props[:resources].pluck(:id)).to match_array(published.ids)
     end

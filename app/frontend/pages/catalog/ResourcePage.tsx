@@ -9,6 +9,7 @@ import { Preview } from '@/components/previews/preview'
 import { CodeBlock, DocBody } from '@/components/qul/docs'
 import { DownloadPanel, WorksWith } from '@/components/qul/download-panel'
 import { ResourceIcon } from '@/components/qul/icons'
+import { LicenceTab } from '@/components/qul/licence'
 import { PageHeader } from '@/components/qul/page-header'
 import { StatusBadge } from '@/components/qul/status-badge'
 import { Skeleton } from '@/components/ui/misc'
@@ -290,32 +291,14 @@ export default function ResourcePage(props: CatalogResourcesShow) {
             </TabsContent>
           )}
 
-          <TabsContent value="licence" className="flex max-w-prose flex-col gap-3 pt-6">
-            {licence ? (
-              <>
-                <h2 className="text-lg font-medium">{licence.name}</h2>
-                {licence.summary && <p>{licence.summary}</p>}
-                {licence.url && (
-                  <a href={licence.url} target="_blank" rel="noopener" className="underline underline-offset-2">
-                    Read the full licence
-                  </a>
-                )}
-              </>
-            ) : (
-              <>
-                <h2 className="text-lg font-medium">Licence not yet confirmed</h2>
-                <p className="text-muted-foreground">
-                  We have not confirmed the licence of this resource yet. Check the terms with its publisher before you
-                  use it in a product.
-                </p>
-              </>
-            )}
-            {props.restriction && (
-              <div
-                className="rounded-lg bg-warning-subtle p-4 text-sm text-warning [&_a]:underline [&_h5]:font-medium"
-                dangerouslySetInnerHTML={{ __html: props.restriction }}
-              />
-            )}
+          <TabsContent value="licence" className="pt-6">
+            <LicenceTab
+              licence={licence}
+              attribution={props.attribution}
+              source={props.source}
+              restriction={props.restriction}
+              issueUrl={props.issueUrl}
+            />
           </TabsContent>
 
           {changelog.length > 0 && (

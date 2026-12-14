@@ -55,7 +55,7 @@ function Select({ className, icon: Icon, ...props }: React.ComponentProps<'selec
       )}
       <select
         className={cn(
-          'h-9 min-w-0 appearance-none rounded-lg border bg-card ps-2.5 pe-8 text-sm text-foreground shadow-xs outline-none',
+          'h-9 min-w-0 appearance-none rounded-lg border border-input bg-card ps-2.5 pe-8 text-sm text-foreground shadow-xs outline-none',
           'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50',
           Icon && 'ps-8',
           className,

@@ -309,9 +309,22 @@ function TypeSearch({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        <Select
+          aria-label="Sort"
+          icon={ArrowDownUpIcon}
+          value={search.sort}
+          onChange={(event) => apply({ sort: event.target.value as CatalogTypeSearch['sort'] })}
+          className="h-11 field-sizing-content sm:h-9"
+        >
+          {sorts.map((sort) => (
+            <option key={sort.key} value={sort.key}>
+              {sort.label}
+            </option>
+          ))}
+        </Select>
         {menus.map((filter) => (
           // Below sm a long list gets its own full-width row, under the search and the sort.
-          <div key={filter.key} className="grid max-sm:order-last max-sm:basis-full">
+          <div key={filter.key} className="grid max-sm:basis-full">
             <Select
               aria-label={filter.label}
               value={filter.value ?? ''}
@@ -327,19 +340,6 @@ function TypeSearch({
             </Select>
           </div>
         ))}
-        <Select
-          aria-label="Sort"
-          icon={ArrowDownUpIcon}
-          value={search.sort}
-          onChange={(event) => apply({ sort: event.target.value as CatalogTypeSearch['sort'] })}
-          className="h-11 field-sizing-content sm:h-9"
-        >
-          {sorts.map((sort) => (
-            <option key={sort.key} value={sort.key}>
-              {sort.label}
-            </option>
-          ))}
-        </Select>
       </div>
       {pills.map((filter) => (
         // Each pill toggles its value on and off, so no row needs an "All" or a visible label: the
@@ -349,7 +349,7 @@ function TypeSearch({
           key={filter.key}
           role="group"
           aria-label={filter.label}
-          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:px-0"
+          className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0"
         >
           {filter.options.map((option) => (
             <FilterChip

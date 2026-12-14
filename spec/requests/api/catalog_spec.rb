@@ -11,6 +11,7 @@ require_relative '../../support/download_files'
 RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   let(:resource) { create_download_resource }
   let!(:file) { create_download_file(resource) }
@@ -24,13 +25,13 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
   end
 
   # SQL statements a block sends to either database, without schema and transaction queries.
-  def count_queries(&)
-    count = 0
-    counter = lambda do |*, payload|
-      count += 1 unless payload[:cached] || ['SCHEMA', 'TRANSACTION'].include?(payload[:name])
+  def queries_during(&)
+    statements = []
+    collector = lambda do |*, payload|
+      statements << payload[:sql] unless payload[:cached] || ['SCHEMA', 'TRANSACTION'].include?(payload[:name])
     end
-    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
-    count
+    ActiveSupport::Notifications.subscribed(collector, 'sql.active_record', &)
+    statements
   end
 
   def etag_of(path)
@@ -57,15 +58,19 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       it 'answers every endpoint with shareable, cookie-free JSON and a 304 for a matching ETag' do
         sign_in create_account
 
-        ['/api/catalog/index.json', resource_path(resource), '/api/catalog/kits.json', '/api/catalog/setup.json',
-         '/api/catalog/manifest.json',].each do |path|
+        {
+          '/api/catalog/index.json' => ['public', 's-maxage=86400', 'stale-while-revalidate=86400'],
+          resource_path(resource) => ['public', 's-maxage=86400', 'stale-while-revalidate=86400'],
+          '/api/catalog/kits.json' => ['public', 's-maxage=86400', 'stale-while-revalidate=86400'],
+          '/api/catalog/setup.json' => ['public', 's-maxage=86400', 'stale-while-revalidate=86400'],
+          '/api/catalog/manifest.json' => ['public', 'max-age=60', 's-maxage=300', 'stale-while-revalidate=300'],
+        }.each do |path, cache_parts|
           get path
 
           expect(response).to have_http_status(:ok), path
           expect(response.media_type).to eq('application/json')
           headers = response.headers.to_h
-          expect(headers).to include('cache-control' => include('public', 's-maxage=86400',
-                                                                'stale-while-revalidate=86400',),
+          expect(headers).to include('cache-control' => include(*cache_parts),
                                      'etag' => be_present, 'access-control-allow-origin' => '*',)
           expect(headers).not_to have_key('set-cookie'), path
 
@@ -73,6 +78,56 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
           expect(response).to have_http_status(:not_modified), path
           expect(response.headers['Set-Cookie']).to be_nil
         end
+      end
+    end
+  end
+
+  describe 'ETag freshness and query bounds' do
+    it 'keeps ETag across downloads and rotates it on blob, changelog, or resource licence changes' do
+      path = '/api/catalog/manifest.json'
+      etag = etag_of(path)
+
+      file.update_columns(download_count: file.download_count + 5,
+                          anonymous_download_count: file.anonymous_download_count + 3,)
+      expect(etag_of(path)).to eq(etag)
+
+      attach_blob(file, checksum: 'bmV3')
+      replaced = etag_of(path)
+      expect(replaced).not_to eq(etag)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'files').sole)
+        .to include('md5' => '6e6577', 'byte_size' => 7, 'updated_at' => file.reload.file.blob.created_at.utc.iso8601)
+
+      file.file.blob.update_columns(filename: 'renamed.json.zip')
+      renamed = etag_of(path)
+      expect(renamed).not_to eq(replaced)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'files').sole)
+        .to include('filename' => 'renamed.json.zip')
+
+      change = publish_change(resource)
+      changed = etag_of(path)
+      expect(changed).not_to eq(renamed)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'changelog').first).to include('id' => change.id)
+
+      licence = Licence.create!(name: 'Spec CC0', title: 'Spec CC0')
+      ResourceLicence.create!(resource_content_id: resource.resource_content_id, licence:)
+      expect(etag_of(path)).not_to eq(changed)
+      expect(response.parsed_body.dig('resources', resource.to_param, 'licence')).to eq('Spec CC0')
+    end
+
+    ['/api/catalog/index.json', '/api/catalog/manifest.json'].each do |path|
+      it "runs a fixed number of queries for #{path} whatever the catalog size" do
+        get path # loads the code and the schema
+        Catalog::Derived.latest = nil
+        all = queries_during { get path }.size
+        expect(response.parsed_body['resources'].size).to be > 100
+
+        kept = DownloadableResource.published.order(:id).limit(3).pluck(:id)
+        DownloadableResource.published.where.not(id: kept).update_all(published: false)
+        few = queries_during { get path }.size
+
+        expect(response.parsed_body['resources'].size).to eq(3)
+        expect(all).to be_between(few - 2, few + 2)
+        expect(all).to be <= 25
       end
     end
   end
@@ -97,21 +152,6 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
         status: resource.status, superseded_by: nil, formats: ['json'], requires: [], pairs_with: [],
         licence: nil, restricted: false, updated_on: file.file.blob.created_at.to_date.iso8601,
       )
-    end
-
-    it 'runs the same number of queries whatever the number of published resources' do
-      get '/api/catalog/index.json' # loads the code and the schema
-      Catalog::Derived.latest = nil
-      all = count_queries { get '/api/catalog/index.json' }
-      expect(json[:resources].size).to be > 100
-
-      kept = DownloadableResource.published.order(:id).limit(3).pluck(:id)
-      DownloadableResource.published.where.not(id: kept).update_all(published: false)
-      few = count_queries { get '/api/catalog/index.json' }
-
-      expect(json[:resources].size).to eq(3)
-      expect(all).to be_between(few - 2, few + 2)
-      expect(all).to be <= 25
     end
   end
 
@@ -171,28 +211,6 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
         expect(response.headers['Access-Control-Allow-Origin']).to eq('*')
       end
     end
-
-    it 'keeps its ETag across downloads, and changes it for a new or renamed blob or a published changelog entry' do
-      path = resource_path(resource)
-      etag = etag_of(path)
-
-      file.update_columns(download_count: file.download_count + 5,
-                          anonymous_download_count: file.anonymous_download_count + 3,)
-      expect(etag_of(path)).to eq(etag)
-
-      attach_blob(file, checksum: 'bmV3')
-      replaced = etag_of(path)
-      expect(replaced).not_to eq(etag)
-      expect(json[:files].first).to include(md5: '6e6577', byte_size: 7)
-
-      file.file.blob.update_columns(filename: 'renamed.json.zip')
-      renamed = etag_of(path)
-      expect(renamed).not_to eq(replaced)
-      expect(json[:files].first).to include(filename: 'renamed.json.zip')
-
-      publish_change(resource)
-      expect(etag_of(path)).not_to eq(renamed)
-    end
   end
 
   describe 'GET /api/catalog/kits.json' do
@@ -234,6 +252,14 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       published = DownloadableResource.published.pluck(:slug)
       expect(kits.flat_map { |entry| entry[:items].map { |item| item[:resource][:slug] } }).to all(be_in(published))
     end
+
+    it 'does not preload file blobs or licences' do
+      get '/api/catalog/kits.json' # warm schema/derived cache
+      statements = queries_during { get '/api/catalog/kits.json' }
+
+      expect(statements.grep(/SELECT "(?:active_storage_blobs|active_storage_attachments|resource_licences)"/))
+        .to be_empty
+    end
   end
 
   describe 'GET /api/catalog/setup.json' do
@@ -265,7 +291,7 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       expect(resources).not_to have_key(unpublished.to_param)
       expect(resources[resource.to_param].deep_symbolize_keys).to eq(
         type: 'tafsir', name: resource.catalog_name, status: resource.status, superseded_by: nil, restricted: false,
-        requires: [],
+        requires: [], licence: nil,
         files: [{ id: file.id, name: 'spec.json', filename: 'spec.json.zip', format: 'json', file_type: 'json',
                   md5: '73706563', byte_size: 1, updated_at: file.file.blob.created_at.utc.iso8601,
                   download_url: "/resources/tafsir/#{resource.to_param}/download/#{file.id}", }],
@@ -307,43 +333,10 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       etag = response.headers['ETag']
       Catalog::Derived.latest = nil
 
-      get manifest
+      travel(2.seconds) { get manifest }
 
       expect(response.body).to eq(body)
       expect(response.headers['ETag']).to eq(etag)
-    end
-
-    it 'keeps its ETag across downloads, and changes it and the entry for a new blob or a published entry' do
-      etag = etag_of(manifest)
-
-      file.update_columns(download_count: file.download_count + 5,
-                          anonymous_download_count: file.anonymous_download_count + 3,)
-      expect(etag_of(manifest)).to eq(etag)
-
-      attach_blob(file, checksum: 'bmV3')
-      replaced = etag_of(manifest)
-      expect(replaced).not_to eq(etag)
-      expect(response.parsed_body.dig('resources', resource.to_param, 'files').sole)
-        .to include('md5' => '6e6577', 'byte_size' => 7, 'updated_at' => file.reload.file.blob.created_at.utc.iso8601)
-
-      change = publish_change(resource)
-      expect(etag_of(manifest)).not_to eq(replaced)
-      expect(response.parsed_body.dig('resources', resource.to_param, 'changelog').first).to include('id' => change.id)
-    end
-
-    it 'runs the same number of queries whatever the number of published resources' do
-      get manifest # loads the code and the schema
-      Catalog::Derived.latest = nil
-      all = count_queries { get manifest }
-      expect(response.parsed_body['resources'].size).to be > 100
-
-      kept = DownloadableResource.published.order(:id).limit(3).pluck(:id)
-      DownloadableResource.published.where.not(id: kept).update_all(published: false)
-      few = count_queries { get manifest }
-
-      expect(response.parsed_body['resources'].size).to eq(3)
-      expect(all).to be_between(few - 2, few + 2)
-      expect(all).to be <= 25
     end
   end
 end

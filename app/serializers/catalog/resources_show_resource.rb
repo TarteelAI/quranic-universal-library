@@ -13,7 +13,10 @@ module Catalog
     many :changelog, source: proc { self[:page].changelog }, resource: ResourceChangeResource
 
     typelize licence: { nullable: true }
-    one :licence, source: proc { self[:page].licence }, resource: ResourceLicenceResource
+    one :licence, source: proc { self[:page].licence }, resource: LicenceTermsResource
+    one :attribution, source: proc { self[:page].attribution }, resource: AttributionResource
+    typelize source: { nullable: true }
+    one :source, source: proc { self[:page].source }, resource: ReferenceResource
     one :release, source: proc { self[:page] }, resource: ResourceReleaseResource
 
     # The format doc (Catalog::FormatDoc): the Docs tab's segments (null: no Docs tab), and the

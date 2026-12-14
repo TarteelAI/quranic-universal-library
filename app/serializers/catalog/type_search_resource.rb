@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
 module Catalog
-  # The search state of a type page with many resources (Catalog::TypesController): the query,
-  # the language and the page applied, the page count, the number of matches, and the languages
-  # of the type's resources with how many match the query in each.
+  # The search state of a searched type page (Catalog::TypesController): the query, the sort and
+  # the page applied, the page count, the number of matches, and the filters that fit the type.
   class TypeSearchResource < ApplicationResource
-    typelize q: :string, language: [:string, { nullable: true }], page: :number, pages: :number, matches: :number
-    attributes :q, :language, :page, :pages, :matches
+    typelize q: :string, sort: [:string, { enum: Taxonomy.sorts.map(&:key) }], page: :number, pages: :number,
+             matches: :number
+    attributes :q, :sort, :page, :pages, :matches
 
-    many :languages, resource: FacetLanguageResource
+    many :filters, resource: TypeFilterResource
   end
 end

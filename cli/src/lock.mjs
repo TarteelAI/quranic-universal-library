@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto'
-import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isSecure } from './config.mjs'
 import { CliError } from './errors.mjs'
+import { writeAtomic } from './fs.mjs'
 
 export const LOCK_FILE = 'qul.lock'
 
@@ -72,8 +72,7 @@ export async function readLock(dir) {
 }
 
 export function serializeLock(lock) {
-  // No prototype, so a slug such as __proto__ is a key like any other.
-  const resources = Object.create(null)
+  const resources = {}
   for (const slug of Object.keys(lock.resources).sort()) {
     const entry = lock.resources[slug]
     resources[slug] = Object.fromEntries(Object.keys(FIELDS).map((field) => [field, entry[field]]))
@@ -83,14 +82,5 @@ export function serializeLock(lock) {
 
 // Atomic: a reader sees the old lockfile or the new one, never half of one.
 export async function writeLock(dir, lock) {
-  const text = serializeLock(validateLock(lock))
-  const path = join(dir, LOCK_FILE)
-  const tmp = `${path}.${randomBytes(6).toString('hex')}.tmp`
-  try {
-    await writeFile(tmp, text, { flag: 'wx' })
-    await rename(tmp, path)
-  } catch (error) {
-    await rm(tmp, { force: true })
-    throw error
-  }
+  await writeAtomic(join(dir, LOCK_FILE), serializeLock(lock))
 }

@@ -46,20 +46,20 @@ test('auth login completes the PKCE loopback flow and stores the token 0600', as
   )
 })
 
-test('auth login rejects a callback whose state does not match', async (t) => {
+test('auth login ignores a stray callback with bad state and completes on the valid callback', async (t) => {
   const { qul, env, credentials } = await setup(t)
-  const forged = async (url) => {
+  const strayThenValid = async (url) => {
     const callback = new URL(new URL(url).searchParams.get('redirect_uri'))
     callback.search = '?code=code-1&state=forged'
-    const response = await fetch(callback)
-    assert.equal(response.status, 400)
+    const bad = await fetch(callback)
+    assert.equal(bad.status, 400)
+    assert.ok(!qul.requests.some((r) => r.path === '/api/cli/token'), 'stray callback exchanges no code')
+    await browser(url)
   }
-  const result = await runCli(['auth', 'login'], { env, openUrl: forged })
+  const result = await runCli(['auth', 'login'], { env, openUrl: strayThenValid })
 
-  assert.equal(result.code, 1)
-  assert.match(result.stderr, /callback state did not match/)
-  assert.ok(!qul.requests.some((r) => r.path === '/api/cli/token'), 'no code is exchanged')
-  await assert.rejects(stat(credentials), { code: 'ENOENT' })
+  assert.equal(result.code, 0, result.stderr)
+  assert.equal(JSON.parse(await readFile(credentials, 'utf8'))[qul.origin].access_token, 'qul_issued1')
 })
 
 test('auth login reports a denial in the browser', async (t) => {

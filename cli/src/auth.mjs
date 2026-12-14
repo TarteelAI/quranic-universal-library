@@ -52,12 +52,16 @@ export async function login(ctx, { manual = false } = {}) {
   if (previous && previous !== token.access_token) await revokeReplaced(ctx, previous)
 }
 
+async function revoke(ctx, token) {
+  const response = await api(ctx, '/api/cli/token', { method: 'DELETE', token })
+  if (!response.ok && response.status !== 401) throw await responseError(response)
+}
+
 // Best effort: the sign-in has succeeded, so a token QUL already rejects is fine and any other
 // failure is only a warning.
 async function revokeReplaced(ctx, token) {
   try {
-    const response = await api(ctx, '/api/cli/token', { method: 'DELETE', token })
-    if (!response.ok && response.status !== 401) throw await responseError(response)
+    await revoke(ctx, token)
   } catch (error) {
     if (!(error instanceof CliError)) throw error
     ctx.stderr.write(`warning: the token this sign-in replaces was not revoked: ${error.message}\n`)
@@ -95,7 +99,6 @@ async function loopbackCode(ctx, params) {
         }
         if (query.get('state') !== state) {
           page(response, 400, 'This sign-in response does not belong to the qul command that is waiting.')
-          reject(new CliError('Sign-in failed: the callback state did not match. Run `qul auth login` again.'))
           return
         }
         const error = query.get('error')
@@ -154,10 +157,9 @@ export async function status(ctx) {
   }
   if (!response.ok) throw await responseError(response)
   const { user, token, download_mode } = await readJson(response)
-  const expires = token.expires_at ? `, expires ${token.expires_at.slice(0, 10)}` : ''
   ctx.stdout.write(
     `Signed in to ${ctx.baseUrl} as ${user.name} <${user.email}>\n` +
-      `Token: ${token.prefix}… from ${auth.source}${expires}\n` +
+      `Token: ${token.prefix}… from ${auth.source}, expires ${token.expires_at.slice(0, 10)}\n` +
       `Download mode: ${download_mode}\n`,
   )
 }
@@ -167,8 +169,7 @@ export async function status(ctx) {
 export async function logout(ctx) {
   const token = await storedToken(ctx.env, ctx.baseUrl)
   if (token) {
-    const response = await api(ctx, '/api/cli/token', { method: 'DELETE', token })
-    if (!response.ok && response.status !== 401) throw await responseError(response)
+    await revoke(ctx, token)
     await forgetToken(ctx.env, ctx.baseUrl)
     ctx.stdout.write(`Signed out of ${ctx.baseUrl}. The token is revoked.\n`)
   } else {

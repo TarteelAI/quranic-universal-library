@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { open, rename, rm } from 'node:fs/promises'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { CliError } from './errors.mjs'
-import { clientHeaders, responseError, send } from './http.mjs'
-import { lstatOrNull, makeDirectories } from './zip.mjs'
+import { lstatOrNull, makeDirectories } from './fs.mjs'
+import { CLIENT, clientHeaders, responseError, send } from './http.mjs'
 
 const MAX_REDIRECTS = 5
 
@@ -44,7 +46,7 @@ function liveBlob(response) {
   const updatedAt = new Date(response.headers.get('x-qul-file-updated-at') ?? '')
   if (!Number.isSafeInteger(byteSize) || byteSize < 0 || Number.isNaN(updatedAt.getTime())) return null
   return {
-    md5: /^[0-9a-f]{32}$/.test(md5) ? md5 : null,
+    md5: typeof md5 === 'string' && /^[0-9a-f]{32}$/.test(md5) ? md5 : null,
     byte_size: byteSize,
     // Rails sends the app's zone; the lockfile keeps UTC like the manifest.
     updated_at: updatedAt.toISOString().replace(/\.\d{3}Z$/, 'Z'),
@@ -76,15 +78,17 @@ async function downloadError(ctx, response, label, auth) {
 
 // GETs a QUL download URL one hop at a time. The first hop is QUL's own redirect, whose headers
 // describe the live blob: when that is not the expected blob and a newer one is not accepted, it
-// stops there with code 'moved', before storage sends a byte. The token goes to the QUL origin
-// only: once a redirect leaves it (storage), Authorization is never sent again.
+// stops there with code 'moved', before storage sends a byte. QUL headers and tokens stay on the
+// QUL origin: off-origin storage requests receive only User-Agent.
 async function fetchDownload(ctx, { path, label, auth, expected, acceptLive }) {
   let url = new URL(path, ctx.baseUrl)
   let token = auth?.token
   let live = null
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (url.origin !== ctx.baseUrl) token = undefined
-    const response = await send(url, { headers: clientHeaders(token), redirect: 'manual' })
+    const onQul = url.origin === ctx.baseUrl
+    if (!onQul) token = undefined
+    const headers = onQul ? clientHeaders(token) : { 'user-agent': CLIENT }
+    const response = await send(url, { headers, redirect: 'manual' })
     if (hop === 0) {
       live = liveBlob(response)
       if (!acceptLive && live && !sameBlob(live, expected)) {
@@ -110,39 +114,26 @@ async function fetchDownload(ctx, { path, label, auth, expected, acceptLive }) {
   throw new CliError(`Too many redirects downloading ${label}.`)
 }
 
-function describe(blob) {
-  return blob.md5 ? `MD5 ${blob.md5}` : `${blob.byte_size} bytes`
-}
-
 // Which blob the downloaded bytes are, given the blob we expected and the one QUL says it serves
 // (newer only when the download accepts it: a stale edge-cached manifest). Returns the verified
 // blob, or throws: corrupt bytes are never accepted.
 function verify(ctx, label, got, expected, live) {
-  const matches = (blob) => (blob.md5 ? got.md5 === blob.md5 : got.byte_size === blob.byte_size)
-  const corrupt = (blob) => {
-    const actual = blob.md5 ? `MD5 ${got.md5}` : `${got.byte_size} bytes`
-    return new CliError(
-      `${label} failed verification (expected ${describe(blob)}, got ${actual}). The download was discarded; try again.`,
-    )
-  }
   const newer = live && !sameBlob(live, expected)
   const blob = newer ? live : expected
-  if (!matches(blob)) throw corrupt(blob)
+  if (!matchesBlob(got, blob)) {
+    const want = blob.md5 ? `MD5 ${blob.md5}` : `${blob.byte_size} bytes`
+    const actual = blob.md5 ? `MD5 ${got.md5}` : `${got.byte_size} bytes`
+    throw new CliError(
+      `${label} failed verification (expected ${want}, got ${actual}). The download was discarded; try again.`,
+    )
+  }
   if (newer) {
     ctx.stderr.write(`note: the catalog manifest is behind the live file for ${label}; recorded the live file.\n`)
   }
-  if (!blob.md5)
+  if (!blob.md5) {
     ctx.stderr.write(`warning: QUL has no MD5 for ${label}; only its size (${got.byte_size} bytes) was checked.\n`)
-  return { md5: blob.md5, byte_size: got.byte_size, updated_at: blob.updated_at }
-}
-
-// Writes all of `chunk`: a file handle's write may write less than it was given.
-async function writeAll(file, chunk) {
-  for (let offset = 0; offset < chunk.length; ) {
-    const { bytesWritten } = await file.write(chunk, offset, chunk.length - offset)
-    if (bytesWritten <= 0) throw new Error('the disk accepted no bytes')
-    offset += bytesWritten
   }
+  return { md5: blob.md5, byte_size: got.byte_size, updated_at: blob.updated_at }
 }
 
 // Makes the directories from the project `root` down to `target`, refusing a symbolic link among
@@ -158,24 +149,25 @@ export async function checkDestination(root, target, label) {
 // Downloads `path` (a QUL download URL) to `target`: streamed into a temporary file beside it
 // while hashing, verified, then renamed into place. The destination is checked before anything is
 // fetched; nothing is left behind on failure, and the response stream is closed whatever happens.
-export async function download(ctx, { label, path, auth, expected, target, acceptLive }) {
-  await checkDestination(ctx.cwd, target, label)
+export async function download(ctx, { label, path, auth, expected, target, acceptLive, checked = false }) {
+  if (!checked) await checkDestination(ctx.cwd, target, label)
   const { response, live } = await fetchDownload(ctx, { path, label, auth, expected, acceptLive })
+  if (!response.body) throw new CliError(`Downloading ${label} failed: the server sent no response body.`)
   const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.part`)
   const hash = createHash('md5')
   let byteSize = 0
+  const hasher = new Transform({
+    transform(chunk, _encoding, callback) {
+      hash.update(chunk)
+      byteSize += chunk.length
+      callback(null, chunk)
+    },
+  })
   try {
-    const file = await open(tmp, 'wx')
     try {
-      for await (const chunk of response.body) {
-        hash.update(chunk)
-        byteSize += chunk.length
-        await writeAll(file, chunk)
-      }
+      await pipeline(Readable.fromWeb(response.body), hasher, createWriteStream(tmp, { flags: 'wx' }))
     } catch (error) {
       throw new CliError(`The download of ${label} was interrupted: ${error.cause?.message ?? error.message}`)
-    } finally {
-      await file.close()
     }
     const blob = verify(ctx, label, { md5: hash.digest('hex'), byte_size: byteSize }, expected, live)
     await rename(tmp, target)

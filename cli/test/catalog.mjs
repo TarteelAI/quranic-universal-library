@@ -101,6 +101,7 @@ export async function fakeCatalog(t, { resources, kits = [], downloadMode = 'pub
           superseded_by: r.superseded_by ?? null,
           restricted: Boolean(r.restricted),
           requires: r.requires ?? [],
+          licence: r.licence ?? null,
           files: r.files.map((f) => fileJson(r, f)),
           changelog: r.changelog ?? [],
         },

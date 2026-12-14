@@ -93,10 +93,32 @@ test('caps the entries and the uncompressed size before inflating anything', asy
     extractZip(zip([{ name: 'a.txt', data: 'x'.repeat(100) }]), dir, { maxTotalSize: 99 }),
     /more than 99 bytes/,
   )
-  // One byte that claims to expand to 4 GiB: refused by the default cap, never inflated.
+  // One byte that claims to expand to 2 GiB: refused by the default cap, never inflated.
   const bomb = zip([{ name: 'a', data: 'x', method: 0 }])
-  bomb.writeUInt32LE(0xffffffff, bomb.length - 22 - 47 + 24)
+  bomb.writeUInt32LE(0x80000000, bomb.length - 22 - 47 + 24)
   await assert.rejects(extractZip(bomb, dir), /more than 1073741824 bytes/)
+  assert.deepEqual(await readdir(dir), [])
+})
+
+test('extracts archives with ./ root directory entries and EOCD comments containing EOCD magic', async (t) => {
+  const dir = await tempDir(t)
+  const archive = zip([
+    { name: './', method: 0 },
+    { name: './data.txt', data: 'hello', method: 8 },
+  ])
+  // Append a comment that itself contains the 0x06054b50 EOCD signature.
+  const comment = Buffer.from([0x50, 0x4b, 0x05, 0x06, 0x00, 0x00, 0x00, 0x00])
+  const withComment = Buffer.concat([archive, comment])
+  withComment.writeUInt16LE(comment.length, archive.length - 2)
+  assert.equal(await extractZip(withComment, dir), 1)
+  assert.equal(await readFile(join(dir, 'data.txt'), 'utf8'), 'hello')
+})
+
+test('rejects per-entry ZIP64 markers with a clear message', async (t) => {
+  const dir = await tempDir(t)
+  const zip64 = zip([{ name: 'a', data: 'x', method: 0 }])
+  zip64.writeUInt32LE(0xffffffff, zip64.length - 22 - 47 + 24)
+  await assert.rejects(extractZip(zip64, dir), /ZIP64 archives are not supported/)
   assert.deepEqual(await readdir(dir), [])
 })
 

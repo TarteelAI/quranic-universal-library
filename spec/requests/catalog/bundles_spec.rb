@@ -40,11 +40,11 @@ RSpec.describe 'The bundle lookup (/bundle)', type: :request do
     end
 
     it "gives each resource's licence, for the README of a zip" do
-      licence = Licence.create!(name: 'Spec licence', url: 'https://example.test/licence')
-      ResourcePermission.create!(resource_content_id: resource.resource_content_id, licence:)
+      licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', url: 'https://example.test/licence')
+      ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id).update!(licence:)
 
       expect(lookup(resource.id)[:items].first[:licence])
-        .to eq(name: licence.display_name, url: 'https://example.test/licence', summary: nil)
+        .to eq(name: licence.badge_name, url: 'https://example.test/licence', summary: nil)
     end
 
     it 'gives no resource for an unpublished or unknown id, and no files for a resource that lost them' do

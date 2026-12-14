@@ -11,9 +11,9 @@ RSpec.describe 'The requests page (/requests)', type: :request do
 
   let(:author) { create_account }
 
-  def create_request(title, votes: 0, created_at: Time.current, **fields)
+  def create_request(title, votes: 0, created_at: Time.current, reviewed: true, **fields)
     ResourceRequest.create!(title:, description: "#{title} for a study app.", resource_type: 'tafsir',
-                            user: author, created_at:, **fields,).tap do |request|
+                            user: author, created_at:, reviewed:, **fields,).tap do |request|
       votes.times { ResourceRequestVote.create!(resource_request: request, user: create_account) }
     end
   end
@@ -28,6 +28,7 @@ RSpec.describe 'The requests page (/requests)', type: :request do
                                                     status: 'planned',)
       create_request('Tafsir Ahsanul Bayan', votes: 1)
       create_request('Hidden spam', votes: 3, hidden: true)
+      create_request('Awaiting review', reviewed: false)
 
       SsrServer.with_ssr { get '/requests' }
 
@@ -37,10 +38,11 @@ RSpec.describe 'The requests page (/requests)', type: :request do
       expect(inertia.props[:requests].pluck(:title)).to eq(['Hausa translation', 'Tafsir Ahsanul Bayan'])
       expect(inertia.props[:requests].first.deep_symbolize_keys).to eq(
         id: popular.id, title: 'Hausa translation', description: 'Hausa translation for a study app.',
-        type: 'Translation', language: 'Hausa', status: 'planned', statusLabel: 'Planned', votes: 2, voted: false,
+        type: 'Translation', language: 'Hausa', status: 'planned', statusLabel: 'Planned', reviewed: true, votes: 2,
+        voted: false,
         date: popular.created_at.strftime('%-d %B %Y'),
       )
-      expect(response.body).not_to include('Hidden spam', author.email)
+      expect(response.body).not_to include('Hidden spam', 'Awaiting review', author.email)
 
       app = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
       expect(app.css('ol[aria-label="Requests"] > li h2').map(&:text)).to eq(['Hausa translation',
@@ -104,6 +106,24 @@ RSpec.describe 'The requests page (/requests)', type: :request do
 
       expect(inertia.props[:requests].pluck(:title, :votes, :voted)).to eq([['Voted', 2, true],
                                                                             ['Not voted', 1, false],])
+    end
+
+    it 'shows a request awaiting review to the user who sent it only, and counts it for no one else' do
+      create_request('Listed')
+      create_request('Pending', reviewed: false, created_at: 1.minute.from_now)
+      create_request('Someone else pending', reviewed: false, user: create_account)
+
+      get '/requests', params: { sort: 'date' }
+      expect(inertia.props[:requests].pluck(:title)).to eq(['Listed'])
+      expect(inertia.props[:total]).to eq(1)
+
+      sign_in author
+      get '/requests', params: { sort: 'date' }
+      expect(inertia.props[:requests].pluck(:title, :reviewed)).to eq([['Pending', false], ['Listed', true]])
+
+      sign_in create_account
+      get '/requests', params: { sort: 'date' }
+      expect(inertia.props[:requests].pluck(:title)).to eq(['Listed'])
     end
 
     it 'sends back only the list after a vote, so the page updates it in place' do

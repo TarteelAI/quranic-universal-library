@@ -4,11 +4,13 @@ import { cn } from '@/lib/utils'
 
 type Status = 'stable' | 'beta' | 'legacy' | 'superseded'
 
+// Status tokens, so each colour says the same in both themes: stable is ready (green), beta works
+// but may change (blue), legacy still works but is older (amber), superseded has a replacement (red).
 const STATUS_DOT: Record<Status, string> = {
-  stable: 'bg-foreground/40',
-  beta: 'bg-cat-layout',
-  legacy: 'bg-cat-linguistics',
-  superseded: 'bg-cat-script',
+  stable: 'bg-success',
+  beta: 'bg-info',
+  legacy: 'bg-warning',
+  superseded: 'bg-error',
 }
 
 export interface StatusBadgeProps {

@@ -86,8 +86,20 @@ const STATUS_BADGE: Record<RequestsListItem['status'], BadgeProps['variant']> = 
   declined: 'outline',
 }
 
-/** A request's status as a badge, on the requests page and the profile's requests. */
-function RequestStatusBadge({ status, label }: { status: RequestsListItem['status']; label: string }) {
+/**
+ * A request's status as a badge, on the requests page and the profile's requests. Until an editor
+ * reviews it, which only its sender sees, it is awaiting review whatever its status.
+ */
+function RequestStatusBadge({
+  status,
+  label,
+  reviewed = true,
+}: {
+  status: RequestsListItem['status']
+  label: string
+  reviewed?: boolean
+}) {
+  if (!reviewed) return <Badge variant="outline">Awaiting review</Badge>
   return <Badge variant={STATUS_BADGE[status]}>{label}</Badge>
 }
 
@@ -185,8 +197,8 @@ function RequestDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           <div role="status" className="flex flex-col items-center gap-2 py-6 text-center">
             <DialogTitle className="text-2xl">Request received</DialogTitle>
             <DialogDescription className="max-w-sm text-pretty">
-              It is on the requests page now, where others can vote for it. Requests with more votes get picked up
-              first.
+              It will appear on the requests page once we have reviewed it, and others can vote for it then. Until then,
+              only you can see it.
             </DialogDescription>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <Button variant="outline" asChild>

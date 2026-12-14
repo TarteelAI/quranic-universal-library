@@ -2,7 +2,7 @@
 
 Layers are cut from `sprint/003-agent-native-qul` at chunk boundaries and opened as draft PRs.
 Each layer's base is the layer below it; the first targets `qul-next` (main plus the #1176 staging
-fixes, so `bin/gate`'s diff against `origin/main` also covers those files). Layers are merged
+fixes), and `bin/gate` checks RuboCop against `origin/qul-next` to match. Layers are merged
 forward, never rebased or force-pushed, while the sprint runs.
 
 | # | Chunk | Branch | PR | Base | Stories | Files |

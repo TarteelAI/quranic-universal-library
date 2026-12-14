@@ -1,5 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react'
-import { ChevronLeftIcon, ChevronRightIcon, LayoutGridIcon, ListIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react'
+import {
+  ArrowDownUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LayoutGridIcon,
+  ListIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from 'lucide-react'
 import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
@@ -12,6 +20,7 @@ import { CardPreview, cardPreviewUrl } from '@/components/previews/card-preview'
 import { ResourceCard } from '@/components/qul/resource-card'
 import { StatusBadge } from '@/components/qul/status-badge'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/input'
 import {
   Drawer,
   DrawerClose,
@@ -160,6 +169,7 @@ export default function CatalogPage({
 
   const groups = [
     {
+      key: 'type',
       title: 'Type',
       onToggle: (value: string) => toggle('type', value),
       options: vocabularies.types
@@ -173,6 +183,7 @@ export default function CatalogPage({
         .filter((option) => option.count > 0 || option.checked),
     },
     {
+      key: 'language',
       title: 'Language',
       onToggle: (value: string) => toggle('language', value),
       limit: 8,
@@ -184,6 +195,7 @@ export default function CatalogPage({
       })),
     },
     {
+      key: 'script',
       title: 'Script',
       onToggle: toggleScript,
       options: optionsFor(vocabularies.scriptFamilies, facets.script, (key) =>
@@ -191,23 +203,34 @@ export default function CatalogPage({
       ),
     },
     {
+      key: 'format',
       title: 'Format',
       onToggle: (value: string) => toggle('format', value),
       options: optionsFor(vocabularies.formats, facets.format, (key) => filters.format === key),
     },
     {
+      key: 'granularity',
       title: 'Granularity',
       onToggle: (value: string) => toggle('granularity', value),
       options: optionsFor(vocabularies.granularities, facets.granularity, (key) => filters.granularity === key),
     },
     {
+      key: 'status',
       title: 'Status',
       onToggle: (value: string) => toggle('status', value),
       options: optionsFor(vocabularies.statuses, facets.status, (key) => filters.status === key),
     },
-  ].filter((group) => group.options.length > 0)
+  ]
+  // With one type chosen, only the filters that fit it (Catalog::Taxonomy.filters), and only
+  // those that still split the results; a filter in use stays so it can be cleared.
+  const chosenType = vocabularies.types.find((type) => type.key === filters.type)
+  const visibleGroups = groups.filter((group) => {
+    if (group.options.some((option) => option.checked)) return true
+    if (chosenType && group.key !== 'type' && !(chosenType.filters as string[]).includes(group.key)) return false
+    return group.options.length > (chosenType ? 1 : 0)
+  })
 
-  const facetControls = groups.map((group) => <FacetGroup key={group.title} {...group} />)
+  const facetControls = visibleGroups.map(({ key, ...group }) => <FacetGroup key={key} {...group} />)
 
   const chips: { label: string; remove: () => void }[] = [
     ...(filters.q
@@ -314,17 +337,19 @@ export default function CatalogPage({
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* A phone gets 44 px targets: the search and Filters on one row, the sort and the view
+              under them; from lg the filters are in the rail and the rest is one row. */}
+          <div className="flex flex-wrap items-center gap-2">
             <SearchInput
               aria-label="Search resources"
-              placeholder="Search by name, language or type…"
-              className="min-w-0 flex-1 basis-56"
+              placeholder="Search"
+              className="h-11 min-w-0 flex-1 basis-48 sm:h-9"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
             <Drawer>
               <DrawerTrigger asChild>
-                <Button variant="outline" className="lg:hidden">
+                <Button variant="outline" className="h-11 sm:h-9 lg:hidden">
                   <SlidersHorizontalIcon /> Filters{chips.length > 0 && ` · ${chips.length}`}
                 </Button>
               </DrawerTrigger>
@@ -348,22 +373,29 @@ export default function CatalogPage({
                 </DrawerFooter>
               </DrawerContent>
             </Drawer>
-            <label className="flex h-9 items-center gap-2 text-sm text-muted-foreground">
-              Sort
-              <select
-                value={filters.sort ?? ''}
-                onChange={(event) => apply({ sort: (event.target.value || null) as Filters['sort'] })}
-                className="h-9 rounded-lg border bg-card px-2 text-sm text-foreground shadow-xs"
-              >
-                <option value="">Category</option>
-                {vocabularies.sorts.map((sort) => (
+            <Select
+              aria-label="Sort"
+              icon={ArrowDownUpIcon}
+              value={chosenType && filters.sort === 'popular' ? '' : (filters.sort ?? '')}
+              onChange={(event) => apply({ sort: (event.target.value || null) as Filters['sort'] })}
+              className="h-11 field-sizing-content sm:h-9"
+            >
+              {/* Within one type the default order is most downloaded first, so it takes that name
+                    and stands for `popular` too. */}
+              <option value="">{chosenType ? 'Most downloaded' : 'Category'}</option>
+              {vocabularies.sorts
+                .filter((sort) => !(chosenType && sort.key === 'popular'))
+                .map((sort) => (
                   <option key={sort.key} value={sort.key}>
                     {sort.label}
                   </option>
                 ))}
-              </select>
-            </label>
-            <div role="group" aria-label="View" className="flex rounded-lg border bg-card p-0.5 shadow-xs">
+            </Select>
+            <div
+              role="group"
+              aria-label="View"
+              className="ms-auto flex rounded-lg border bg-card shadow-xs sm:p-0.5 lg:ms-0"
+            >
               {VIEWS.map(({ key, label, icon: Icon }) => (
                 <button
                   key={key}
@@ -372,7 +404,7 @@ export default function CatalogPage({
                   aria-pressed={filters.view === key}
                   onClick={() => search({ ...filters, view: key }, { preserveScroll: true })}
                   className={cn(
-                    'rounded-md p-2 text-muted-foreground hover:text-foreground',
+                    'flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground sm:size-8',
                     filters.view === key && 'bg-secondary text-foreground',
                   )}
                 >
@@ -385,25 +417,22 @@ export default function CatalogPage({
           {chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-2" aria-label="Active filters" role="group">
               {chips.map((chip) => (
-                <span
+                // The whole chip removes its filter, so the target is the chip, not only its x.
+                <button
                   key={chip.label}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border bg-card ps-3 pe-1 text-xs"
+                  type="button"
+                  onClick={chip.remove}
+                  aria-label={`Remove ${chip.label}`}
+                  className="group inline-flex h-11 items-center gap-1 rounded-full border bg-card ps-3 pe-2 text-xs outline-none hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:h-7"
                 >
                   {chip.label}
-                  <button
-                    type="button"
-                    onClick={chip.remove}
-                    aria-label={`Remove ${chip.label}`}
-                    className="flex size-5 items-center justify-center rounded-full text-foreground/60 hover:bg-secondary hover:text-foreground"
-                  >
-                    <XIcon className="size-3" />
-                  </button>
-                </span>
+                  <XIcon className="size-3.5 text-foreground/60 group-hover:text-foreground" />
+                </button>
               ))}
               <button
                 type="button"
                 onClick={clearAll}
-                className="text-xs underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+                className="h-11 px-1 text-xs underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground sm:h-auto"
               >
                 Clear all
               </button>

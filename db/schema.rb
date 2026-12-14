@@ -944,6 +944,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_14_120100) do
     t.integer "publishing_year"
     t.text "license_details"
     t.string "source_url"
+    t.boolean "reviewed", default: false, null: false
     t.index ["user_id"], name: "index_resource_requests_on_user_id"
   end
 

@@ -70,6 +70,11 @@ export const typePageProps: CatalogTypesShow = {
     { key: 'json', label: 'JSON' },
     { key: 'sqlite', label: 'SQLite' },
   ],
+  sorts: [
+    { key: 'popular', label: 'Most downloaded' },
+    { key: 'name', label: 'Name' },
+    { key: 'updated', label: 'Recently updated' },
+  ],
   total: 2,
   search: null,
   pick: null,
@@ -235,7 +240,10 @@ export const catalogPageProps: CatalogResourcesIndex = {
     status: [{ value: 'stable', count: 2 }],
   },
   vocabularies: {
-    types: [translation, tafsir],
+    types: [
+      { ...translation, filters: ['language', 'granularity'] },
+      { ...tafsir, filters: ['language'] },
+    ],
     languages: [{ key: 'en', name: 'English', nativeName: 'English' }],
     scriptFamilies: [
       { key: 'madani', label: 'Madani' },

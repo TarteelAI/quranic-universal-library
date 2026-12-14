@@ -254,7 +254,11 @@ export default function ProfilePage(props: AccountProfilesShow) {
                         title={request.title}
                         meta={`${request.votes} ${request.votes === 1 ? 'vote' : 'votes'} · ${request.date}`}
                       >
-                        <RequestStatusBadge status={request.status} label={request.statusLabel} />
+                        <RequestStatusBadge
+                          status={request.status}
+                          label={request.statusLabel}
+                          reviewed={request.reviewed}
+                        />
                       </Row>
                     ))}
                   </ul>

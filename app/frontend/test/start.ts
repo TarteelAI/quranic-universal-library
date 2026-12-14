@@ -73,7 +73,12 @@ export const setupResultsProps: StartSetupResults = {
     ...catalogPageProps.vocabularies,
     types: [
       ...catalogPageProps.vocabularies.types,
-      { key: 'quran-script', label: 'Quran script', category: { key: 'script', label: 'Script and fonts' } },
+      {
+        key: 'quran-script',
+        label: 'Quran script',
+        filters: ['script', 'granularity'],
+        category: { key: 'script', label: 'Script and fonts' },
+      },
     ],
   },
 }

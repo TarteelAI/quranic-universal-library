@@ -96,18 +96,19 @@ test.describe('catalog search', () => {
     await hydrated(page)
     const rail = page.getByRole('complementary', { name: 'Filters' })
     const tafsir = rail.getByRole('checkbox', { name: /^Tafsir/ })
-    const sqlite = rail.getByRole('checkbox', { name: /^SQLite/ })
+    // A tafsir filter: the catalog filtered to one type shows only the filters that fit it.
+    const arabic = rail.getByRole('checkbox', { name: /^Arabic/ })
 
     await tafsir.click()
     await expect(page).toHaveURL(/\?type=tafsir$/)
-    await sqlite.click()
-    await expect(page).toHaveURL(/\?type=tafsir&format=sqlite$/)
+    await arabic.click()
+    await expect(page).toHaveURL(/\?type=tafsir&language=ar$/)
     const both = await resultCount(page)
 
     await page.goBack()
     await expect(page).toHaveURL(/\?type=tafsir$/)
     await expect(tafsir).toHaveAttribute('aria-checked', 'true')
-    await expect(sqlite).toHaveAttribute('aria-checked', 'false')
+    await expect(arabic).toHaveAttribute('aria-checked', 'false')
 
     await page.goBack()
     await expect(page).toHaveURL(/\/resources$/)
@@ -116,8 +117,8 @@ test.describe('catalog search', () => {
 
     await page.goForward()
     await page.goForward()
-    await expect(page).toHaveURL(/\?type=tafsir&format=sqlite$/)
-    await expect(sqlite).toHaveAttribute('aria-checked', 'true')
+    await expect(page).toHaveURL(/\?type=tafsir&language=ar$/)
+    await expect(arabic).toHaveAttribute('aria-checked', 'true')
     expect(await resultCount(page)).toBe(both)
   })
 

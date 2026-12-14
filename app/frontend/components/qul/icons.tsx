@@ -35,11 +35,16 @@ const GLYPHS = {
       <path d="M8 7h8M8 10h8M8 13h8M8 16h5" {...S} />
     </>
   ),
+  /* Qaf (ق), the first letter of Qur'an: a loop head, a deep bowl and two dots */
   script: (
     <>
-      <circle cx="12" cy="13" r="8" {...D} />
-      <path d="M5 11.5c0 4.4 3.1 7 7 7s7-2.6 7-7" {...S} />
-      <circle cx="12" cy="8" r="1.4" fill="currentColor" stroke="none" />
+      <path d="M19.5 11.9C18.8 17.7 15.6 21.2 11 21.2 6.9 21.2 4.1 18.6 4.1 14.9c0-1.1.3-2.1.9-2.8z" {...D} />
+      <path
+        d="M19.5 11.9c-2.9.6-5.3-.6-5.3-2.8 0-1.8 1.3-3 2.8-3 1.7 0 2.7 1.5 2.5 5.8C18.8 17.7 15.6 21.2 11 21.2 6.9 21.2 4.1 18.6 4.1 14.9c0-1.1.3-2.1.9-2.8"
+        {...S}
+      />
+      <circle cx="15.3" cy="2.7" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="18.8" cy="2.7" r="1.3" fill="currentColor" stroke="none" />
     </>
   ),
   translation: (

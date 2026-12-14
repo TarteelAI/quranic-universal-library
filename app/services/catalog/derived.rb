@@ -24,7 +24,10 @@ module Catalog
 
     # Field => the `meta_data` key that overrides it.
     OVERRIDES = {
-      display_name: 'display-name', script_family: 'script-family', rendering: 'rendering', status: 'status',
+      display_name: 'display-name',
+      script_family: 'script-family',
+      rendering: 'rendering',
+      status: 'status',
       superseded_by: 'superseded-by',
     }.freeze
 

@@ -1,19 +1,13 @@
 # frozen_string_literal: true
 
 module Cli
-  # /cli/authorize, the page where a signed-in user lets the qul CLI act for them, whatever the page
-  # groups. `qul auth login` opens it with the parameters of a CliAuthorizationCode: redirect_uri (its
-  # loopback listener), state, code_challenge, code_challenge_method=S256 and client_name, or
-  # mode=manual in place of redirect_uri and state. A signed-out visitor signs in first and comes back.
-  # Allowing (POST decision=allow) issues a one-time code: redirected to the listener with the state, or
-  # in manual mode shown on the page to paste. Denying (decision=deny) sends error=access_denied to the
-  # listener, even past the hourly limit. A request whose parameters are not valid shows why and never
-  # leaves the site; any other decision is a 400.
+  # /cli/authorize consent page for `qul auth login` (loopback callback or manual mode).
+  # Signs out-of-session visitors in first, validates PKCE/callback params, and issues or denies a code.
   class AuthorizationsController < InertiaController
-    rate_limit to: 10, within: 1.minute, only: :create, store: RateLimits::STORE,
-               by: -> { current_user&.id || request.remote_ip }, with: -> { head :too_many_requests }
-
     before_action :require_sign_in
+
+    rate_limit to: 10, within: 1.minute, only: :create, store: RateLimits::STORE,
+               by: -> { current_user.id }, with: :render_rate_limited
 
     def new
       render_page authorization
@@ -28,9 +22,6 @@ module Cli
 
       issued = code.issue!
       code.manual? ? render_page(code, issued:) : leave(code, code: issued)
-    rescue ActiveRecord::RecordInvalid
-      # A concurrent consent took the hour's last code after this one was validated.
-      render_page(code)
     end
 
     private
@@ -40,7 +31,6 @@ module Cli
       inertia_location new_user_session_path(user_return_to: request.fullpath) unless user_signed_in?
     end
 
-    # The request's code, validated: its errors are the page's problems.
     def authorization
       query = params.permit(:mode, :redirect_uri, :state, :code_challenge, :code_challenge_method, :client_name)
       manual = query[:mode] == 'manual'
@@ -51,30 +41,27 @@ module Cli
       ).tap(&:validate)
     end
 
-    # A denial issues no code, so the hourly limit does not hold it back; an invalid redirect_uri or
-    # challenge still does.
     def deny(code)
-      return render_page(code) if code.errors.any? { |error| error.type != :hourly_limit }
+      return render_page(code) if code.errors.any?
 
       leave(code, error: 'access_denied')
     end
 
-    # To the CLI's listener, which the code's validation proved is a loopback address; home in manual mode.
     def leave(code, **answer)
       inertia_location code.manual? ? root_path : "#{code.redirect_uri}?#{answer.merge(state: code.state).to_query}"
     end
 
-    def render_page(code, issued: nil)
-      render_inertia 'cli/AuthorizePage', serializer: AuthorizationsNewResource,
-                                          locals: { authorization: code, issued:, action: request.fullpath },
-                                          status: page_status(code),
-                                          meta: page_meta(title: 'Authorize the QUL CLI - QUL', robots: 'noindex')
+    def render_rate_limited
+      code = authorization
+      code.errors.add(:base, 'Too many requests. Try again in a minute.')
+      render_page(code, status: :too_many_requests)
     end
 
-    def page_status(code)
-      return :ok if code.errors.none?
-
-      code.errors.of_kind?(:base, :hourly_limit) ? :too_many_requests : :bad_request
+    def render_page(code, issued: nil, status: code.errors.none? ? :ok : :bad_request)
+      render_inertia 'cli/AuthorizePage', serializer: AuthorizationsNewResource,
+                                          locals: { authorization: code, issued:, action: request.fullpath },
+                                          status:,
+                                          meta: page_meta(title: 'Authorize the QUL CLI - QUL', robots: 'noindex')
     end
   end
 end

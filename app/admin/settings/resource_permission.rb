@@ -58,7 +58,7 @@ ActiveAdmin.register ResourcePermission do
 
     f.inputs 'Licence (shown on the resource Licence tab)' do
       f.input :licence, hint: 'Terms, attribution and credits come from the licence'
-      f.input :copyright_notice, as: :text, hint: 'Shown as a highlighted notice at the top'
+      f.input :copyright_notice, as: :text, hint: 'Shown on the Licence tab only while the resource has no licence'
       f.input :attribution, input_html: { rows: 3 }, hint: "Only if this resource needs different wording from the licence's attribution"
       f.input :custom_terms, input_html: { data: { controller: 'tinymce' } }, hint: 'Extra terms for this resource only, shown after the licence terms'
     end

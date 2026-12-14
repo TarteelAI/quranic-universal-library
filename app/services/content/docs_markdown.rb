@@ -18,8 +18,11 @@ module Content
     end
 
     def self.path_for(key)
-      path = DocsPageService::DOCS_DIR.join("#{key}.md") if key.to_s.match?(DocsPageService::SLUG_PATTERN)
-      path if path&.file?
+      slug = key.to_s
+      return if slug == 'readme' || !slug.match?(DocsPageService::SLUG_PATTERN)
+
+      path = DocsPageService::DOCS_DIR.join("#{slug}.md")
+      path if path.file?
     end
 
     # The media ranges of an Accept header with a positive quality (q=0 means "not this").

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Where `rate_limit` counts requests: Rails.cache (Memcached) in production, a memory store elsewhere,
-# because Rails.cache is a null store in development and test and would never limit anything.
+# Where `rate_limit` counts requests: Rails.cache when backed by a real store, or a memory store
+# when Rails.cache is NullStore (development/test) so limits still apply.
 module RateLimits
-  STORE = Rails.env.production? ? Rails.cache : ActiveSupport::Cache::MemoryStore.new
+  STORE = Rails.cache.is_a?(ActiveSupport::Cache::NullStore) ? ActiveSupport::Cache::MemoryStore.new : Rails.cache
 end

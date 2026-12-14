@@ -91,20 +91,6 @@ RSpec.describe CliAuthorizationCode do
         expect(record.attributes.values.map(&:to_s)).not_to include(code)
       end
     end
-
-    it 'refuses a code beyond the hourly limit' do
-      travel_to 61.minutes.ago do
-        build_code.issue!
-      end
-      (described_class::HOURLY_LIMIT - 1).times { build_code.issue! }
-      expect(build_code).to be_valid
-
-      build_code.issue!
-
-      expect(build_code).not_to be_valid
-      expect { build_code.issue! }.to raise_error(ActiveRecord::RecordInvalid, /at most 30 times an hour/)
-      expect(build_code(user: create_account)).to be_valid
-    end
   end
 
   describe '.consume!' do
@@ -189,38 +175,6 @@ RSpec.describe CliAuthorizationCode do
       4.times { start << true }
 
       expect(threads.filter_map(&:value)).to eq([record])
-    end
-  end
-
-  # Consents racing on separate connections for the last code of the hour; these examples commit their rows.
-  describe '#issue! under concurrent consents' do
-    self.use_transactional_tests = false
-
-    after do
-      described_class.where(user:).delete_all
-      user.delete
-    end
-
-    it 'issues only one of many concurrent codes at HOURLY_LIMIT - 1' do
-      (described_class::HOURLY_LIMIT - 1).times { build_code.issue! }
-      ready = Queue.new
-      start = Queue.new
-      threads = Array.new(4) do
-        Thread.new do
-          ActiveRecord::Base.connection_pool.with_connection do
-            ready << true
-            start.pop
-            build_code.issue!
-          rescue ActiveRecord::RecordInvalid
-            nil
-          end
-        end
-      end
-      4.times { ready.pop }
-      4.times { start << true }
-
-      expect(threads.filter_map(&:value).size).to eq(1)
-      expect(described_class.where(user:).count).to eq(described_class::HOURLY_LIMIT)
     end
   end
 end

@@ -79,8 +79,7 @@ class ApplicationPresenter
   end
 
   def per_page
-    items = params[:per_page].to_i.abs
-    [items | 10, MAX_RECORDS_PER_PAGE].min
+    Api::PerPage.from(params[:per_page], max: MAX_RECORDS_PER_PAGE)
   end
 
   def sort_order

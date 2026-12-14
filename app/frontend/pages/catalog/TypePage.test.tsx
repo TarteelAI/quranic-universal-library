@@ -161,25 +161,70 @@ describe('catalog/TypePage', () => {
   })
 
   describe('a type with many resources', () => {
+    // Seven languages: more than six, so a dropdown; two granularities, so pills.
+    const languages = [
+      { key: 'en', name: 'English', count: 60 },
+      { key: 'ur', name: 'Urdu', count: 12 },
+      { key: 'id', name: 'Indonesian', count: 9 },
+      { key: 'tr', name: 'Turkish', count: 8 },
+      { key: 'fr', name: 'French', count: 6 },
+      { key: 'bn', name: 'Bengali', count: 5 },
+      { key: 'ru', name: 'Russian', count: 4 },
+    ]
     const searched: CatalogTypesShow = {
       ...typePageProps,
       total: 204,
       search: {
         q: 'sahih',
-        language: 'en',
+        sort: 'name',
         page: 2,
         pages: 3,
         matches: 60,
-        languages: [
-          { key: 'en', name: 'English', count: 60 },
-          { key: 'ur', name: 'Urdu', count: 12 },
+        filters: [
+          {
+            key: 'language',
+            label: 'Language',
+            value: 'en',
+            choices: languages.length,
+            options: languages,
+          },
+          {
+            key: 'granularity',
+            label: 'Granularity',
+            value: null,
+            choices: 2,
+            options: [
+              { key: '1_word', name: 'Word by word', count: 5 },
+              { key: '1_ayah', name: 'Ayah by ayah', count: 55 },
+            ],
+          },
         ],
       },
     }
 
     afterEach(() => vi.useRealTimers())
 
-    it('shows the search, the language filter and the pages, from the URL', () => {
+    const withOptions = (key: 'language' | 'granularity', count: number): CatalogTypesShow => ({
+      ...searched,
+      search: {
+        ...searched.search!,
+        filters: searched.search!.filters.map((filter) =>
+          filter.key === key
+            ? {
+                ...filter,
+                choices: count,
+                options: Array.from({ length: count }, (_, index) => ({
+                  key: `${key}-${index}`,
+                  name: `${key} ${index}`,
+                  count: 1,
+                })),
+              }
+            : filter,
+        ),
+      },
+    })
+
+    it('shows the search, the filters of the type, the sort and the pages, from the URL', () => {
       renderPage(TypePage, { props: searched })
 
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Translations204')
@@ -190,7 +235,24 @@ describe('catalog/TypePage', () => {
         within(language)
           .getAllByRole('option')
           .map((option) => option.textContent),
-      ).toEqual(['All languages', 'English (60)', 'Urdu (12)'])
+      ).toEqual(['All languages', ...languages.map((option) => `${option.name} (${option.count})`)])
+      const granularity = within(screen.getByRole('group', { name: 'Granularity' }))
+      expect(
+        granularity.getAllByRole('button').map((pill) => [pill.textContent, pill.getAttribute('aria-pressed')]),
+      ).toEqual([
+        ['Word by word5', 'false'],
+        ['Ayah by ayah55', 'false'],
+      ])
+      expect(screen.queryByRole('combobox', { name: 'Granularity' })).toBeNull()
+      // The sort has an icon, not a visible label.
+      expect(screen.queryByText('Sort')).toBeNull()
+      const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
+      expect(sort.value).toBe('name')
+      expect(
+        within(sort)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Most downloaded', 'Name', 'Recently updated'])
       const pages = within(screen.getByRole('navigation', { name: 'Pages' }))
       expect(pages.getByText('Page 2 of 3')).toBeDefined()
       expect(pages.getByRole('link', { name: 'Next' }).getAttribute('href')).toBe(
@@ -201,7 +263,7 @@ describe('catalog/TypePage', () => {
       )
     })
 
-    it('reloads the cards when the language changes, adding a history entry', () => {
+    it('reloads the cards when a filter or the sort changes, adding a history entry', () => {
       const get = vi.spyOn(router, 'get').mockImplementation(() => {})
       renderPage(TypePage, { props: searched })
 
@@ -209,7 +271,126 @@ describe('catalog/TypePage', () => {
       expect(get).toHaveBeenCalledWith(
         '/resources/translation?q=sahih&language=ur',
         {},
-        { only: ['resources', 'search'], preserveState: true, preserveScroll: true, replace: false },
+        expect.objectContaining({
+          only: ['resources', 'search'],
+          preserveState: true,
+          preserveScroll: true,
+          replace: false,
+        }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
+      expect(get).toHaveBeenLastCalledWith(
+        '/resources/translation?q=sahih&language=en&granularity=1_word',
+        {},
+        expect.objectContaining({ replace: false }),
+      )
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'popular' } })
+      expect(get).toHaveBeenLastCalledWith(
+        '/resources/translation?q=sahih&language=en&sort=popular',
+        {},
+        expect.objectContaining({ replace: false }),
+      )
+    })
+
+    it('shows a filter change on the pill at once and fades the old cards while they load', () => {
+      const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+      const { unmount } = renderPage(TypePage, { props: searched })
+      const busy = () => document.querySelector('[aria-busy]')!
+
+      fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
+      const options = get.mock.lastCall![2]!
+      act(() => options.onStart!({} as never))
+      expect(busy().getAttribute('aria-busy')).toBe('true')
+      expect(busy().className).toContain('opacity-50')
+      act(() => options.onFinish!({} as never))
+      expect(busy().getAttribute('aria-busy')).toBe('false')
+
+      // What Inertia renders before the server answers (a mocked router cannot apply it itself).
+      const update = options.optimistic!({ search: searched.search } as never) as Pick<CatalogTypesShow, 'search'>
+      unmount()
+      renderPage(TypePage, { props: { ...searched, ...update } })
+      expect(screen.getByRole('button', { name: /^Word by word/ }).getAttribute('aria-pressed')).toBe('true')
+      expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe('en')
+      expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByText('Page 1 of 3')).toBeDefined()
+    })
+
+    it('fades the old cards while another page loads', () => {
+      vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(() => {})
+      renderPage(TypePage, { props: searched })
+
+      act(() => {
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Next' }))
+      })
+      expect(document.querySelector('[aria-busy]')!.getAttribute('aria-busy')).toBe('true')
+    })
+
+    it('marks the chosen pill, and clears it with a second tap', () => {
+      const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+      const props = {
+        ...searched,
+        search: {
+          ...searched.search!,
+          filters: searched.search!.filters.map((filter) =>
+            filter.key === 'granularity' ? { ...filter, value: '1_ayah' } : filter,
+          ),
+        },
+      }
+      renderPage(TypePage, { props })
+
+      const group = within(screen.getByRole('group', { name: 'Granularity' }))
+      expect(group.queryByRole('button', { name: 'All' })).toBeNull()
+      const ayah = group.getByRole('button', { name: /^Ayah by ayah/ })
+      expect(ayah.getAttribute('aria-pressed')).toBe('true')
+
+      fireEvent.click(ayah)
+      expect(get).toHaveBeenLastCalledWith(
+        '/resources/translation?q=sahih&language=en',
+        {},
+        expect.objectContaining({ replace: false }),
+      )
+      expect(get).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a filter with six values or fewer as pills, and one with more as a dropdown', () => {
+      const { unmount } = renderPage(TypePage, { props: withOptions('language', 6) })
+      expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
+      expect(within(screen.getByRole('group', { name: 'Language' })).getAllByRole('button')).toHaveLength(6)
+      unmount()
+
+      renderPage(TypePage, { props: withOptions('granularity', 7) })
+      expect(screen.queryByRole('group', { name: 'Granularity' })).toBeNull()
+      const granularity = screen.getByRole('combobox', { name: 'Granularity' })
+      expect(within(granularity).getAllByRole('option')[0].textContent).toBe('All granularities')
+      expect(within(granularity).getAllByRole('option')).toHaveLength(8)
+    })
+
+    it("keeps a dropdown when the search leaves it few values: the threshold counts the type's values", () => {
+      const narrowed = {
+        ...searched,
+        search: {
+          ...searched.search!,
+          filters: searched.search!.filters.map((filter) =>
+            filter.key === 'language' ? { ...filter, options: languages.slice(0, 2) } : filter,
+          ),
+        },
+      }
+      renderPage(TypePage, { props: narrowed })
+
+      expect(screen.getByRole('combobox', { name: 'Language' })).toBeDefined()
+      expect(screen.queryByRole('group', { name: 'Language' })).toBeNull()
+    })
+
+    it('searches again when the field is cleared', () => {
+      vi.useFakeTimers()
+      const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+      renderPage(TypePage, { props: searched })
+
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search translations' }), { target: { value: '' } })
+      act(() => vi.advanceTimersByTime(300))
+      expect(get).toHaveBeenCalledWith(
+        '/resources/translation?language=en',
+        {},
+        expect.objectContaining({ replace: true }),
       )
     })
 
@@ -237,7 +418,7 @@ describe('catalog/TypePage', () => {
     })
   })
 
-  it('shows no search, language filter or pages for a type with few resources', () => {
+  it('shows no search, filters or pages for a type that is not searched', () => {
     renderPage(TypePage, { props: typePageProps })
 
     expect(screen.queryByRole('searchbox')).toBeNull()

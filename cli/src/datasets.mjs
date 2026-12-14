@@ -13,6 +13,7 @@ const FORMAT_PREFERENCE = ['json', 'sqlite', 'csv']
 
 const blobOf = ({ md5, byte_size, updated_at }) => ({ md5, byte_size, updated_at })
 const warn = (ctx, message) => ctx.stderr.write(`warning: ${message}\n`)
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function megabytes(bytes) {
   return `${(bytes / 1e6).toFixed(bytes < 1e5 ? 2 : 1)} MB`
@@ -63,7 +64,7 @@ async function resolveNames(ctx, resources, names, kitsOnly) {
     if (!kit) {
       throw new CliError(`No ${kitsOnly ? 'starter kit' : 'published resource or starter kit'} is called "${name}".`)
     }
-    slugs.push(...kit.items.flatMap((item) => [item.resource.slug, ...item.requires]))
+    slugs.push(...kit.items.map((item) => item.resource.slug))
   }
   return slugs
 }
@@ -126,7 +127,7 @@ async function extract(ctx, slug, path, overwrite) {
   }
   const count = await extractZip(buffer, dirname(path), { overwrite })
   const into = relative(ctx.cwd, dirname(path)) || '.'
-  if (count > 0) ctx.stdout.write(`  extracted ${count} file${count === 1 ? '' : 's'} into ${into}\n`)
+  if (count > 0) ctx.stdout.write(`  extracted ${plural(count, 'file')} into ${into}\n`)
   return true
 }
 
@@ -167,14 +168,11 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
   })
   if (ctx.stdin.isTTY && !yes) {
     const total = plan.reduce((sum, { file }) => sum + file.byte_size, 0)
-    const question = `Add ${plan.length} resource${plan.length === 1 ? '' : 's'} (${megabytes(total)}): ${slugs.join(', ')}?`
+    const question = `Add ${plural(plan.length, 'resource')} (${megabytes(total)}): ${slugs.join(', ')}?`
     if (!/^y(es)?$/i.test(await ask(ctx, `${question} [y/N] `))) throw new CliError('Nothing was added.')
   }
 
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
-  const licences = Object.fromEntries(
-    (await getJson(ctx, '/api/catalog/index.json')).resources.map((r) => [r.slug, r.licence]),
-  )
   for (const { slug, file, locked, local_path } of plan) {
     const target = resolve(ctx.cwd, local_path)
     await checkDestination(ctx.cwd, target, slug)
@@ -189,27 +187,24 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
         expected: blob,
         target,
         acceptLive: true,
+        checked: true,
       })
       ctx.stdout.write(`${slug}: downloaded ${file.format} (${megabytes(blob.byte_size)}) to ${local_path}\n`)
     }
     const extracted = unpack || Boolean(locked?.extracted) ? await extract(ctx, slug, target, true) : false
-    // Spread, not assignment, so a slug such as __proto__ stays a key.
-    lock.resources = {
-      ...lock.resources,
-      [slug]: {
-        type: resources[slug].type,
-        format: file.format,
-        file_type: file.file_type,
-        file_id: file.id,
-        ...blob,
-        local_path,
-        extracted,
-        licence: licences[slug] ?? null,
-      },
+    lock.resources[slug] = {
+      type: resources[slug].type,
+      format: file.format,
+      file_type: file.file_type,
+      file_id: file.id,
+      ...blob,
+      local_path,
+      extracted,
+      licence: resources[slug].licence ?? null,
     }
     await writeLock(ctx.cwd, lock)
   }
-  ctx.stdout.write(`Wrote ${LOCK_FILE} (${Object.keys(lock.resources).length} resources).\n`)
+  ctx.stdout.write(`Wrote ${LOCK_FILE} (${plural(Object.keys(lock.resources).length, 'resource')}).\n`)
 }
 
 export async function install(ctx, { force = false }) {
@@ -228,13 +223,21 @@ export async function install(ctx, { force = false }) {
       continue
     }
     const file = resources[slug]?.files.find((f) => f.id === entry.file_id)
-    if (!file || !sameBlob(blobOf(file), entry)) {
+    if (!file) {
       moved.push(slug)
       continue
     }
     if (!file.download_url) throw new CliError(`${slug} is now restricted on QUL and cannot be downloaded with qul.`)
     try {
-      await download(ctx, { label: slug, path: file.download_url, auth, expected: entry, target, acceptLive: false })
+      await download(ctx, {
+        label: slug,
+        path: file.download_url,
+        auth,
+        expected: entry,
+        target,
+        acceptLive: false,
+        checked: true,
+      })
     } catch (error) {
       if (error.code !== 'moved') throw error
       moved.push(slug)
@@ -313,9 +316,11 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
       }
     }
     const summary = []
-    if (updates) summary.push(`${updates} update${updates === 1 ? '' : 's'} available. Run \`qul update\` to download.`)
-    if (restricted) summary.push(`${restricted} resource${restricted === 1 ? ' is' : 's are'} now restricted on QUL.`)
-    if (removed) summary.push(`${removed} resource${removed === 1 ? ' is' : 's are'} no longer published on QUL.`)
+    if (updates) summary.push(`${plural(updates, 'update')} available. Run \`qul update\` to download.`)
+    if (restricted)
+      summary.push(`${plural(restricted, 'resource')} ${restricted === 1 ? 'is' : 'are'} now restricted on QUL.`)
+    if (removed)
+      summary.push(`${plural(removed, 'resource')} ${removed === 1 ? 'is' : 'are'} no longer published on QUL.`)
     ctx.stdout.write(`\n${summary.length ? summary.join('\n') : 'Everything is up to date.'}\n`)
   }
   return exitCode && (updates || restricted || removed) ? 1 : 0
@@ -359,7 +364,5 @@ export async function update(ctx, slugs) {
     await writeLock(ctx.cwd, lock)
     updated++
   }
-  ctx.stdout.write(
-    updated ? `Updated ${updated} resource${updated === 1 ? '' : 's'} in ${LOCK_FILE}.\n` : 'Nothing to update.\n',
-  )
+  ctx.stdout.write(updated ? `Updated ${plural(updated, 'resource')} in ${LOCK_FILE}.\n` : 'Nothing to update.\n')
 }

@@ -1,47 +1,29 @@
 # frozen_string_literal: true
 
 module Catalog
-  # The public catalog JSON at /api/catalog/*.json (Api::CatalogController), for agents and the
-  # qul CLI: the published catalog, one resource in full, the starter kits and the guided setup's
-  # vocabulary. It knows nothing of the request or the session, so every answer is the same for
-  # every visitor. Links are paths on the site (a download, a guide's raw Markdown, a page).
-  #
-  # The resources come from the request's catalog (Catalog::Derived); their files, blobs and
-  # licences are preloaded in a fixed number of queries, whatever the number of resources.
+  # Public catalog JSON at /api/catalog/*.json (Api::CatalogController). Request- and session-free,
+  # so every visitor gets the same response. Preloads files, blobs and licences in fixed queries.
   class PublicApi
     MANIFEST_VERSION = 1
-    # The changelog entries of a resource in the manifest, newest first.
     RECENT_CHANGES = 5
 
-    # What the answers are made of, as one value: shared caches keep an answer until it changes.
-    # The catalog's fingerprint (Catalog::Derived), then from the CMS database the published files
-    # with their blobs (not their download counters), the published changelog entries, the
-    # permissions and the licences, then the deployed build (Previews::Card.build).
+    # Fingerprint for ETag revalidation: Catalog::Derived, published files with their blobs (excluding
+    # download counters), permissions, licences, resource licences, changelogs, and the deployed build.
     def self.freshness
       files = <<~SQL.squish
-        SELECT md5(string_agg(format('%s/%s/%s/%s/%s/%s/%s/%s/%s/%s', f.id, f.downloadable_resource_id, f.name,
-          f.file_type, f.position, b.id, b.filename, b.checksum, b.byte_size, b.created_at), ',' ORDER BY f.id, b.id))
+        SELECT md5(string_agg(row(f.id, f.downloadable_resource_id, f.name, f.file_type, f.position,
+          b.id, b.filename, b.checksum, b.byte_size, b.created_at)::text, ',' ORDER BY f.id, b.id))
         FROM downloadable_files f
         JOIN active_storage_attachments a ON a.record_type = 'DownloadableFile' AND a.record_id = f.id
           AND a.name = 'file'
         JOIN active_storage_blobs b ON b.id = a.blob_id
         WHERE f.published
       SQL
-      changes = <<~SQL.squish
-        SELECT md5(string_agg(format('%s/%s/%s/%s/%s', id, resource_content_id, title, excerpt, created_at), ','
-          ORDER BY id))
-        FROM change_logs WHERE published
-      SQL
       rows = ApplicationRecord.connection.select_rows(<<~SQL.squish).first
-        SELECT (#{files}), (#{changes}), #{versions(ResourcePermission)}, #{versions(Licence)}
+        SELECT (#{files}), #{Derived.versions(ResourcePermission, Licence, ResourceLicence, ChangeLog)}
       SQL
       [Derived.fingerprint, *rows, Previews::Card.build]
     end
-
-    def self.versions(model)
-      "(SELECT count(*) || ':' || coalesce(sum(xmin::text::bigint), 0) FROM #{model.quoted_table_name})"
-    end
-    private_class_method :versions
 
     def initialize
       @catalog = Derived.current
@@ -65,10 +47,9 @@ module Catalog
       )
     end
 
-    # The starter kits, each with its guided setup answers (by step key) and the items whose
-    # resource is published. A resource with no slug yet is no kit's item or alternative.
+    # Starter kits with setup answers and published items (only resources with a slug).
     def kits
-      by_slug = published.select { |resource| resource.slug.present? }.index_by(&:slug)
+      by_slug = @catalog.resources.select { |resource| resource.published && resource.slug.present? }.index_by(&:slug)
       list = Kits.all.map do |kit|
         kit.to_h.slice(:key, :title, :tag, :blurb, :description).merge(
           answers: answers(kit.setup_answers),
@@ -78,31 +59,27 @@ module Catalog
       { kits: list }
     end
 
-    # The guided setup's questions and the needs they map to, with the languages of the catalog.
     def setup
+      vocab = { goals: GuidedSetup::GOALS, platforms: GuidedSetup::PLATFORMS, features: GuidedSetup::FEATURES,
+                scripts: GuidedSetup::SCRIPTS, needs: GuidedSetup::NEEDS, }
       {
         steps: GuidedSetup::STEPS, required_steps: GuidedSetup::REQUIRED_STEPS,
-        goals: GuidedSetup::GOALS.values.map(&:to_h), platforms: GuidedSetup::PLATFORMS.values.map(&:to_h),
-        features: GuidedSetup::FEATURES.values.map(&:to_h), scripts: GuidedSetup::SCRIPTS.values.map(&:to_h),
-        needs: GuidedSetup::NEEDS.values.map(&:to_h), languages: GuidedSetup.languages.map(&:to_h),
+        **vocab.transform_values { |map| map.values.map(&:to_h) },
+        languages: GuidedSetup.languages.map(&:to_h),
         formats: Taxonomy.formats.map { |format| { key: format.key, label: format.label } },
       }
     end
 
-    # Every published resource keyed by slug, with what the CLI checks a lockfile against: its
-    # files with their blob facts, its status and replacement, what it requires and its latest
-    # changelog entries. One answer for every client; there is no generation time in it, so the
-    # same catalog gives the same body.
+    # Published resources keyed by slug for CLI lockfile verification (deterministic, no timestamp).
     def manifest
       changes = changes(published)
       resources = published.to_h do |resource|
         page = page(resource)
-        [resource.to_param, {
-          type: resource.resource_type, name: resource.catalog_name, status: resource.status,
-          superseded_by: superseded_by(resource), restricted: resource.restrict_download?,
-          requires: links(page).fetch('requires', []), files: files(page),
+        fields = entry(resource).slice(:type, :name, :status, :superseded_by, :restricted, :requires, :licence)
+        [resource.to_param, fields.merge(
+          files: files(page),
           changelog: changes.fetch(resource.resource_content_id, []).first(RECENT_CHANGES),
-        },]
+        ),]
       end
       { manifest_version: MANIFEST_VERSION, resources: }
     end

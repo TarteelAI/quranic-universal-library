@@ -1,8 +1,8 @@
-import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { CliError } from './errors.mjs'
+import { writeAtomic } from './fs.mjs'
 
 export const DEFAULT_BASE_URL = 'https://qul.tarteel.ai'
 
@@ -57,14 +57,7 @@ async function writeCredentials(env, credentials) {
     return
   }
   await mkdir(dirname(path), { recursive: true, mode: 0o700 })
-  const tmp = `${path}.${randomBytes(6).toString('hex')}.tmp`
-  try {
-    await writeFile(tmp, `${JSON.stringify(credentials, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
-    await rename(tmp, path)
-  } catch (error) {
-    await rm(tmp, { force: true })
-    throw error
-  }
+  await writeAtomic(path, `${JSON.stringify(credentials, null, 2)}\n`, { mode: 0o600 })
 }
 
 export async function storedToken(env, origin) {

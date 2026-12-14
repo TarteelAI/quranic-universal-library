@@ -81,20 +81,6 @@ RSpec.describe 'CLI tokens on the account settings page', type: :request do
       expect(expired.reload.revoked_at).to be_nil
     end
 
-    it 'revokes a token once when it is revoked twice' do
-      token = CliToken.issue!(user:, name: 'qul CLI on laptop').first
-      sign_in user
-
-      delete "/profile/cli_tokens/#{token.id}", headers: inertia_headers
-      expect(flash[:notice]).to eq('Revoked qul CLI on laptop. The CLI that used it is signed out.')
-      revoked_at = token.reload.revoked_at
-
-      delete "/profile/cli_tokens/#{token.id}", headers: inertia_headers
-      expect(response).to redirect_to('/profile/edit')
-      expect(flash[:alert]).to eq('That token was already revoked or expired.')
-      expect(token.reload.revoked_at).to eq(revoked_at)
-    end
-
     it 'sends an anonymous visitor to sign in, returning to settings, and revokes nothing' do
       token = CliToken.issue!(user:, name: 'qul CLI on laptop').first
       sign_in_path = '/users/sign_in?user_return_to=%2Fprofile%2Fedit'

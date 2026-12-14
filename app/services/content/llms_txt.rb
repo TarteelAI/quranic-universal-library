@@ -9,11 +9,25 @@ module Content
     # The docs categories for contributors to QUL itself, listed under Optional.
     CONTRIBUTOR_CATEGORIES = ['contribute-code', 'contribute-data'].freeze
 
-    def self.render(base_url)
-      [intro, skill(base_url), catalog(base_url), types, kits, cli(base_url), docs(base_url)].join("\n")
+    def self.render
+      [header, types, kits, cli, docs].join("\n")
     end
 
-    def self.intro
+    # Canonical origin from default_url_options (APP_HOST on staging, qul.tarteel.ai in prod), never
+    # request.base_url, so a forged X-Forwarded-Host cannot poison the 24h edge cache.
+    def self.origin
+      options = Rails.application.routes.default_url_options
+      host = options[:host].presence
+      return SeoHelper::HOST unless host
+
+      protocol = options[:protocol].presence || 'https'
+      port = options[:port].presence
+      "#{protocol}://#{host}#{":#{port}" if port}"
+    end
+
+    def self.header
+      base = origin
+      api = "#{base}/api/catalog"
       <<~MARKDOWN
         # Quranic Universal Library (QUL)
 
@@ -27,27 +41,18 @@ module Content
         4. Later, `qul check` lists newer files and their changelogs, and `qul update` downloads them.
 
         Downloads may require a QUL account. A download that needs one answers 401 with JSON that says how to sign in (`qul auth login`, or a token in `QUL_TOKEN`).
-      MARKDOWN
-    end
 
-    def self.skill(base_url)
-      <<~MARKDOWN
         ## Agent skill
 
-        - [QUL agent skill](#{base_url}/skill/SKILL.md): the official instructions for coding agents adding QUL data to a project, from inspecting the repository to `qul.lock` and updates.
-      MARKDOWN
-    end
+        - [QUL agent skill](#{base}/skill/SKILL.md): the official instructions for coding agents adding QUL data to a project, from inspecting the repository to `qul.lock` and updates.
 
-    def self.catalog(base_url)
-      api = "#{base_url}/api/catalog"
-      <<~MARKDOWN
         ## Catalog JSON
 
-        Public, cached, readable from any origin. Paths in the answers (download_url, guide_url, page_url) are relative to #{base_url}.
+        Public, cached, readable from any origin. Paths in the answers (download_url, guide_url, page_url) are relative to #{base}.
 
         - [Catalog index](#{api}/index.json): every published resource with its type, languages, formats, status, superseded_by, requires, licence and restricted flag.
         - [Resource detail](#{api}/resources/{type}/{slug}.json): one resource's files (md5, byte_size, updated_at, download_url), table schemas, sample code, licence, related resources, guide and changelog.
-        - [Download manifest](#{api}/manifest.json): every published file of every resource keyed by slug, with its MD5 and recent changelog, for comparing with `qul.lock` in one request.
+        - [Download manifest](#{api}/manifest.json): every published file of every resource keyed by slug, with its MD5, licence and recent changelog (cached 5m), for comparing with `qul.lock` in one request.
         - [Starter kits](#{api}/kits.json): curated sets of resources for one kind of app.
         - [Guided setup](#{api}/setup.json): the questions (goal, platform, features, script, language) and how each answer maps to formats and resource types.
       MARKDOWN
@@ -65,39 +70,41 @@ module Content
       "## Starter kits\n\n#{lines.join("\n")}\n"
     end
 
-    def self.cli(base_url)
+    def self.cli
       <<~MARKDOWN
         ## qul CLI
 
-        The `qul` CLI is in the `cli/` folder of https://github.com/TarteelAI/quranic-universal-library (Node 24, no dependencies). `qul --help` lists every command.
+        Install with `npm install -g @tarteelai/qul` or run directly with `npx @tarteelai/qul` (Node 24, no dependencies; source in `cli/` of https://github.com/TarteelAI/quranic-universal-library). `qul --help` lists every command.
 
-        - `qul auth login` signs in through the browser, at `#{base_url}/cli/authorize`; `qul auth login --manual` prints a code to paste instead, for headless machines.
+        - `qul auth login` signs in through the browser, at `#{origin}/cli/authorize`; `qul auth login --manual` prints a code to paste instead, for headless machines.
         - `qul search`, `qul add`, `qul install`, `qul check` and `qul update` find, download, restore and update resources and keep `qul.lock`.
       MARKDOWN
     end
 
-    def self.docs(base_url)
+    def self.docs
       categories = DocsManifest.categories
       main, optional = categories.partition { |category| CONTRIBUTOR_CATEGORIES.exclude?(category.slug) }
-      sections = main.map { |category| docs_section("Docs: #{category.title}", [category], base_url) }
-      sections << guides(base_url)
-      sections << docs_section('Optional', optional, base_url)
+      sections = main.map { |category| docs_section("Docs: #{category.title}", [category]) }
+      sections << guides
+      sections << docs_section('Optional', optional)
       sections.join("\n")
     end
 
-    def self.docs_section(heading, categories, base_url)
+    def self.docs_section(heading, categories)
+      base = origin
       lines = categories.flat_map do |category|
         titled(category.pages).map do |page, title|
-          "- [#{title}](#{base_url}/docs/#{page.slug}.md)#{": #{category.description}" if page.slug == category.slug}"
+          "- [#{title}](#{base}/docs/#{page.slug}.md)#{": #{category.description}" if page.slug == category.slug}"
         end
       end
       "## #{heading}\n\n#{lines.join("\n")}\n"
     end
 
     # The resource guide of each type, the guide_url of its resources in the catalog JSON.
-    def self.guides(base_url)
+    def self.guides
+      base = origin
       lines = Catalog::Taxonomy::GUIDES.map do |type, key|
-        "- [#{Catalog::Taxonomy.type(type).title} guide](#{base_url}/docs/#{key}.md)"
+        "- [#{Catalog::Taxonomy.type(type).title} guide](#{base}/docs/#{key}.md)"
       end
       "## Docs: Resource guides\n\n#{lines.join("\n")}\n"
     end
@@ -110,6 +117,6 @@ module Content
       end
     end
 
-    private_class_method :intro, :skill, :catalog, :types, :kits, :cli, :docs, :docs_section, :guides, :titled
+    private_class_method :header, :types, :kits, :cli, :docs, :docs_section, :guides, :titled
   end
 end

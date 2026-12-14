@@ -1,4 +1,5 @@
 import { BotIcon } from 'lucide-react'
+import * as React from 'react'
 
 import { CopyButton } from '@/components/qul/copy-button'
 import { docsPage } from '@/routes'
@@ -15,12 +16,11 @@ export function agentPrompt(origin: string, task: string) {
 // does it, when there is one. The prompt is copied with this site's address, read at click time
 // so the server and the browser render the same HTML.
 export function AgentPrompt({ task, command }: { task: string; command?: string }) {
+  const titleId = React.useId()
+
   return (
-    <section
-      aria-labelledby="agent-prompt-title"
-      className="flex flex-col gap-3 rounded-xl bg-card p-4 text-sm shadow-xs"
-    >
-      <h2 id="agent-prompt-title" className="flex items-center gap-2 font-medium">
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-xl bg-card p-4 text-sm shadow-xs">
+      <h2 id={titleId} className="flex items-center gap-2 font-medium">
         <BotIcon className="size-4 text-muted-foreground" aria-hidden="true" /> Use with an AI agent
       </h2>
       <div className="flex items-start justify-between gap-2">

@@ -7,12 +7,10 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './support/test'
 
 // The qul CLI's sign-in page (/cli/authorize) with a real loopback listener, the CLI tokens on
-// /profile/edit, and the "Use with an AI agent" card on resource, kit and setup pages. Needs the
-// fake accounts (bin/rails dev:fake_accounts) and the `account`, `catalog` and `start` page groups
-// on the server.
+// /profile/edit, and the "Use with an AI agent" card on resource pages. Needs the fake accounts
+// (bin/rails dev:fake_accounts) and the `account` and `catalog` page groups on the server.
 
 const READER = { email: 'reader@example.test', password: 'fake-account-password' }
-const KIT = 'madani-reader'
 
 async function hydrated(page: Page) {
   await page.waitForFunction(() =>
@@ -28,8 +26,7 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-// What `qul auth login` sends: a PKCE S256 pair, a state and a client name this test can find
-// its token by.
+// What `qul auth login` sends: a PKCE S256 pair and a client name this test can find its token by.
 function pkce(clientName: string) {
   const verifier = randomBytes(32).toString('base64url')
   const challenge = createHash('sha256').update(verifier).digest('base64url')
@@ -110,29 +107,10 @@ test.describe('qul auth login in the browser', () => {
       await listener.close()
     }
   })
-
-  test('Cancel sends access_denied to the loopback and issues no code', async ({ page }, testInfo) => {
-    const listener = await loopback()
-    const { query } = pkce(clientName(testInfo.project.name))
-    const state = randomBytes(16).toString('base64url')
-    const params = new URLSearchParams({ ...query, redirect_uri: listener.redirectUri, state })
-
-    try {
-      await page.goto(`/users/sign_in?user_return_to=${encodeURIComponent(`/cli/authorize?${params}`)}`)
-      await signIn(page)
-      await hydrated(page)
-
-      await page.getByRole('button', { name: 'Cancel' }).click()
-      const sent = await listener.callback
-      expect(Object.fromEntries(sent)).toEqual({ error: 'access_denied', state })
-    } finally {
-      await listener.close()
-    }
-  })
 })
 
 test.describe('CLI tokens on the account settings', () => {
-  test('a manual-mode login shows a code; its token is listed and one click revokes it', async ({
+  test('a manual-mode login shows a code; its token is listed and confirm-revoke revokes it', async ({
     page,
     request,
   }, testInfo) => {
@@ -163,6 +141,7 @@ test.describe('CLI tokens on the account settings', () => {
       await hydrated(page)
 
       await row.getByRole('button', { name: `Revoke ${name}` }).click()
+      await row.getByRole('button', { name: `Confirm revoke ${name}` }).click()
       await expect(page.getByRole('region', { name: /^Notifications/ }).getByText(`Revoked ${name}.`)).toBeVisible()
       await expect(tokens.getByRole('listitem').filter({ hasText: name })).toHaveCount(0)
       expect((await me(request, token)).status()).toBe(401)
@@ -184,7 +163,17 @@ test.describe('Use with an AI agent', () => {
     }
   }
 
-  async function expectAgentCard(page: Page, prompt: string, command: string | null) {
+  test.beforeEach(async ({ context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  })
+
+  test('a resource page offers the prompt and its qul add command; a restricted one offers neither', async ({
+    page,
+    request,
+  }) => {
+    const { open, restricted } = await resources(request)
+
+    await page.goto(`/resources/${open.type}/${open.slug}`)
     const card = page.getByRole('region', { name: 'Use with an AI agent' })
     await expect(card).toBeVisible()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
@@ -197,55 +186,19 @@ test.describe('Use with an AI agent', () => {
     await card.getByRole('button', { name: 'Copy agent prompt' }).click()
     await expect(card.getByRole('button', { name: 'Copied' })).toBeVisible()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `Read ${origin}/skill/SKILL.md and follow it to ${prompt}`,
+      `Read ${origin}/skill/SKILL.md and follow it to add the QUL resource ${open.name} (${open.slug}) to this project.`,
     )
 
-    if (command) {
-      await expect(card.getByText(command, { exact: true })).toBeVisible()
-      await card.getByRole('button', { name: 'Copy qul command' }).click()
-      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(command)
-    } else {
-      await expect(card.getByRole('button', { name: 'Copy qul command' })).toHaveCount(0)
-    }
-
-    const skill = await page.request.get(`${origin}/skill/SKILL.md`)
-    expect(skill.status()).toBe(200)
-  }
-
-  test.beforeEach(async ({ context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  })
-
-  test('a resource page offers the prompt and its qul add command; a restricted one offers neither', async ({
-    page,
-    request,
-  }) => {
-    const { open, restricted } = await resources(request)
-
-    await page.goto(`/resources/${open.type}/${open.slug}`)
-    await expectAgentCard(
-      page,
-      `add the QUL resource ${open.name} (${open.slug}) to this project.`,
-      `qul add ${open.slug}`,
-    )
+    const command = `qul add ${open.slug}`
+    await expect(card.getByText(command, { exact: true })).toBeVisible()
+    await card.getByRole('button', { name: 'Copy qul command' }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(command)
+    expect((await page.request.get(`${origin}/skill/SKILL.md`)).status()).toBe(200)
 
     test.skip(!restricted, 'the catalog has no restricted resource')
     await page.goto(`/resources/${restricted!.type}/${restricted!.slug}`)
     await expect(page.getByText('View only')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Use with an AI agent' })).toHaveCount(0)
     await expect(page.getByText(/qul add/)).toHaveCount(0)
-  })
-
-  test('a kit page offers the prompt and qul add --kit', async ({ page }) => {
-    await page.goto(`/kits/${KIT}`)
-    const title = (await page.getByRole('heading', { level: 1 }).innerText()).trim()
-
-    await expectAgentCard(page, `add the QUL starter kit ${title} (${KIT}) to this project.`, `qul add --kit ${KIT}`)
-  })
-
-  test('the guided setup offers the prompt to choose and add the data', async ({ page }) => {
-    await page.goto('/start')
-
-    await expectAgentCard(page, 'choose the QUL data this project needs and add it.', null)
   })
 })

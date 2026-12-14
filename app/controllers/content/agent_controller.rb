@@ -7,7 +7,7 @@ module Content
     SKILL = Rails.root.join('config', 'agent', 'SKILL.md')
 
     def llms_txt
-      body = LlmsTxt.render(request.base_url)
+      body = LlmsTxt.render
       render plain: body, content_type: 'text/plain' if stale_for_everyone?(body)
     end
 

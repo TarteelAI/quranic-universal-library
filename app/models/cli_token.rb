@@ -1,24 +1,21 @@
 # frozen_string_literal: true
 
-# A token the qul CLI sends as `Authorization: Bearer <token>` to act for a user (Api::Cli::TokensController,
-# from a code of CliAuthorizationCode). Only the token's SHA-256 digest is stored, beside its first
-# characters (`token_prefix`) for the user to recognise it; the token itself is returned once, by .issue!.
-# A token works until it is revoked or expires, and a user has at most ACTIVE_LIMIT active tokens.
-# Scopes are the column default, ["read"].
+# Personal access token for the qul CLI (`Authorization: Bearer <token>`). Stores only the SHA-256
+# digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user.
 class CliToken < ApplicationRecord
   PREFIX = 'qul_'
+  SCOPES = ['read'].freeze
   ACTIVE_LIMIT = 20
   TTL = 1.year
+  LAST_USED_THROTTLE = 5.minutes
 
   belongs_to :user
 
-  scope :active, -> { where(revoked_at: nil).where('expires_at IS NULL OR expires_at > ?', Time.current) }
+  scope :active, -> { where(revoked_at: nil).where('expires_at > ?', Time.current) }
 
   validates :name, presence: true, length: { maximum: 100 }
   validate :within_the_active_limit, on: :create
 
-  # Saves a new token for the user; returns the record and the token, which is not kept. The user's row
-  # lock keeps concurrent issues within ACTIVE_LIMIT.
   def self.issue!(user:, name:)
     token = "#{PREFIX}#{SecureRandom.base58(40)}"
     record = user.with_lock do
@@ -28,16 +25,22 @@ class CliToken < ApplicationRecord
     [record, token]
   end
 
-  # The active token with this value, its use recorded, or nil; nil too while its user is locked.
   def self.authenticate(token)
     record = active.find_by(token_digest: digest(token))
     return if record.nil? || record.user.access_locked?
 
-    record.tap { record.update!(last_used_at: Time.current) }
+    if record.last_used_at.nil? || record.last_used_at < LAST_USED_THROTTLE.ago
+      record.update_column(:last_used_at, Time.current)
+    end
+    record
   end
 
   def self.digest(token)
     OpenSSL::Digest::SHA256.hexdigest(token)
+  end
+
+  def scopes
+    SCOPES
   end
 
   # Revokes the token if it is still active; true when this call revoked it. One conditional UPDATE, so

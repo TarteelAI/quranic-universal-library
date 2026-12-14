@@ -16,7 +16,7 @@ https://qul.tarteel.ai, or to `QUL_BASE_URL` when it is set.
 | --- | --- |
 | Every published resource | `GET /api/catalog/index.json` |
 | One resource: files, MD5s, schemas, sample code, licence, changelog | `GET /api/catalog/resources/{type}/{slug}.json` |
-| Every file and recent changelog, keyed by slug | `GET /api/catalog/manifest.json` |
+| Every file and recent changelog, keyed by slug (cached 5m) | `GET /api/catalog/manifest.json` |
 | Starter kits | `GET /api/catalog/kits.json` |
 | Guided setup questions and answers | `GET /api/catalog/setup.json` |
 | Docs and tutorials as Markdown | `GET /docs/{key}.md` (index: `/llms.txt`) |
@@ -27,11 +27,10 @@ Before asking anything, read the project:
 
 - **`qul.lock`** in the project root means QUL data is already integrated. Read it, skip the
   questions it answers, and prefer `qul install`, `qul check` and `qul update` over adding again.
-- **Platform**, from the build files: `package.json` with a web framework is web; `Podfile` or
-  `*.xcodeproj` is iOS; `build.gradle` is Android; `pubspec.yaml` is Flutter; `package.json` with
-  `react-native` is React Native; `requirements.txt`, `pyproject.toml` or notebooks are data or ML.
-- **Format**, from the platform: `json` for web, `sqlite` for iOS, Android, Flutter and React
-  Native, `csv` or `json` for data and ML. Follow the project when it already reads another format.
+- **Platform** from build files: web (`package.json` with a web framework) -> `json`; iOS
+  (`Podfile`, `*.xcodeproj`), Android (`build.gradle`), Flutter (`pubspec.yaml`), React Native
+  (`react-native`) -> `sqlite`; data/ML (`requirements.txt`, `pyproject.toml`, notebooks) -> `csv`
+  or `json`. Follow the project when it already reads another format.
 - **Where data lives**: an existing assets or data folder is the place for downloads (`--dir`).
 - **Script and language**: existing Arabic fonts, locale files or UI strings hint at the Quran
   script (Madani, IndoPak) and the translation languages.
@@ -40,53 +39,53 @@ Before asking anything, read the project:
 
 `/api/catalog/setup.json` lists the guided setup questions (`steps`): `goals`, `platforms`,
 `features`, `scripts` and `languages`. Each platform lists its preferred `formats`, each feature
-the `needs` it brings, and each need the catalog `filters` (resource types) that answer it. Ask only the questions the repository did not answer, in
-that order, offering the listed options. If a starter kit in `/api/catalog/kits.json` matches the
-answers (each kit has `answers` in the same shape), offer it first.
+the `needs` it brings, and each need the catalog `filters` (resource types) that answer it. Ask only
+the questions the repository did not answer, in that order, offering the listed options. If a
+starter kit in `/api/catalog/kits.json` matches the answers (each kit has `answers` in the same
+shape), offer it first.
 
 ## 3. Choose resources
 
-- Search with `qul search [query] [--type <type>] [--language <code|name>] [--format <format>]
-  [--script <madani|indopak|other>] [--json]`, or read `/api/catalog/index.json`.
-- Resolve `requires` transitively: a mushaf layout or a glyph script requires its font. `qul add` does
-  this; when choosing by hand, add every required resource.
+- Search with `qul search` (see Commands below), or read `/api/catalog/index.json`.
+- Resolve `requires` transitively: a mushaf layout or a glyph script requires its font. `qul add`
+  does this; when choosing by hand, add every required resource.
 - Avoid `status: superseded`. Use `superseded_by` instead when it names a resource; if it is null,
   tell the developer and pick another resource.
-- A resource with `restricted: true` cannot be downloaded through the CLI. Link its page
-  (`page_url`) and do not offer a download.
+- A resource with `restricted: true` cannot be downloaded through the CLI. Link its page at
+  `/resources/{type}/{slug}` (or `page_url` from its resource detail JSON, not `index.json`) and do
+  not offer a download.
 - Before downloading, show the developer each resource with its total size (sum of the files'
   `byte_size` in the resource JSON) and its licence, and get their confirmation. Note any
   attribution the licence requires in the project (for example in its README or credits screen).
 
 ## 4. Download
 
-The `qul` CLI lives in the `cli/` folder of
-https://github.com/TarteelAI/quranic-universal-library (Node 24, no dependencies). Clone it
-outside the project and run `node <clone>/cli/bin/qul.mjs` wherever this skill says `qul`.
+Install the `qul` CLI with `npm install -g @tarteelai/qul` or run it directly with
+`npx @tarteelai/qul` (Node 24, zero dependencies; source in `cli/` of
+https://github.com/TarteelAI/quranic-universal-library).
 
 ```sh
 qul add <slug|kit>... [--kit] [--format <format>] [--dir <dir>] [--extract] [--yes]
 ```
 
 `qul add` downloads each resource (and what it requires) into `<dir>/<slug>/` (default `qul/`),
-verifies every file's MD5, and writes `qul.lock`. `--extract` unpacks ZIP archives next to them.
-In a non-interactive shell it never prompts; on a terminal pass `--yes` only after the developer
-confirmed in step 3.
+verifies every file's MD5, and writes `qul.lock`. `--extract` unpacks `.zip` archives next to them;
+the 18 `.bz2` archives unpack with `bunzip2`. In a non-interactive shell it never prompts; on a
+terminal pass `--yes` only after the developer confirmed in step 3.
 
 Downloads may need a QUL account. Check with `qul auth status`, which also prints the site's
 download mode:
 
-- **Sign-in required.** The developer runs `qul auth login` once (a browser window opens), or
-  `qul auth login --manual` on SSH or a headless machine (they paste a code). In CI and agent
-  sandboxes, set `QUL_TOKEN` to a token instead. Never print, log or commit a token. A download
-  without one answers 401 with JSON naming these steps.
+- **Sign-in required.** The developer runs `qul auth login` once (browser) or
+  `qul auth login --manual` (SSH/headless). In CI and agent sandboxes, set `QUL_TOKEN`. Never
+  print, log or commit a token. A download without one answers 401 with JSON naming these steps.
 - **Public.** Downloads work without an account. Without the CLI, a file's `download_url` from the
-  resource JSON redirects to the file: download it, check its MD5 against the file's `md5`
-  (hex; when it is null, check `byte_size`), and record it in `qul.lock` in the shape below. This
-  is the one case where you write `qul.lock` yourself: match the CLI's format (slugs sorted, fields
-  in the order shown, two-space indent, a final newline).
+  resource JSON redirects to the file: download it, check its MD5 against `md5` (hex; when null,
+  check `byte_size`), and write `qul.lock` matching the CLI's format (slugs sorted, fields in the
+  order below, two-space indent, trailing newline).
 
-Signing out is `qul auth logout`; developers can revoke tokens on their QUL profile page.
+Revoke tokens with `qul auth logout` or in Account settings (`/profile/edit`, when the `account`
+page group is on).
 
 ### Committed or gitignored data
 
@@ -94,14 +93,13 @@ Ask the developer which they want:
 
 - **Committed**: commit the downloaded files with `qul.lock`. Builds need nothing else.
 - **Gitignored**: add the data folder to `.gitignore` and commit only `qul.lock`. Every checkout
-  and CI build then runs `qul install`, which restores each file at its locked MD5 (`--force`
-  downloads all of them again). If QUL has moved past the lock, `qul install` fails and names the
-  resources: run `qul check`, then `qul update`.
+  and CI build then runs `qul install` (`--force` re-downloads every file). If QUL has moved past
+  the lock, `qul install` fails and names the resources: run `qul check`, then `qul update`.
 
 ### qul.lock v1
 
-`qul.lock` is JSON in the project root, written by the CLI (slugs sorted, two-space indent). Do
-not edit it by hand, except to record a download made without the CLI (above).
+`qul.lock` is JSON in the project root, written by the CLI. Do not edit it by hand, except to
+record a download made without the CLI (above).
 
 ```json
 {
@@ -124,12 +122,11 @@ not edit it by hand, except to record a download made without the CLI (above).
 }
 ```
 
-- `qul_base_url` is the site the files came from. Lock commands talk to it; a different
-  `QUL_BASE_URL` makes them fail instead of mixing sites.
-- `file_id`, `md5`, `byte_size` and `updated_at` identify the exact file downloaded (`md5` is null
-  for a few older files, which are checked by size).
-- `local_path` is the project-relative path the app reads; it stays the same across updates.
-- `extracted` is true when the ZIP was unpacked into the same folder.
+- `qul_base_url` pins the site; lock commands fail if `QUL_BASE_URL` points elsewhere.
+- `file_id`, `md5`, `byte_size` and `updated_at` identify the exact file (`md5` is null for a few
+  older files, checked by size).
+- `local_path` is project-relative and stays stable across updates. `extracted` is true when a ZIP
+  was unpacked beside the archive.
 
 ## 5. Write the integration code
 
@@ -148,17 +145,11 @@ attribution with the data.
 
 ## 6. Check for updates
 
-```sh
-qul check [--json] [--exit-code]
-qul update [slug...]
-```
-
-`qul check` compares `qul.lock` with the download manifest by MD5: each resource is
-`up_to_date`, `updated`, `restricted` (still published, but no longer downloadable with the CLI)
-or `removed`, with superseded notices and the changelog entries newer than the locked file. Show the developer the changelog before updating. `qul update` downloads
-newer files for every updated resource (or only the slugs named) and rewrites `qul.lock`.
-`--exit-code` makes `qul check` exit 1 when anything changed, for CI. After an update, re-read the
-resource JSON if the changelog mentions a schema change.
+`qul check` compares `qul.lock` with the download manifest by MD5: each resource is `up_to_date`,
+`updated`, `restricted` (still published, no longer downloadable via CLI) or `removed`, with
+superseded notices and changelog entries newer than the locked file. Show the developer the
+changelog before running `qul update`. `--exit-code` exits 1 when anything changed, for CI. After
+an update, re-read the resource JSON if the changelog mentions a schema change.
 
 ## Commands
 

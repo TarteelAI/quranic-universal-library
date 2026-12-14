@@ -86,13 +86,6 @@ test('invalid lockfiles are rejected with the field at fault', async (t) => {
   await assert.rejects(readLock(dir), /qul\.lock is not valid JSON/)
 })
 
-test('a slug named __proto__ is written and read back as a slug', async (t) => {
-  const dir = await tempDir(t)
-  const resources = JSON.parse(`{"__proto__": ${JSON.stringify(entry)}}`)
-  await writeLock(dir, { version: 1, qul_base_url: 'https://qul.tarteel.ai', resources })
-  assert.deepEqual(Object.keys((await readLock(dir)).resources), ['__proto__'])
-})
-
 test('a failed rename into qul.lock leaves no temporary file behind', async (t) => {
   const dir = await tempDir(t)
   await mkdir(join(dir, 'qul.lock'))

@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { resourcePageProps as props } from '@/test/catalog'
+import { licenceTerms, resourcePageProps as props } from '@/test/catalog'
 import { renderPage } from '@/test/inertia'
 import { layoutPreview } from '@/test/previews'
 
@@ -221,6 +221,52 @@ describe('catalog/ResourcePage', () => {
 
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByRole('heading', { name: 'Licence not yet confirmed' })).toBeDefined()
+    // The credit line QUL adds is there without a licence too, with the source.
+    expect(within(panel).getByText(/via Quranic Universal Library/).textContent).toContain('?tab=licence')
+    expect(within(panel).getByRole('link', { name: 'Quran.com' }).getAttribute('href')).toBe('https://quran.com')
+  })
+
+  it('shows the full terms of a licence on the Licence tab', () => {
+    const attribution = { ...props.attribution, line: 'King Fahd Glorious Quran Printing Complex.' }
+    renderPage(ResourcePage, { props: { ...props, tab: 'licence', licence: licenceTerms, attribution }, url })
+
+    const panel = screen.getByRole('tabpanel')
+    expect(within(panel).getByRole('heading', { name: 'QCF V4 Tajweed font notice' })).toBeDefined()
+    expect(within(panel).queryByText('Confirmed')).toBeNull()
+    for (const [title, item] of [
+      ['Allowed', 'Charitable, non-commercial use'],
+      ['Ask first', 'Printing or publishing'],
+      ['Not allowed', 'Selling the fonts'],
+    ]) {
+      const card = within(panel).getByRole('heading', { name: title }).parentElement as HTMLElement
+      expect(within(card).getByText(item)).toBeDefined()
+    }
+    expect(within(panel).getByRole('heading', { name: 'Terms and conditions' })).toBeDefined()
+    expect(within(panel).getByText('NOT FOR SALE.')).toBeDefined()
+    expect(within(panel).getByText('Bundled with the V4 fonts.')).toBeDefined()
+    expect(within(panel).getByText('Font development: KFGQPC')).toBeDefined()
+    expect(within(panel).getByText('Dar Al-Maarifah')).toBeDefined()
+    expect(within(panel).getByText('King Fahd Glorious Quran Printing Complex.')).toBeDefined()
+    expect(within(panel).getAllByRole('link', { name: 'hello@qul.tarteel' })[0].getAttribute('href')).toBe(
+      'mailto:hello@qul.tarteel',
+    )
+    expect(
+      within(panel)
+        .getByRole('link', { name: /Read the full licence/ })
+        .getAttribute('href'),
+    ).toBe('https://example.test/licence')
+    expect(within(panel).queryByRole('heading', { name: 'Know the licence?' })).toBeNull()
+  })
+
+  it('leaves out the parts a licence has nothing for', () => {
+    const licence = { ...licenceTerms, allowed: null, terms: null, notes: null, credits: [], specialThanks: [] }
+    renderPage(ResourcePage, { props: { ...props, tab: 'licence', licence }, url })
+
+    const panel = screen.getByRole('tabpanel')
+    expect(within(panel).queryByRole('heading', { name: 'Allowed' })).toBeNull()
+    expect(within(panel).getByRole('heading', { name: 'Not allowed' })).toBeDefined()
+    expect(within(panel).queryByRole('heading', { name: 'Terms and conditions' })).toBeNull()
+    expect(within(panel).queryByRole('heading', { name: 'Credits' })).toBeNull()
   })
 
   it('starts the download sign-in returned for in a hidden frame, and takes it out of the URL', async () => {

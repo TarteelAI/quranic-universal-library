@@ -71,7 +71,8 @@ body.cms-menu-search-open {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: max(1rem, 9vh) 1rem 1.5rem;
+  // Capitalized CSS math functions bypass SassC's built-in max()/min() during Sprockets compilation.
+  padding: Max(1rem, 9vh) 1rem 1.5rem;
   background: rgba(15, 23, 42, 0.52);
   backdrop-filter: blur(2px);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -92,7 +93,7 @@ body.cms-menu-search-open {
 .cms-menu-search-dialog {
   width: 100%;
   max-width: 660px;
-  max-height: min(620px, calc(100vh - max(2.5rem, 12vh)));
+  max-height: Min(620px, calc(100vh - Max(2.5rem, 12vh)));
   display: flex;
   flex-direction: column;
   overflow: hidden;

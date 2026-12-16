@@ -239,6 +239,8 @@ user types the account's email again, and the account, its downloads and its edi
 download counts move to `anonymous_download_count`, so totals stay); requests and apps it sent stay
 without an author. Staff (admins, moderators, the super admin) cannot delete their own account there.
 Devise's `DELETE /users` deletes nothing and redirects to the settings.
+The FAQ entry on deleting an account is added once by `bin/rails faqs:account_deletion`
+(`Content::AccountDeletionFaq`, keyed on the question; an existing row is left as editors made it).
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 

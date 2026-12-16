@@ -77,7 +77,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
           a_hash_including(name: stale.name, updateAvailable: true),
         ])
 
-        page = Nokogiri::HTML(response.body)
+        page = response.parsed_body
         expect(page.at('#app[data-server-rendered="true"] h1').text).to eq('Spec Account')
         expect(page.at('head title').text).to eq('Your profile - QUL')
         expect(page.at('head meta[name="robots"]')['content']).to include('noindex')
@@ -140,18 +140,20 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
         ])
       end
 
-      it 'lists the visible requests the user sent, with their votes' do
+      it 'lists the requests the user sent that are not hidden, awaiting review or not, with their votes' do
         fields = { description: 'For a study app.', resource_type: 'tafsir' }
-        mine = ResourceRequest.create!(title: 'Mine', user:, status: 'planned', **fields)
+        mine = ResourceRequest.create!(title: 'Mine', user:, status: 'planned', reviewed: true, **fields)
         ResourceRequestVote.create!(resource_request: mine, user: create_account)
+        ResourceRequest.create!(title: 'Pending', user:, created_at: 1.minute.ago, **fields)
         ResourceRequest.create!(title: 'Hidden', user:, hidden: true, **fields)
-        ResourceRequest.create!(title: 'Not mine', user: create_account, **fields)
+        ResourceRequest.create!(title: 'Not mine', user: create_account, reviewed: true, **fields)
 
         get '/profile', params: { tab: 'requests' }
 
-        expect(inertia.props[:counts]).to include(requests: 1)
+        expect(inertia.props[:counts]).to include(requests: 2)
         expect(inertia.props[:requests].map(&:symbolize_keys)).to match([
-          a_hash_including(title: 'Mine', status: 'planned', statusLabel: 'Planned', votes: 1),
+          a_hash_including(title: 'Mine', status: 'planned', statusLabel: 'Planned', reviewed: true, votes: 1),
+          a_hash_including(title: 'Pending', reviewed: false, votes: 0),
         ])
       end
 
@@ -244,9 +246,93 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
         expect(inertia.props).to include(emailStatus: 'pending', unconfirmedEmail: new_email)
       end
     end
+    describe 'deleting the account (DELETE /profile)' do
+      before { sign_in user }
+
+      def delete_account(email)
+        delete '/profile', params: { email_confirmation: email }, headers: inertia_headers
+      end
+
+      it 'deletes it once the email is typed again, signs out and leaves for the home page in full' do
+        resource = add_download(user)
+        file = resource.downloadable_files.first
+        file.update_columns(download_count: 3, anonymous_download_count: 2)
+        UserDownload.where(user:).update_all(download_count: 3)
+        request_row = ResourceRequest.create!(title: 'Mine', description: 'For a study app.', resource_type: 'tafsir',
+                                              user:,)
+        ResourceRequestVote.create!(resource_request: request_row, user:)
+
+        delete_account(" #{user.email.upcase} ")
+
+        expect(response).to have_http_status(:conflict)
+        expect(response.headers['X-Inertia-Location']).to eq('/')
+        expect(flash[:notice]).to eq('Your account has been deleted.')
+        expect(User.exists?(user.id)).to be(false)
+        expect(UserDownload.where(user_id: user.id)).to be_empty
+        expect(file.reload).to have_attributes(download_count: 0, anonymous_download_count: 5,
+                                               total_download_count: 5,)
+        expect(request_row.reload.user_id).to be_nil
+        expect(request_row.votes).to be_empty
+
+        get '/profile/edit'
+        expect(response).to redirect_to('/users/sign_in?user_return_to=%2Fprofile%2Fedit')
+      end
+
+      it 'keeps the account and comes back with an error when the email does not match' do
+        delete_account('someone-else@example.test')
+
+        expect(response).to redirect_to('/profile/edit')
+        follow_redirect!
+        expect(inertia.props[:errors]).to include(email_confirmation: ['The email does not match your account.'])
+        expect(User.exists?(user.id)).to be(true)
+      end
+
+      it 'is not offered to staff, who cannot delete their account here' do
+        staff = create_account(role: :admin)
+        sign_in staff
+
+        get '/profile/edit'
+        expect(inertia.props).to include(canDelete: false)
+
+        delete_account(staff.email)
+        expect(response).to redirect_to('/profile/edit')
+        expect(User.exists?(staff.id)).to be(true)
+      end
+
+      it 'is offered to everyone else' do
+        get '/profile/edit'
+
+        expect(inertia.props).to include(canDelete: true)
+      end
+    end
   end
 
   describe 'with the account page group off', page_groups: ['catalog'] do
+    it 'deletes the account from the old settings page once the email matches' do
+      sign_in user
+
+      get '/profile/edit'
+      expect(response.body).to include('Delete my account')
+
+      delete '/profile', params: { email_confirmation: 'wrong@example.test' }
+      expect(response).to redirect_to('/profile/edit')
+      expect(flash[:alert]).to eq('The email does not match your account.')
+
+      delete '/profile', params: { email_confirmation: user.email }
+      expect(response).to redirect_to('/')
+      expect(flash[:notice]).to eq('Your account has been deleted.')
+      expect(User.exists?(user.id)).to be(false)
+    end
+
+    it "leaves Devise's DELETE /users without effect" do
+      sign_in user
+
+      delete '/users'
+
+      expect(response).to redirect_to('/profile/edit')
+      expect(User.exists?(user.id)).to be(true)
+    end
+
     it 'serves the old profile page' do
       sign_in user
 

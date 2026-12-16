@@ -5,7 +5,7 @@
 <% label = 'text-xs font-semibold uppercase tracking-wider text-gray-500' %>
 <% rich = 'prose prose-sm max-w-none prose-li:my-0.5' %>
 <% usage = [
-     ['Allowed', 'Allowed without asking', licence.allowed_usage, 'border-green-200 bg-green-50', 'text-green-800'],
+     ['Allowed', '', licence.allowed_usage, 'border-green-200 bg-green-50', 'text-green-800'],
      ['Ask first', 'Needs the copyright holder’s permission', licence.allowed_usage_with_permission, 'border-amber-200 bg-amber-50', 'text-amber-800'],
      ['Not allowed', 'Not permitted under any circumstances', licence.prohibited_usage, 'border-red-200 bg-red-50', 'text-red-800']
    ].select { |row| row[2].present? }

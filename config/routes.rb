@@ -7,11 +7,7 @@ Rails.application.routes.draw do
 
   ActiveAdmin.routes(self)
 
-  # The new home page while the `home` page group is on (PageGroups); the old landing page otherwise.
-  constraints(PageGroups.constraint(:home)) do
-    root to: 'site/home#show', as: :home_page
-  end
-  root to: 'landing#home'
+  root to: 'site/home#show'
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages

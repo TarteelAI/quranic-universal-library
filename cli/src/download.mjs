@@ -151,8 +151,8 @@ export async function checkDestination(root, target, label) {
 // Downloads `path` (a QUL download URL) to `target`: streamed into a temporary file beside it
 // while hashing, verified, then renamed into place. The destination is checked before anything is
 // fetched; nothing is left behind on failure, and the response stream is closed whatever happens.
-export async function download(ctx, { label, path, auth, expected, target, acceptLive, checked = false }) {
-  if (!checked) await checkDestination(ctx.cwd, target, label)
+export async function download(ctx, { label, path, auth, expected, target, acceptLive }) {
+  await checkDestination(ctx.cwd, target, label)
   const { response, live } = await fetchDownload(ctx, { path, label, auth, expected, acceptLive })
   if (!response.body) throw new CliError(`Downloading ${label} failed: the server sent no response body.`)
   const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.part`)

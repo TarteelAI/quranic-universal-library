@@ -14,6 +14,7 @@ const FORMAT_PREFERENCE = ['json', 'sqlite', 'csv']
 const blobOf = ({ md5, byte_size, updated_at }) => ({ md5, byte_size, updated_at })
 const warn = (ctx, message) => ctx.stderr.write(`warning: ${message}\n`)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const supersededNote = (replacement) => `superseded${replacement ? ` by ${replacement}` : ''}`
 
 function megabytes(bytes) {
   return `${(bytes / 1e6).toFixed(bytes < 1e5 ? 2 : 1)} MB`
@@ -38,6 +39,14 @@ async function requireLock(ctx) {
   const lock = await readLock(ctx.cwd)
   if (!lock) throw new CliError(`No ${LOCK_FILE} in ${ctx.cwd}. Add datasets with \`qul add <slug>\`.`)
   return lock
+}
+
+async function loadLocked(ctx, slugs = []) {
+  const lock = await requireLock(ctx)
+  ctx = forLock(ctx, lock)
+  const unknown = slugs.filter((slug) => !Object.hasOwn(lock.resources, slug))
+  if (unknown.length) throw new CliError(`Not in ${LOCK_FILE}: ${unknown.join(', ')}. Add them with \`qul add\`.`)
+  return { ctx, lock, resources: await manifest(ctx) }
 }
 
 async function manifest(ctx) {
@@ -131,14 +140,8 @@ async function extract(ctx, slug, path, overwrite) {
   return true
 }
 
-export async function add(ctx, names, { kit = false, format, dir = 'qul', extract: unpack = false, yes = false }) {
-  if (names.length === 0) throw new CliError('Name at least one resource slug or starter kit.', { exitCode: 2 })
-  const existing = await readLock(ctx.cwd)
-  ctx = forLock(ctx, existing)
-  const lock = existing ?? { version: 1, qul_base_url: ctx.baseUrl, resources: {} }
-  const resources = await manifest(ctx)
+async function planAdd(ctx, lock, resources, names, { kit, format, dir }) {
   const slugs = withRequires(ctx, resources, await resolveNames(ctx, resources, names, kit))
-
   const restricted = slugs.filter((slug) => resources[slug].restricted)
   if (restricted.length) {
     const pages = restricted.map((slug) => `${ctx.baseUrl}/resources/${resources[slug].type}/${slug}`)
@@ -149,13 +152,10 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
   for (const slug of slugs) {
     const { status, superseded_by } = resources[slug]
     if (status === 'superseded') {
-      warn(
-        ctx,
-        `${slug} is superseded${superseded_by ? ` by ${superseded_by}; consider \`qul add ${superseded_by}\`` : ''}.`,
-      )
+      const hint = superseded_by ? `; consider \`qul add ${superseded_by}\`` : ''
+      warn(ctx, `${slug} is ${supersededNote(superseded_by)}${hint}.`)
     }
   }
-
   const base = projectDir(ctx, dir)
   const plan = slugs.map((slug) => {
     const locked = lock.resources[slug]
@@ -166,6 +166,17 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
         : posix.join(base, segment(slug, 'slug'), segment(file.filename, 'file name'))
     return { slug, file, locked, local_path }
   })
+  return { slugs, plan }
+}
+
+export async function add(ctx, names, { kit = false, format, dir = 'qul', extract: unpack = false, yes = false }) {
+  if (names.length === 0) throw new CliError('Name at least one resource slug or starter kit.', { exitCode: 2 })
+  const existing = await readLock(ctx.cwd)
+  ctx = forLock(ctx, existing)
+  const lock = existing ?? { version: 1, qul_base_url: ctx.baseUrl, resources: {} }
+  const resources = await manifest(ctx)
+  const { slugs, plan } = await planAdd(ctx, lock, resources, names, { kit, format, dir })
+
   if (ctx.stdin.isTTY && !yes) {
     const total = plan.reduce((sum, { file }) => sum + file.byte_size, 0)
     const question = `Add ${plural(plan.length, 'resource')} (${megabytes(total)}): ${slugs.join(', ')}?`
@@ -187,7 +198,6 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
         expected: blob,
         target,
         acceptLive: true,
-        checked: true,
       })
       ctx.stdout.write(`${slug}: downloaded ${file.format} (${megabytes(blob.byte_size)}) to ${local_path}\n`)
     }
@@ -208,9 +218,9 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
 }
 
 export async function install(ctx, { force = false }) {
-  const lock = await requireLock(ctx)
-  ctx = forLock(ctx, lock)
-  const resources = await manifest(ctx)
+  const loaded = await loadLocked(ctx)
+  ctx = loaded.ctx
+  const { lock, resources } = loaded
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
   const moved = []
   let restored = 0
@@ -236,7 +246,6 @@ export async function install(ctx, { force = false }) {
         expected: entry,
         target,
         acceptLive: false,
-        checked: true,
       })
     } catch (error) {
       if (error.code !== 'moved') throw error
@@ -285,9 +294,9 @@ function compare(slug, entry, resources) {
 // Returns 1 under --exit-code when something is updated, restricted or removed, like
 // `git diff --exit-code`.
 export async function check(ctx, { json = false, 'exit-code': exitCode = false }) {
-  const lock = await requireLock(ctx)
-  ctx = forLock(ctx, lock)
-  const resources = await manifest(ctx)
+  const loaded = await loadLocked(ctx)
+  ctx = loaded.ctx
+  const { lock, resources } = loaded
   const report = Object.keys(lock.resources)
     .sort()
     .map((slug) => compare(slug, lock.resources[slug], resources))
@@ -299,7 +308,7 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
     const body = { updates, removed, restricted, resources: report.map(({ file, ...row }) => row) }
     ctx.stdout.write(`${JSON.stringify(body, null, 2)}\n`)
   } else {
-    const width = Math.max(...report.map((r) => r.slug.length))
+    const width = Math.max(0, ...report.map((r) => r.slug.length))
     for (const row of report) {
       const state = {
         up_to_date: 'up to date',
@@ -307,7 +316,7 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
         restricted: 'restricted on QUL (cannot be downloaded with qul)',
         removed: 'no longer published',
       }[row.status]
-      const superseded = row.superseded ? `; superseded${row.superseded_by ? ` by ${row.superseded_by}` : ''}` : ''
+      const superseded = row.superseded ? `; ${supersededNote(row.superseded_by)}` : ''
       ctx.stdout.write(`${row.slug.padEnd(width)}  ${state}${superseded}\n`)
       for (const change of row.changelog) {
         ctx.stdout.write(
@@ -327,17 +336,15 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
 }
 
 export async function update(ctx, slugs) {
-  const lock = await requireLock(ctx)
-  ctx = forLock(ctx, lock)
-  const unknown = slugs.filter((slug) => !Object.hasOwn(lock.resources, slug))
-  if (unknown.length) throw new CliError(`Not in ${LOCK_FILE}: ${unknown.join(', ')}. Add them with \`qul add\`.`)
-  const resources = await manifest(ctx)
+  const loaded = await loadLocked(ctx, slugs)
+  ctx = loaded.ctx
+  const { lock, resources } = loaded
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
   let updated = 0
   for (const slug of slugs.length ? slugs : Object.keys(lock.resources).sort()) {
     const entry = lock.resources[slug]
     const row = compare(slug, entry, resources)
-    if (row.superseded) warn(ctx, `${slug} is superseded${row.superseded_by ? ` by ${row.superseded_by}` : ''}.`)
+    if (row.superseded) warn(ctx, `${slug} is ${supersededNote(row.superseded_by)}.`)
     if (row.status === 'restricted') warn(ctx, `${slug} is now restricted on QUL; keeping the locked copy.`)
     if (row.status === 'removed') warn(ctx, `${slug} is no longer published; keeping the locked copy.`)
     if (row.status !== 'updated') continue

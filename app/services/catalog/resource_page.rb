@@ -83,7 +83,7 @@ module Catalog
       format = Taxonomy.format_for(file.file_type)
       Download.new(id: file.id, name: file.file_type.to_s.strip, filename: blob.filename.to_s, format:,
                    format_label: Taxonomy.label(Taxonomy.formats, format), byte_size: blob.byte_size,
-                   md5: Base64.decode64(blob.checksum.to_s).unpack1('H*'),) # rubocop:disable Naming/VariableNumber
+                   md5: md5(blob).to_s,) # rubocop:disable Naming/VariableNumber
     end
 
     # The hex MD5 of a blob, or nil for a blob made without a checksum.

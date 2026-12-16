@@ -47,6 +47,7 @@ export const settingsPageProps: AccountProfilesEdit = {
   memberSince: '10 November 2026',
   emailStatus: 'confirmed',
   unconfirmedEmail: null,
+  canDelete: true,
   cliTokens: [
     {
       id: 7,

@@ -87,4 +87,32 @@ describe('account/SettingsPage', () => {
     expect(screen.queryByRole('list', { name: 'Active CLI tokens' })).toBeNull()
     expect(screen.getByText('No active CLI tokens.')).toBeDefined()
   })
+
+  it('deletes the account only once the email is typed again', () => {
+    const destroy = vi.spyOn(router, 'delete').mockImplementation(() => {})
+    renderPage(SettingsPage, { props: settingsPageProps, shared, url: '/profile/edit' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+    const confirm = screen.getByRole('button', { name: 'Delete my account' })
+    const field = screen.getByLabelText('Type reader@example.test to confirm')
+    expect(confirm).toHaveProperty('disabled', true)
+
+    fireEvent.change(field, { target: { value: 'someone@example.test' } })
+    expect(confirm).toHaveProperty('disabled', true)
+
+    fireEvent.change(field, { target: { value: ' Reader@Example.test ' } })
+    expect(confirm).toHaveProperty('disabled', false)
+    fireEvent.click(confirm)
+
+    expect(destroy).toHaveBeenCalledTimes(1)
+    const [url, options] = destroy.mock.calls[0]
+    expect(url).toBe('/profile')
+    expect(options).toMatchObject({ data: { email_confirmation: 'Reader@Example.test' } })
+  })
+
+  it('offers no deletion to staff', () => {
+    renderPage(SettingsPage, { props: { ...settingsPageProps, canDelete: false }, shared, url: '/profile/edit' })
+
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull()
+  })
 })

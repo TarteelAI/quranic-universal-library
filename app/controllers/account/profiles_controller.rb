@@ -2,9 +2,10 @@
 
 module Account
   # The signed-in user's own pages (`account` page group): the profile (/profile), the account
-  # settings (/profile/edit) and the update both settings forms send (PATCH /profile). The update
-  # follows the rules of the old ProfilesController: a new email or password needs the current
-  # password, a name or "about me" change does not.
+  # settings (/profile/edit), the update both settings forms send (PATCH /profile) and the account
+  # deletion (DELETE /profile). The update follows the rules of the old ProfilesController: a new
+  # email or password needs the current password, a name or "about me" change does not. Deletion
+  # needs the account's email typed again (Account::Deletion).
   class ProfilesController < InertiaController
     before_action :require_sign_in
 
@@ -37,6 +38,19 @@ module Account
       else
         redirect_to account_settings_path, inertia: { errors: current_user.errors.to_hash(true) }
       end
+    end
+
+    # Signs the user out and leaves with a full visit, so the header and every kept page forget
+    # the account.
+    def destroy
+      deletion = Deletion.new(current_user)
+      unless deletion.call(params[:email_confirmation])
+        return redirect_to account_settings_path, inertia: { errors: { email_confirmation: [deletion.error] } }
+      end
+
+      sign_out(:user)
+      flash[:notice] = Deletion::NOTICE
+      request.inertia? ? inertia_location(root_path) : redirect_to(root_path, status: :see_other)
     end
 
     private

@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { browserOpener, login, logout, status } from './auth.mjs'
+import { login, logout, status } from './auth.mjs'
 import { baseUrl } from './config.mjs'
 import { add, check, install, update } from './datasets.mjs'
 import { CliError } from './errors.mjs'
@@ -101,7 +101,7 @@ export async function run(argv, overrides = {}) {
       stderr,
       cwd: overrides.cwd ?? process.cwd(),
       stdin: overrides.stdin ?? process.stdin,
-      openUrl: overrides.openUrl ?? browserOpener(env, stdout),
+      openUrl: overrides.openUrl,
       baseUrl: baseUrl(env),
     }
     return (await command.run(ctx, args)) ?? 0

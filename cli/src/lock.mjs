@@ -45,7 +45,7 @@ export function validateLock(lock) {
   if (!isOrigin(lock.qul_base_url)) fail('qul_base_url must be an https origin (http only for localhost)')
   if (typeOf(lock.resources) !== 'object' || Array.isArray(lock.resources)) fail('resources is not an object')
   for (const [slug, entry] of Object.entries(lock.resources)) {
-    if (typeOf(entry) !== 'object') fail(`resources.${slug} is not an object`)
+    if (typeOf(entry) !== 'object' || Array.isArray(entry)) fail(`resources.${slug} is not an object`)
     for (const [field, type] of Object.entries(FIELDS)) {
       if (!type.split('|').includes(typeOf(entry[field]))) fail(`resources.${slug}.${field} must be ${type}`)
     }

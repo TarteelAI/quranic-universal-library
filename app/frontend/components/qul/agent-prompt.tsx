@@ -6,11 +6,6 @@ import { docsPage } from '@/routes'
 
 const SKILL_PATH = '/skill/SKILL.md'
 
-/** The prompt that points a coding agent at QUL's skill (config/agent/SKILL.md) for `task`. */
-export function agentPrompt(origin: string, task: string) {
-  return `Read ${origin}${SKILL_PATH} and follow it to ${task}`
-}
-
 // "Use with an AI agent": a prompt to paste into a coding agent, which reads the official skill
 // and does `task` ("add the QUL resource ... to this project."), and the qul CLI command that
 // does it, when there is one. The prompt is copied with this site's address, read at click time
@@ -31,7 +26,10 @@ export function AgentPrompt({ task, command }: { task: string; command?: string 
           </a>{' '}
           and follow it to {task}
         </p>
-        <CopyButton text={() => agentPrompt(window.location.origin, task)} label="Copy agent prompt" />
+        <CopyButton
+          text={() => `Read ${window.location.origin}${SKILL_PATH} and follow it to ${task}`}
+          label="Copy agent prompt"
+        />
       </div>
       {command && (
         <div className="flex items-center justify-between gap-2 rounded-lg bg-muted ps-3">

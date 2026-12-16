@@ -60,46 +60,33 @@ shape), offer it first.
 
 ## 4. Download
 
-Install the `qul` CLI with `npm install -g @tarteelai/qul` or run it directly with
-`npx @tarteelai/qul` (Node 24, zero dependencies; source in `cli/` of
-https://github.com/TarteelAI/quranic-universal-library).
+Install `@tarteelai/qul` (`npm install -g @tarteelai/qul`) or run `npx @tarteelai/qul` (Node 24,
+zero dependencies). Run `qul add` (flags in **Commands** below) to download each resource and its
+`requires` into `<dir>/<slug>/` (default `qul/`), verify every MD5, and write `qul.lock`.
+`--extract` unpacks `.zip` archives next to them; legacy `.bz2` archives unpack with `bunzip2`. Pass
+`--yes` on a terminal only after the developer confirmed in step 3.
 
-```sh
-qul add <slug|kit>... [--kit] [--format <format>] [--dir <dir>] [--extract] [--yes]
-```
+Check account requirements with `qul auth status`:
 
-`qul add` downloads each resource (and what it requires) into `<dir>/<slug>/` (default `qul/`),
-verifies every file's MD5, and writes `qul.lock`. `--extract` unpacks `.zip` archives next to them;
-the 18 `.bz2` archives unpack with `bunzip2`. In a non-interactive shell it never prompts; on a
-terminal pass `--yes` only after the developer confirmed in step 3.
-
-Downloads may need a QUL account. Check with `qul auth status`, which also prints the site's
-download mode:
-
-- **Sign-in required.** The developer runs `qul auth login` once (browser) or
-  `qul auth login --manual` (SSH/headless). In CI and agent sandboxes, set `QUL_TOKEN`. Never
-  print, log or commit a token. A download without one answers 401 with JSON naming these steps.
-- **Public.** Downloads work without an account. Without the CLI, a file's `download_url` from the
-  resource JSON redirects to the file: download it, check its MD5 against `md5` (hex; when null,
-  check `byte_size`), and write `qul.lock` matching the CLI's format (slugs sorted, fields in the
-  order below, two-space indent, trailing newline).
-
-Revoke tokens with `qul auth logout` or in Account settings (`/profile/edit`, when the `account`
-page group is on).
+- **Sign-in required:** run `qul auth login` (browser) or `qul auth login --manual` (SSH/headless);
+  set `QUL_TOKEN` in CI or sandboxes. Never print, log or commit a token. Revoke with `qul auth
+  logout` or at `/profile/edit`.
+- **Public:** downloads work without an account. Without the CLI, fetch `download_url` from the
+  resource JSON, verify `md5` (or `byte_size` when `md5` is null), and write `qul.lock` (sorted
+  slugs, fixed key order, 2-space indent, trailing newline).
 
 ### Committed or gitignored data
 
-Ask the developer which they want:
+Ask the developer:
 
-- **Committed**: commit the downloaded files with `qul.lock`. Builds need nothing else.
-- **Gitignored**: add the data folder to `.gitignore` and commit only `qul.lock`. Every checkout
-  and CI build then runs `qul install` (`--force` re-downloads every file). If QUL has moved past
-  the lock, `qul install` fails and names the resources: run `qul check`, then `qul update`.
+- **Committed:** commit downloaded files with `qul.lock`.
+- **Gitignored:** gitignore the data folder and commit `qul.lock`; CI and checkouts run `qul
+  install` (`--force` re-downloads all). If QUL has moved past the lock, run `qul check` then `qul
+  update`.
 
 ### qul.lock v1
 
-`qul.lock` is JSON in the project root, written by the CLI. Do not edit it by hand, except to
-record a download made without the CLI (above).
+Written in the project root by the CLI; edit by hand only when downloading without the CLI.
 
 ```json
 {
@@ -122,11 +109,8 @@ record a download made without the CLI (above).
 }
 ```
 
-- `qul_base_url` pins the site; lock commands fail if `QUL_BASE_URL` points elsewhere.
-- `file_id`, `md5`, `byte_size` and `updated_at` identify the exact file (`md5` is null for a few
-  older files, checked by size).
-- `local_path` is project-relative and stays stable across updates. `extracted` is true when a ZIP
-  was unpacked beside the archive.
+`qul_base_url` pins the site (lock commands refuse a different `QUL_BASE_URL`); `md5` is null for a
+few older files (checked by `byte_size`); `local_path` stays stable across updates.
 
 ## 5. Write the integration code
 

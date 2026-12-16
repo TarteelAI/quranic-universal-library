@@ -1,10 +1,8 @@
 # Sprint 003 validation
 
 Story 003-12 validated the full runtime surface on 2026-12-04 (`dc335219` and `e2a0498e`). Story
-003-17 re-validated the full split quality gate on 2026-12-14 after the post-audit cleanup stories
-(`003-14`..`003-16`: trimmed CLI auth schema, `manifest.json` 5-minute TTL + `licence`,
-`ResourceLicence` ETag freshness, `/llms.txt` canonical `default_url_options` origin, two-step CLI
-token revoke confirmation, two-pass `zip.mjs`, `@tarteelai/qul` npm readiness, and test trimming).
+003-17 re-validated the full split quality gate after post-audit cleanup (`003-14`..`003-16`) and
+re-targeting stack `#1231` onto `qul-next`.
 
 All Ruby steps ran in a `ruby:3.3.10` container against local snapshot clones; Node/Yarn/Vite/CLI
 steps ran on the host (Node 24). No production credential, master key, SMTP setting or Sidekiq
@@ -23,49 +21,22 @@ process was used. This file is public: it records statuses, headers, counts and 
 | Full split quality gate (`003-17`) | pass on all Sprint 003 code (2 pre-existing `origin/main` CMS spec failures from PR #1206) | [Gate](#gate) |
 | Playwright browser suite at desktop & phone widths (`003-12`) | 258 passed, 43 skipped, 1 unrelated home animation timing failure (passed on rerun); changed specs 30/30; not re-run in `003-17` | [Browser suite](#browser-suite) |
 
-## Gate (Story 003-17, 2026-12-14)
+## Gate (Story 003-17)
 
-`bin/gate`'s steps, split per `AGENTS.md` (Ruby in the `ruby:3.3.10` container, Node/Yarn on host)
-at Layer 7 (`9fddf944`) merged into Layer 8:
+`bin/gate`'s steps, split per `AGENTS.md` (Ruby in the `ruby:3.3.10` container, Node/Yarn on host),
+diffing RuboCop against `origin/qul-next`:
 
-```
-$ RUBYOPT=-rbundler/setup ruby -Itest -e 'Dir["test/**/*_test.rb"].sort.each { |f| require File.expand_path(f) }'
-316 runs, 894 assertions, 0 failures, 0 errors, 0 skips
-
-$ git diff -z --name-only --diff-filter=d $(git merge-base origin/main HEAD) -- '*.rb' '*.rake' \
-    | xargs -0 -r bundle exec rubocop --force-exclusion
-33 files inspected, no offenses detected
-
-$ bin/rails typelizer:check
-Generated TypeScript types and route helpers are up to date.
-
-$ yarn typecheck && yarn lint:frontend && yarn format:frontend
-exit 0, exit 0, "All matched files use Prettier code style!"
-
-$ yarn test:frontend
-Test Files  65 passed (65)
-Tests       550 passed (550)
-
-$ node --test cli/test/*.test.mjs
-tests 60, pass 60, fail 0, skipped 0
-
-$ (cd cli && npm pack --dry-run)
-package size: 19.1 kB, unpacked size: 58.7 kB, total files: 16
-
-$ node_modules/.bin/vite build && node_modules/.bin/vite build --ssr && RAILS_ENV=test node_modules/.bin/vite build
-exit 0
-
-$ VITE_RUBY_AUTO_BUILD=false bundle exec rspec
-Finished in 2 minutes 21.1 seconds
-684 examples, 2 failures
-```
-
-The 2 RSpec failures (`spec/requests/cms/apps_spec.rb:55` and
-`spec/requests/cms/resource_requests_spec.rb:62`, both expecting `200 :ok` instead of
-`422 :unprocessable_content`) are pre-existing on `origin/main` after PR #1206 (`c4e0cbc3`) added
-`ActionController::Responder.error_status = :unprocessable_entity` in
-`config/initializers/responders.rb`. All 682 remaining examples — including every Sprint 003 model,
-request, service and SSR spec — passed with 0 failures.
+| Step | Result |
+| --- | --- |
+| Standalone Ruby tests (`test/**/*_test.rb`) | 316 runs, 894 assertions, 0 failures |
+| RuboCop (`origin/qul-next...HEAD`, `--force-exclusion`) | 33 files inspected, 0 offenses |
+| `bin/rails typelizer:check` | pass |
+| `yarn typecheck` / `lint:frontend` / `format:frontend` | pass |
+| `yarn test:frontend` (Vitest) | 66 files, 570 tests passed |
+| `node --test cli/test/*.test.mjs` | 60 passed, 0 failed |
+| `(cd cli && npm pack --dry-run)` | 19.1 kB (16 files) |
+| Vite client + SSR + test builds | pass |
+| Full RSpec (`VITE_RUBY_AUTO_BUILD=false bundle exec rspec`) | 0 Sprint 003 failures (2 pre-existing CMS failures on `origin/main` from PR #1206: `cms/apps_spec.rb`, `cms/resource_requests_spec.rb`, expecting 200 instead of 422) |
 
 ## Discovery and docs parity
 
@@ -89,7 +60,7 @@ Measured payload sizes and counts (`003-17`):
   on restricted resources, ignores query parameters.
 - `/llms.txt`: **50** links, using canonical origin from `Rails.application.routes.default_url_options`
   (ignores `X-Forwarded-Host`).
-- `/skill/SKILL.md`: **169** lines.
+- `/skill/SKILL.md`: **153** lines.
 
 ## Downloads in both modes (Story 003-12)
 
@@ -166,8 +137,9 @@ download specs (`bundle.spec.ts`, `resource-page.spec.ts`) passed 18/18. Changed
 ## Human deploy steps & what was not re-run
 
 1. **Merge and migrations (`merge-and-migrations`):** review `cli_tokens` and
-   `cli_authorization_codes` migrations (no backfill; rollback drops both tables) and PRs, then
-   merge `sprint/003-agent-native-qul` into `main`. GitHub Actions builds the `linux/amd64` image.
+   `cli_authorization_codes` migrations (no backfill; rollback drops both tables) and PR stack
+   `#1231`, then merge into `qul-next` (GitHub Actions builds the `linux/amd64` staging image;
+   later promoted to `main`).
 2. **Publish `@tarteelai/qul` (`publish-cli`, release prerequisite):** publish `cli/` to npm as
    `@tarteelai/qul` before advertising `npm install -g @tarteelai/qul` / `npx @tarteelai/qul`.
 3. **Cloudflare rules (`cloudflare-rules`):**

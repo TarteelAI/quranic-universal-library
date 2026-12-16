@@ -340,20 +340,17 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   of requests: a repeated request or a script counts every time. HEAD requests count nothing, and
   `robots.txt` and `X-Robots-Tag: noindex` keep well-behaved crawlers out.
   `DownloadableFile#total_download_count` is the combined total popular sorting reads.
-- **The qul CLI** sends `Authorization: Bearer <token>` (a `CliToken`) and is that token's user in
-  both modes: its downloads count as the user's. The session is never read for it, and a token
-  that is unknown, expired or revoked is a 401 with `WWW-Authenticate: Bearer`, never an anonymous
-  download. A CLI request (a Bearer token, the `X-QUL-Client` header or `Accept:
-  application/json`) gets its 401 (`sign_in_required`, `invalid_token`), 403 (`restricted`) and
-  429 (`slow_down`) as JSON; a browser gets the sign-in redirect and plain text.
-- **File version headers.** The redirect carries the blob's `X-QUL-File-MD5`, `-Byte-Size` and
-  `-Updated-At`. The manifest is cached at the edge and the redirect is not, so the CLI checks the
-  file against these headers, not the manifest. A file's version is its Active Storage blob (MD5,
-  size, `created_at`): no version column, no exporter change (DECISIONS.md).
-- **Rate limits.** Downloads are limited per IP (`QUL_DOWNLOAD_RATE_LIMIT` a minute, 60 by
-  default) with Rails `rate_limit`, stored by `RateLimits::STORE`: `Rails.cache` (Memcached) in
-  production, a memory store elsewhere, because development and test use `null_store` and would
-  never limit. The same store limits `/cli/authorize` and `/api/cli/token`.
+- **The qul CLI** sends `Authorization: Bearer <token>` (`CliToken`) and acts as that user in both
+  modes without reading the session. Unknown, expired or revoked tokens always return 401 with
+  `WWW-Authenticate: Bearer` (never falling back to anonymous). CLI/JSON requests (`Bearer`,
+  `X-QUL-Client`, or `Accept: application/json`) get JSON errors; browsers get redirects or plain
+  text.
+- **File version headers.** Redirects emit `X-QUL-File-MD5`, `-Byte-Size` and `-Updated-At` from
+  the Active Storage blob so the CLI can reconcile a cached edge manifest against a live file
+  without a version column or exporter change (`DECISIONS.md`).
+- **Rate limits.** `Catalog::DownloadsController`, `/cli/authorize` and `/api/cli/token` use Rails
+  `rate_limit` backed by `RateLimits::STORE` (`Rails.cache`/Memcached in production, `MemoryStore`
+  in dev/test where `Rails.cache` is `null_store`).
 
 ### Conventions for a new page (example: `/resources/:type`)
 
@@ -485,55 +482,30 @@ dev server as `localhost:3036`, which Vite's host check accepts.
 
 ## Agent-native surface and the qul CLI
 
-Sprint 003 (DECISIONS.md): coding agents find, download and update QUL datasets to self-host;
-there is no live ayah API or MCP server. Every route below works whatever `QUL_PAGE_GROUPS`
-says: they sit in their own block of `config/routes.rb`, above the page-group constraints.
+Sprint 003 (`DECISIONS.md`): coding agents find, download and update QUL datasets to self-host;
+there is no live ayah API or MCP server. All routes live in their own block of `config/routes.rb`
+above the `QUL_PAGE_GROUPS` constraints so they stay on regardless of page groups (see
+`config/agent/SKILL.md` for the full public endpoint list).
 
-| Path | Controller | What |
-| --- | --- | --- |
-| `/llms.txt`, `/skill/SKILL.md` | `Content::AgentController` | the agent index and the [agent skill](GLOSSARY.md) (`config/agent/SKILL.md`) |
-| `/docs/:key.md`; `/docs/:key` with `Accept: text/markdown` | `Content::DocsMarkdownController` | a docs page's Markdown source |
-| `/api/catalog/index.json`, `/api/catalog/resources/:type/:slug.json`, `/api/catalog/kits.json`, `/api/catalog/setup.json`, `/api/catalog/manifest.json` | `Api::CatalogController` (`Catalog::PublicApi`) | the [catalog index](GLOSSARY.md), one resource, the kits, the guided setup's vocabulary, the [download manifest](GLOSSARY.md) |
-| `/cli/authorize` (GET, POST) | `Cli::AuthorizationsController` | the CLI sign-in's consent page (Inertia, `pages/cli`) |
-| `/api/cli/token` (POST, DELETE), `/api/cli/me` | `Api::Cli::TokensController` | code-for-token exchange, revocation, who a token is |
-
-- **Edge-cached answers** (`EdgeCachedController`, like `Catalog::PreviewsController`): the same
-  for every visitor, `public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400`
-  (`/api/catalog/manifest.json` uses `s-maxage=300` and includes each resource's `licence`), an
-  ETag and `Access-Control-Allow-Origin: *`; no session, no cookie, no Warden, no PaperTrail
-  user. Anything added there must not read the visitor. `/llms.txt` derives its canonical origin
-  from `Rails.application.routes.default_url_options` (never `request.base_url`), so a forged
-  `X-Forwarded-Host` cannot poison the 24h edge cache. Negotiated `/docs/:key` (`Accept:
-  text/markdown`) stays `private` with `Vary: Accept` so shared caches never serve Markdown to
-  browsers. The catalog ETag (`Catalog::PublicApi.freshness`) digests the derived-field
-  fingerprint, published files' blobs, published changelog, `ResourcePermission`,
-  `ResourceLicence`, and the build — never download counters. No catalog answer reads its query
-  string (no `?slugs=`): one cache key each.
-- A restricted resource is listed with `restricted: true` and no download URL.
-- `/docs/:key` keeps its other answers: HTML is the new page, and an XHR or `Accept: */*` request
-  gets the old fragment the help dialogs load.
-- Agent files go under `config/agent/`: the root `/docs/` is gitignored.
-- **CLI sign-in** (RFC 8252 style, see `DECISIONS.md` for schema & rate-limit details). `qul auth
-  login` opens `/cli/authorize` with a PKCE `S256` challenge, `state` and a loopback-only
-  `redirect_uri` (`http://127.0.0.1:<port>/callback` or `http://localhost:<port>/callback`,
-  `allow_other_host`). `--manual` (`mode=manual`) shows the code on the page. `POST
-  /api/cli/token` trades the single-use code + verifier for a [CLI token](GLOSSARY.md) (SHA-256
-  digests only, CMS database). `rate_limit` protects `/cli/authorize` and `/api/cli/token`
-  (`RateLimits::STORE`). Tokens are listed and confirmed-revoked on `/profile/edit` (`account`
-  group). Nothing enqueues a job or sends mail; `ApiClient` (`/api/v1`) is untouched.
-- **`cli/`** is the `@tarteelai/qul` CLI: a Node 24 ESM package with no dependencies, outside the
-  root `package.json` and out of the image (`.dockerignore`). `node --test cli/test/*.test.mjs`
-  tests it against a fake catalog (in `bin/gate` and `qul-next.yml`). Run it as `npx @tarteelai/qul`
-  or `node cli/bin/qul.mjs`; `QUL_BASE_URL` points it at another server (https, or http for
-  loopback `localhost`, `127.0.0.0/8`, `[::1]` only), `QUL_TOKEN` gives a token without signing in,
-  `QUL_CONFIG_DIR` moves `credentials.json`, `QUL_NO_OPEN=1` prints the sign-in URL instead of
-  opening a browser. It follows a download's redirect itself, reading `X-QUL-File-*` headers and
-  dropping `Authorization` before leaving the QUL origin.
-- **Cloudflare edge caching & rate limits (human deploy step):** cache `/llms.txt`,
-  `/skill/SKILL.md`, `/docs/*.md` and `/api/catalog/*` (respect origin TTLs, exclude query string
-  on `/api/catalog/*`; never cache extensionless `/docs/*`, `/api/cli/*`, `/cli/authorize` or
-  download URLs), and pair origin `rate_limit` with higher per-IP edge rate limits. See
-  `sprints/003-agent-native-qul/VALIDATION.md` for the deploy checklist.
+- **Edge-cached answers** (`EdgeCachedController`): cookie-free, session-free, CORS `*`, no Warden
+  or PaperTrail user — never read visitor state there. `/llms.txt` derives its canonical origin
+  from `Rails.application.routes.default_url_options` (never `request.base_url`) to prevent
+  `X-Forwarded-Host` cache poisoning. Negotiated `/docs/:key` (`Accept: text/markdown`) stays
+  `private` with `Vary: Accept` so shared caches never serve Markdown to browsers. Catalog ETags
+  (`Catalog::PublicApi.freshness`) never include download counters, and no catalog endpoint varies
+  on query strings. Never edge-cache extensionless `/docs/*`, `/api/cli/*`, `/cli/authorize` or
+  download URLs (Cloudflare deploy checklist: `sprints/003-agent-native-qul/VALIDATION.md`).
+- **Docs & restricted resources:** restricted resources are listed with `restricted: true` and no
+  download URL. `/docs/:key` preserves HTML Inertia pages and XHR/`*/*` help-dialog fragments.
+  Tracked agent files live under `config/agent/` (root `/docs/` is gitignored).
+- **CLI sign-in:** RFC 8252 PKCE `S256` loopback flow (`--manual` fallback) backed by CMS DB
+  tables (`DECISIONS.md`), with token revocation on `/profile/edit`. Enqueues zero jobs/mail;
+  `ApiClient` (`/api/v1`) is untouched.
+- **`cli/` (`@tarteelai/qul`):** standalone zero-dependency Node 24 ESM package outside root
+  `package.json` and excluded from the Docker image (`.dockerignore`); tested via
+  `node --test cli/test/*.test.mjs` (`bin/gate`, `qul-next.yml`). Follows download redirects
+  manually to read `X-QUL-File-*` headers and strip `Authorization` off-origin (see `cli/README.md`
+  for CLI flags and env vars).
 
 ## Browser tests
 

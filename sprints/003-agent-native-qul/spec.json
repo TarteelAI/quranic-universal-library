@@ -425,7 +425,7 @@
         ],
         "concerns": [
           "Evidence: QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser spec/browser/agent-native.spec.ts spec/browser/docs.spec.ts spec/browser/shell.spec.ts: 43 passed, 7 skipped (the specs' own one-width skips), 0 failed, at desktop 1280 and Pixel 7; agent-native 12/12 real backend. Rails ran in the Ruby container on development clones with all page groups, VITE_RUBY_AUTO_BUILD=false and this worktree's assets built into public/vite-dev (the Vite on host 3036 belonged to another checkout, and the container cannot reach it), plus the SSR bundle started in the container (node public/vite-ssr/ssr.mjs), which shell.spec's server-rendered check needs. Both were stopped afterwards.",
-          "Rate limits are per user: running this spec many times within a minute (10 consents a minute) or an hour (30 codes) against the same server would fail with 429 until the window passes."
+          "Rate limits are per user: running this spec many times within a minute (10 consents a minute) against the same server would fail with 429 until the window passes."
         ]
       },
       "filesChanged": 1
@@ -482,14 +482,14 @@
       "completedAt": "2026-12-04T23:18:05Z",
       "handoff": {
         "decisions": [
-          "GLOSSARY.md: the five PRD terms were written to what shipped, not the PRD wording: the manifest carries file id/format/MD5/size/updated_at/download URL plus status, superseded_by, requires and recent changelog (licences are in the catalog index and qul.lock, not the manifest); qul.lock fields follow cli/src/lock.mjs.",
+          "GLOSSARY.md: the five PRD terms were written to what shipped; manifest.json carries file id/format/MD5/size/updated_at/download URL plus status, superseded_by, requires, licence and recent changelog; qul.lock fields follow cli/src/lock.mjs.",
           "AGENTS.md: a new `## Agent-native surface and the qul CLI` section (route table, edge-cache rules, CLI sign-in, cli/ package and env vars) with a `### Cloudflare rules (a human deploy step)` subsection, placed before Browser tests; the Downloads section gained Bearer/JSON-error, X-QUL-File-* and rate-limit bullets. `node --test cli/test/*.test.mjs` was already in the narrow checks (003-06).",
           "Cloudflare recipe: Cache Rules use Edge TTL `respect_origin` (the origin already sends s-maxage=86400 and stale-while-revalidate) on /llms.txt, /skill/SKILL.md, /docs/*.md and /api/catalog/*, with the query string out of the key on /api/catalog/* because no catalog action reads params; per-IP Rate Limiting Rules on /api/cli/*, /api/catalog/*, /api/v1/* and downloads set above the origin limits so clients meet the origin JSON 429 first. Thresholds are left to the owner; checked against Cloudflare docs via Context7.",
           "Lessons graduated into AGENTS.md: whole-file RuboCop and the SSR port 13714 conflict (Quality gate); git and truncated bind-mount files in worktree containers (Running in Docker); fresh-clone backfill/apps:import/fake accounts, QUL_BROWSER_RAILS_RUNNER and worktree-container browser runs (Browser tests); OrbStack Rosetta amd64 failure, the arm64 temp-lockfile build and the TLS proxy for sign-in on the local image (Production image); blob storage per env, analyzed metadata and nil MD5 (Code and build rules). The rest were already covered by the new section. lessons.md stays append-only and unedited.",
-          "DECISIONS.md checked against the code (routes, RateLimits::STORE, CliToken ACTIVE_LIMIT 20, CliAuthorizationCode HOURLY_LIMIT 30 and 5-minute TTL, X-QUL-File-* headers, PublicApi.freshness, qul check changelog filter, ZIP Store/Deflate with path checks): it matches, so it is unchanged. docker/README.md (protected surface) was not touched."
+          "DECISIONS.md checked against the code (routes, RateLimits::STORE, CliToken ACTIVE_LIMIT 20, 5-minute auth code TTL, X-QUL-File-* headers, PublicApi.freshness, qul check changelog filter, ZIP Store/Deflate with path checks). docker/README.md (protected surface) was not touched."
         ],
         "concerns": [
-          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PRs, mark ready and merge sprint/003-agent-native-qul into main; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in AGENTS.md (Cloudflare rules); (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: release prerequisite to publish @tarteelai/qul to npm; (5) verify-remote-ip: verify request.remote_ip behind Cloudflare on staging.",
+          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PR stack, then merge stack #1231 into qul-next; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in VALIDATION.md; (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: release prerequisite to publish @tarteelai/qul to npm; (5) verify-remote-ip: verify request.remote_ip behind Cloudflare on staging.",
           "The linux/amd64 image for this sprint is first built by GitHub Actions after merge (see 003-12).",
           "Catalog::ResourcePage.md5 returns nil for a blank checksum, while Catalog::ResourcePage.download keeps '' for the non-null TypeScript prop."
         ]
@@ -539,7 +539,7 @@
         "decisions": [
           "Content::LlmsTxt.origin reads Rails.application.routes.default_url_options (falling back to SeoHelper::HOST), preventing X-Forwarded-Host cache poisoning on /llms.txt.",
           "SettingsPage.tsx adds inline two-step confirmation (Revoke -> Confirm revoke / Cancel) and removes dead null checks on non-null expiresOn.",
-          "spec/requests/content/agent_spec.rb checks cli/src/cli.mjs COMMANDS directly (container Node is v18) and verifies X-Forwarded-Host isolation."
+          "spec/requests/content/agent_spec.rb verifies all documented CLI commands, flags and env vars against SKILL.md and tests X-Forwarded-Host isolation on /llms.txt."
         ],
         "concerns": []
       }

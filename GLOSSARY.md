@@ -49,14 +49,13 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 - **Catalog index**: the public, edge-cached JSON list of every published resource at
   `/api/catalog/index.json` (shape defined in `Catalog::PublicApi`).
 - **Download manifest**: the public, edge-cached JSON of every published resource and its files at
-  `/api/catalog/manifest.json`, keyed by resource slug (`Catalog::PublicApi`; 5-minute edge TTL).
+  `/api/catalog/manifest.json`, keyed by resource slug (`Catalog::PublicApi`).
 - **Lockfile (`qul.lock`)**: the deterministic JSON file the `qul` CLI writes in a developer's
-  project (`version: 1`, schema validated in `cli/src/lock.mjs`). `qul install` restores the listed
-  files, `qul check` compares the lock with QUL and `qul update` moves it forward.
-- **CLI token**: a user's revocable Bearer token for the `qul` CLI or a script (`CliToken`, CMS
-  database, stored as a SHA-256 digest). It is issued by the `/cli/authorize` sign-in, with a
-  localhost callback or a code pasted by hand (`--manual`), lasts a year and is revoked by
-  `qul auth logout` or on `/profile/edit`.
+  project (schema validated in `cli/src/lock.mjs`). `qul install` restores the listed files,
+  `qul check` compares the lock with QUL and `qul update` moves it forward.
+- **CLI token**: a user's expiring, revocable Bearer token for the `qul` CLI or a script
+  (`CliToken`, CMS database, stored as a SHA-256 digest), issued by `/cli/authorize` (localhost
+  callback or `--manual`) and revoked by `qul auth logout` or on `/profile/edit`.
 - **Agent skill (`SKILL.md`)**: the instructions QUL publishes for coding agents at
   `/skill/SKILL.md` (source `config/agent/SKILL.md`): look at the project, choose resources from
   the catalog JSON, download them with the `qul` CLI (signed in or not, by download mode), keep

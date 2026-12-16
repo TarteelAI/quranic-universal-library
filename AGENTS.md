@@ -234,6 +234,11 @@ and the account settings `/profile/edit`. Its two forms send `PATCH /profile`, w
 rule: a new email or password needs the current password. The "about me" text is plain text there;
 text the old editor saved as HTML is shown as prose and becomes plain text when the user saves it.
 The header's account menu links to both pages whatever the group (`nav.profile`, `nav.settings`).
+The settings page, old and new, ends with Delete account (`DELETE /profile`, `Account::Deletion`): the
+user types the account's email again, and the account, its downloads and its edit access go (the
+download counts move to `anonymous_download_count`, so totals stay); requests and apps it sent stay
+without an author. Staff (admins, moderators, the super admin) cannot delete their own account there.
+Devise's `DELETE /users` deletes nothing and redirects to the settings.
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 

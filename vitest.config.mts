@@ -9,7 +9,7 @@ export default defineConfig({
     alias: { '@/': new URL('./app/frontend/', import.meta.url).pathname },
   },
   test: {
-    include: ['app/frontend/**/*.test.{ts,tsx}'],
+    include: ['app/frontend/**/*.test.{ts,tsx}', 'app/javascript/**/*.test.js'],
     environment: 'jsdom',
     setupFiles: ['app/frontend/test/setup.ts'],
   },

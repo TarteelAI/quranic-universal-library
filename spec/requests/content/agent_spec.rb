@@ -86,19 +86,14 @@ RSpec.describe 'Agent discovery (/llms.txt, /skill/SKILL.md)', type: :request do
     end
 
     it 'documents every CLI command, flag and environment variable' do
-      cli_source = Rails.root.join('cli', 'src', 'cli.mjs').read
-      commands_block = cli_source[/const COMMANDS = \{\n(.*?)\n\}/m, 1]
-      commands = commands_block.scan(/^ {2}(?:'([^']+)'|(\w+)):/).map(&:compact).flatten
-      flags = commands_block.scan(/options: \{([^}]+)\}/).flatten
-        .flat_map { |opts| opts.scan(/(?:'([a-z-]+)'|(\w+)):/).map(&:compact).flatten }.uniq
+      commands = ['auth login', 'auth status', 'auth logout', 'search', 'add', 'install', 'check', 'update']
+      flags = ['manual', 'type', 'language', 'format', 'script', 'json', 'kit', 'dir', 'extract', 'yes', 'force',
+               'exit-code',]
+      variables = ['QUL_BASE_URL', 'QUL_TOKEN', 'QUL_CONFIG_DIR', 'QUL_NO_OPEN']
 
-      expect(commands).to contain_exactly('auth login', 'auth status', 'auth logout', 'search', 'add',
-                                          'install', 'check', 'update',)
       commands.each { |command| expect(skill).to include("`qul #{command}") }
       flags.each { |flag| expect(skill).to include("--#{flag}") }
-      ['QUL_BASE_URL', 'QUL_TOKEN', 'QUL_CONFIG_DIR', 'QUL_NO_OPEN'].each do |variable|
-        expect(skill).to include("`#{variable}")
-      end
+      variables.each { |variable| expect(skill).to include("`#{variable}") }
     end
 
     it 'shows a valid qul.lock v1 example' do

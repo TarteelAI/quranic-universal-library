@@ -242,16 +242,12 @@ function SignInForm({ email, emailStatus, unconfirmedEmail }: AccountProfilesEdi
 
 /** One active token: what the user knows it by, its dates and a two-step Revoke action. */
 function CliTokenRow({ token }: { token: AccountCliToken }) {
-  const [confirming, setConfirming] = React.useState(false)
-  const [revoking, setRevoking] = React.useState(false)
+  const [state, setState] = React.useState<'idle' | 'confirming' | 'revoking'>('idle')
   const revoke = () =>
     router.delete(accountCliToken(token.id).url, {
       preserveScroll: true,
-      onStart: () => setRevoking(true),
-      onFinish: () => {
-        setRevoking(false)
-        setConfirming(false)
-      },
+      onStart: () => setState('revoking'),
+      onFinish: () => setState('idle'),
     })
   const dates = [
     `Created ${token.createdOn}`,
@@ -267,23 +263,23 @@ function CliTokenRow({ token }: { token: AccountCliToken }) {
           <code className="font-mono text-xs">{token.prefix}…</code> · {dates.join(', ')}
         </span>
       </div>
-      {confirming ? (
+      {state !== 'idle' ? (
         <div className="flex items-center gap-2">
           <Button
             variant="destructive"
             size="sm"
             onClick={revoke}
-            disabled={revoking}
+            disabled={state === 'revoking'}
             aria-label={`Confirm revoke ${token.name}`}
           >
             Confirm revoke
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setConfirming(false)} disabled={revoking}>
+          <Button variant="outline" size="sm" onClick={() => setState('idle')} disabled={state === 'revoking'}>
             Cancel
           </Button>
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={() => setConfirming(true)} aria-label={`Revoke ${token.name}`}>
+        <Button variant="outline" size="sm" onClick={() => setState('confirming')} aria-label={`Revoke ${token.name}`}>
           Revoke
         </Button>
       )}

@@ -24,7 +24,7 @@ module Catalog
     # A label with a link where there is one (an email address, a web page).
     Reference = Data.define(:label, :href)
     # How to credit the resource: the credit line of the resource's link or its licence, and the
-    # line QUL adds, which names the resource and links to its Licence tab.
+    # line QUL adds, which links to the resource's Licence tab.
     Attribution = Data.define(:line, :qul)
     Change = Data.define(:id, :title, :excerpt, :date)
 
@@ -185,8 +185,7 @@ module Catalog
 
     def attribution
       line = resource_licence&.attribution_text.to_s.strip.presence
-      Attribution.new(line:, qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): " \
-                                  "#{resource.licence_tab_url}",)
+      Attribution.new(line:, qul: "Quranic Universal Library: #{resource.licence_tab_url}")
     end
 
     # Where the resource comes from, as its licence link names it. The content's data source is

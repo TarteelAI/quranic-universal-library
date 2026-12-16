@@ -109,7 +109,9 @@ async function fetchDownload(ctx, { path, label, auth, expected, acceptLive }) {
       continue
     }
     if (response.ok) return { response, live }
-    throw await downloadError(ctx, response, label, auth)
+    const error = await downloadError(ctx, response, label, auth)
+    await response.body?.cancel().catch(() => {})
+    throw error
   }
   throw new CliError(`Too many redirects downloading ${label}.`)
 }

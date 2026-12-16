@@ -8,7 +8,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Label, Textarea } from '@/components/ui/input'
-import { accountCliToken, profile } from '@/routes'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/overlays'
+import { accountCliToken, accountProfiles, profile } from '@/routes'
 import type { AccountCliToken, AccountProfilesEdit } from '@/types/serializers'
 
 /** A labelled field with its hint and its errors, which the control names as its description. */
@@ -307,9 +317,80 @@ function CliTokens({ tokens }: { tokens: AccountCliToken[] }) {
   )
 }
 
-// /profile/edit: the account settings, as two forms that save on their own, and the CLI tokens.
-// The profile form changes the name and the "about me" text; the other changes what the user signs
-// in with.
+// DELETE /profile removes the account once the email typed here matches it. The server checks
+// the email again; on success it signs the user out and leaves with a full visit to the home page.
+function DeleteAccount({ email }: AccountProfilesEdit) {
+  const [open, setOpen] = React.useState(false)
+  const form = useForm({ email_confirmation: '' })
+  const { data, errors } = form
+  const matches = data.email_confirmation.trim().toLowerCase() === email.toLowerCase()
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    form.delete(accountProfiles.destroy().url, { preserveScroll: true })
+  }
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    if (!next) {
+      form.reset()
+      form.clearErrors()
+    }
+  }
+
+  return (
+    <Card className="border-destructive/40">
+      <CardHeader>
+        <CardTitle>Delete account</CardTitle>
+        <CardDescription>
+          Removes your account, your download history and your edit access, and signs you out. This cannot be undone.
+        </CardDescription>
+      </CardHeader>
+      <CardFooter>
+        <Dialog open={open} onOpenChange={changeOpen}>
+          <DialogTrigger asChild>
+            <Button variant="destructive">Delete account</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <form onSubmit={submit} className="flex flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle>Delete your QUL account?</DialogTitle>
+                <DialogDescription>
+                  Your account, your download history and your edit access are removed and you are signed out. Resource
+                  requests you sent stay, without your name. This cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <Field id="settings-delete-email" label={`Type ${email} to confirm`} errors={errors.email_confirmation}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type="email"
+                    required
+                    autoComplete="off"
+                    value={data.email_confirmation}
+                    onChange={(event) => form.setData('email_confirmation', event.target.value)}
+                  />
+                )}
+              </Field>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button type="button" variant="outline">
+                    Cancel
+                  </Button>
+                </DialogClose>
+                <Button type="submit" variant="destructive" disabled={form.processing || !matches}>
+                  Delete my account
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </CardFooter>
+    </Card>
+  )
+}
+
+// /profile/edit: the account settings, as two forms that save on their own, the CLI tokens, and
+// (for non-staff users) account deletion. The profile form changes the name and the "about me"
+// text; the other changes what the user signs in with.
 export default function SettingsPage(props: AccountProfilesEdit) {
   const { nav } = usePage().props
 
@@ -325,6 +406,7 @@ export default function SettingsPage(props: AccountProfilesEdit) {
           <ProfileForm {...props} />
           <SignInForm {...props} />
           <CliTokens tokens={props.cliTokens} />
+          {props.canDelete && <DeleteAccount {...props} />}
         </div>
       </Container>
     </SiteShell>

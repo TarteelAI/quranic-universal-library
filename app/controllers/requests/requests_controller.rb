@@ -22,9 +22,11 @@ module Requests
     end
 
     # The source files come as multipart `request[source_files][]`; the model checks their bytes.
+    # A request waits for review in the CMS before it is listed, unless sent by an editor who can review it.
     def create
       fields = request_params
-      resource_request = ResourceRequest.new(fields.except(:source_files).merge(user: current_user))
+      resource_request = ResourceRequest.new(fields.except(:source_files))
+      resource_request.assign_attributes(user: current_user, reviewed: can?(:update, ResourceRequest))
       resource_request.source_uploads = fields[:source_files]
 
       if resource_request.save(context: :submission)

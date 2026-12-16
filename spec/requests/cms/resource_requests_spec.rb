@@ -3,8 +3,9 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Resource requests in the CMS (/cms/resource_requests, app/admin/resource_requests.rb): editors set
-# the status and hide requests. Only admins reach it, because a request names its author.
+# Resource requests in the CMS (/cms/resource_requests, app/admin/resource_requests.rb): editors
+# review new requests, set the status and hide requests. Only admins reach it, because a request
+# names its author.
 RSpec.describe 'Resource requests in the CMS (/cms/resource_requests)', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers
@@ -48,15 +49,44 @@ RSpec.describe 'Resource requests in the CMS (/cms/resource_requests)', type: :r
       expect(file.blob.service_name).to eq('test')
     end
 
-    it 'sets the status and hides a request' do
+    it 'sets the status and hides a request, and can improve its title and description' do
       get "/cms/resource_requests/#{resource_request.id}/edit"
       expect(response).to have_http_status(:ok)
 
       patch "/cms/resource_requests/#{resource_request.id}",
-            params: { resource_request: { status: 'planned', hidden: '1', title: 'Changed' } }
+            params: { resource_request: { status: 'planned', hidden: '1', title: 'Changed', description: 'Better.' } }
 
       expect(response).to redirect_to("/cms/resource_requests/#{resource_request.id}")
-      expect(resource_request.reload).to have_attributes(status: 'planned', hidden: true, title: 'Spec Tafsir')
+      expect(resource_request.reload).to have_attributes(status: 'planned', hidden: true, title: 'Changed',
+                                                         description: 'Better.',)
+    end
+
+    it 'lists the requests awaiting review and approves one from its page, which lists it publicly' do
+      ResourceRequest.create!(title: 'Spec listed', description: 'Reviewed.', resource_type: 'tafsir',
+                              reviewed: true,)
+
+      get '/cms/resource_requests', params: { scope: 'awaiting_review' }
+      expect(response.body).to include('Spec Tafsir')
+      expect(response.body).not_to include('Spec listed')
+      get "/cms/resource_requests/#{resource_request.id}"
+      expect(response.body).to include("/cms/resource_requests/#{resource_request.id}/approve")
+
+      put "/cms/resource_requests/#{resource_request.id}/approve"
+
+      expect(response).to redirect_to("/cms/resource_requests/#{resource_request.id}")
+      expect(resource_request.reload.reviewed).to be(true)
+      expect(ResourceRequest.visible).to include(resource_request)
+    end
+
+    it 'approves or hides several requests at once' do
+      other = ResourceRequest.create!(title: 'Spec other', description: 'Other.', resource_type: 'tafsir')
+
+      post '/cms/resource_requests/batch_action',
+           params: { batch_action: 'approve', collection_selection: [resource_request.id, other.id] }
+      expect([resource_request.reload.reviewed, other.reload.reviewed]).to eq([true, true])
+
+      post '/cms/resource_requests/batch_action', params: { batch_action: 'hide', collection_selection: [other.id] }
+      expect([resource_request.reload.hidden, other.reload.hidden]).to eq([false, true])
     end
 
     it 'refuses a status that is not in the list' do
@@ -79,8 +109,11 @@ RSpec.describe 'Resource requests in the CMS (/cms/resource_requests)', type: :r
       expect(response).to have_http_status(:redirect)
 
       patch "/cms/resource_requests/#{resource_request.id}",
-            params: { resource_request: { status: 'planned', hidden: '1' } }
-      expect(resource_request.reload).to have_attributes(status: 'open', hidden: false)
+            params: { resource_request: { status: 'planned', hidden: '1', reviewed: '1' } }
+      put "/cms/resource_requests/#{resource_request.id}/approve"
+      post '/cms/resource_requests/batch_action',
+           params: { batch_action: 'approve', collection_selection: [resource_request.id] }
+      expect(resource_request.reload).to have_attributes(status: 'open', hidden: false, reviewed: false)
     end
   end
 

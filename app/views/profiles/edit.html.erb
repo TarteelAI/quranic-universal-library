@@ -86,4 +86,19 @@
       <%= f.submit "Save changes", class: "btn btn-dark" %>
     </section>
   <% end %>
+
+  <% if Account::Deletion.allowed?(current_user) %>
+    <section class="bg-white border border-red-200 rounded-xl p-6 mb-6">
+      <h2 class="text-sm font-semibold uppercase tracking-wide text-red-700 mb-2">Delete account</h2>
+      <p class="text-sm text-gray-600 mb-4">
+        This removes your account, your download history and your edit access, and signs you out. It cannot be undone.
+        Resource requests you sent stay, without your name.
+      </p>
+      <%= form_with url: profile_path, method: :delete, data: { turbo_confirm: "Delete your QUL account? This cannot be undone." } do |f| %>
+        <%= f.label :email_confirmation, "Type your email to confirm", class: "block text-sm text-black mb-1" %>
+        <%= f.email_field :email_confirmation, required: true, autocomplete: "off", placeholder: current_user.email, class: "block w-full rounded-lg border-gray-300 focus:border-red-500 focus:ring-red-500 mb-4" %>
+        <%= f.submit "Delete my account", class: "btn bg-red-600 text-white hover:bg-red-700" %>
+      <% end %>
+    </section>
+  <% end %>
 </div>

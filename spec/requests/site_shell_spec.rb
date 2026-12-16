@@ -40,7 +40,7 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
     it 'sends the navigation once: on the first load, not on later Inertia visits that already have it' do
       get page_path
       expect(props[:nav].keys).to eq([:home, :menus, :search, :footer, :request, :profile, :settings,
-                                      :requestTypes, :docsSearch,])
+                                      :requestTypes,])
       expect(props[:nav][:request]).to include(href: SiteNav::REQUEST_URL, external: true)
       expect(inertia).to have_once_props(nav: { prop: 'nav' })
 
@@ -91,7 +91,7 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
       aside = props[:nav][:menus].last[:aside]
 
       expect(aside.pluck(:heading)).to eq(['Help improve the data', 'Community'])
-      expect(aside.first[:links].pluck(:href)).to eq([SiteNav::REQUEST_URL, '/change_logs'])
+      expect(aside.first[:links].pluck(:href)).to eq([SiteNav::REQUEST_URL, '/changelog'])
       expect(aside.last[:links].pluck(:label)).to eq(['Discord', 'GitHub'])
     end
 
@@ -101,15 +101,15 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
 
       expect(group[:links].pluck(:label, :href)).to eq([['Fix a translation', '/translations'],
                                                         ['All contribution tools', '/tools'],])
-      expect(group[:links].pluck(:inertia)).to all(be(false))
+      expect(group[:links].pluck(:inertia)).to eq([false, true])
     end
 
-    it 'marks only the catalog pages as Inertia visits' do
+    it 'marks only the catalog and content pages as Inertia visits' do
       get page_path
       links = all_links(props[:nav])
 
       inertia_hrefs = links.select { |link| link[:inertia] }.pluck(:href).uniq
-      expect(inertia_hrefs).to all(match(%r{\A/resources(/[a-z-]+)?\z}))
+      expect(inertia_hrefs).to all(match(%r{\A/((resources|docs)(/[a-z-]+)?|faq|credits|tools|changelog)\z}))
       expect(links.reject { |link| link[:inertia] }.pluck(:href)).to all(satisfy do |href|
                                                                            !href.start_with?('/resources')
                                                                          end)
@@ -147,8 +147,7 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
       all_links(nav).select { |link| link[:href].match?(content_path) }
     end
 
-    it 'are Inertia visits while the content group is on, and the changelog is the new one',
-       page_groups: ['content'] do
+    it 'are Inertia visits, and the changelog is the new one' do
       get page_path
       links = content_links
 
@@ -163,16 +162,6 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
       # Contributor tools, the translation tool and outside links stay plain links
       expect((all_links(props[:nav]) - links).reject { |link| link[:href].start_with?('/resources') })
         .to all(include(inertia: false))
-    end
-
-    it 'are plain links to the old pages while the content group is off', page_groups: [] do
-      get page_path
-      links = content_links
-
-      expect(links.pluck(:href)).to include('/docs', '/faq', '/credits', '/tools', '/change_logs')
-      expect(links.pluck(:href)).not_to include('/changelog')
-      expect(links.pluck(:inertia)).to all(be(false))
-      expect(props[:nav][:menus].pluck(:inertia)).to eq([true, false, false, false])
     end
   end
 
@@ -207,7 +196,7 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
     end
 
     it 'reloads in full on its next Inertia visit, which sends the new navigation',
-       page_groups: ['apps', 'start', 'content'] do
+       page_groups: ['apps', 'start'] do
       visit '/resources/tafsir', version_under('apps')
 
       expect(response).to have_http_status(:conflict)
@@ -215,13 +204,6 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
 
       get '/resources/tafsir'
       expect(props[:nav][:menus].pluck(:inertia)).to all(be(true))
-    end
-
-    it 'reloads in full when the visit lands on an old page because a group was turned off', page_groups: [] do
-      visit '/faq', version_under('content')
-
-      expect(response).to have_http_status(:conflict)
-      expect(response.headers['X-Inertia-Location']).to eq('http://localhost/faq')
     end
   end
 
@@ -252,7 +234,7 @@ RSpec.describe 'Site shell of the new pages (shared props, flash, theme)', type:
       end
     end
 
-    it 'is the GitHub issue form while the requests group is off', page_groups: ['content'] do
+    it 'is the GitHub issue form while the requests group is off', page_groups: [] do
       get page_path
       nav = props[:nav]
 

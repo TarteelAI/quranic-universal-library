@@ -28,7 +28,7 @@ RSpec.describe 'FAQ, credits and the tools overview (/faq, /credits, /tools)', t
     Nokogiri::HTML(response.body)
   end
 
-  describe 'with the content page group on', page_groups: ['content'] do
+  describe 'the new pages' do
     it 'renders the published FAQ items in order, server-rendered' do
       SsrServer.with_ssr { get '/faq' }
 
@@ -116,18 +116,6 @@ RSpec.describe 'FAQ, credits and the tools overview (/faq, /credits, /tools)', t
         expect(head.at('title').text).to eq("#{title} - QUL"), path
         expect(head.at('meta[name="description"]')['content']).to be_present, path
         expect(head.at('link[rel="canonical"]')['href']).to eq("https://qul.tarteel.ai#{path}"), path
-      end
-    end
-  end
-
-  describe 'with the content page group off', page_groups: [] do
-    it 'serves the old pages' do
-      ['/faq', '/credits', '/tools'].each do |path|
-        get path
-
-        expect(response).to have_http_status(:ok), path
-        expect(controller).to be_a(CommunityController), path
-        expect(response.body).not_to include('data-page='), path
       end
     end
   end

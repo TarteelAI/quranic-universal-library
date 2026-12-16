@@ -287,7 +287,7 @@ export default function ResourcePage(props: CatalogResourcesShow) {
 
           {formatGuide && (
             <TabsContent value="docs" className="pt-6">
-              <DocBody segments={formatGuide} visitLinks={shared.nav.docsSearch} />
+              <DocBody segments={formatGuide} />
             </TabsContent>
           )}
 

@@ -261,7 +261,6 @@ RSpec.describe 'Home page (/)', type: :request do
         expect(tool[:icon]).to be_present
         expect(tool[:description]).to be_present
       end
-      expect(inertia.props).to include(contentPages: false)
     end
 
     it 'shows the first eight published apps of the directory in the apps band, and no submission' do

@@ -17,7 +17,7 @@
     <strong><%= @change_log.title %></strong>
     <p style="margin-bottom: 12px;"><%= @change_log.excerpt %></p>
     <p style="margin-bottom: 0;">
-      <%= link_to 'View full change log', change_log_url(@change_log), style: 'color: #2563eb; font-weight: 600;' %>
+      <%= link_to 'View full change log', changelog_entry_page_url(@change_log), style: 'color: #2563eb; font-weight: 600;' %>
     </p>
   </div>
 <% end %>

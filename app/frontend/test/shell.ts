@@ -94,7 +94,6 @@ export const nav: SiteNav = {
     { external: true },
   ),
   requestTypes: [],
-  docsSearch: false,
 }
 
 // The navigation while the `requests` group is on: the request form is the in-app dialog.

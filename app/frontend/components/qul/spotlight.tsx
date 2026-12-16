@@ -156,7 +156,7 @@ function resourceItem(result: CatalogSpotlightResult, inertia: boolean): Item {
 // The parts of a link a result is made from: a menu's overview link has only the first three.
 type NavLinkLike = Pick<SiteNavLink, 'label' | 'href' | 'inertia'> & Partial<SiteNavLink>
 
-// A docs page is a new page while the docs search is on (SiteNav#docs_search).
+// A docs page is always a new page.
 function docsItem(hit: DocsHit): Item {
   return {
     id: `docs:${hit.key}`,
@@ -274,7 +274,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
   const query = input.trim()
   const popular = usePopularResources()
   const answer = useSpotlightSearch(query)
-  const { pages: docsIndex, failed: docsFailed } = useDocsIndex(nav.docsSearch && query !== '')
+  const { pages: docsIndex, failed: docsFailed } = useDocsIndex(query !== '')
   const navItems = React.useMemo(() => navSearchItems(nav), [nav])
   const listId = React.useId()
   const listRef = React.useRef<HTMLUListElement>(null)
@@ -316,12 +316,11 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
     listRef.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView?.({ block: 'nearest' })
   }, [current])
 
-  const searched = nav.docsSearch ? 'resources, docs, pages or tools' : 'resources, pages or tools'
   let status: string | null = null
   if (query && !answer) status = 'Searching…'
   else if (answer?.failed) status = 'Resources could not be loaded. Pages, tools and the full search still work.'
   else if (query && docsFailed) status = 'The docs could not be loaded. Resources, pages and tools still work.'
-  else if (query && items.length === 1) status = `No ${searched} match “${query}”.`
+  else if (query && items.length === 1) status = `No resources, docs, pages or tools match “${query}”.`
 
   const choose = (item: Item) => {
     onNavigate()
@@ -385,9 +384,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
           aria-activedescendant={items.length ? optionId(current) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder={
-            nav.docsSearch ? 'Search resources, docs, pages and tools…' : 'Search resources, pages and tools…'
-          }
+          placeholder="Search resources, docs, pages and tools…"
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
           value={input}
           onChange={(event) => {
@@ -452,7 +449,7 @@ export interface SpotlightProps {
 /**
  * Search from any new page: the header's search button, or ⌘K / Ctrl K. On open it shows the
  * most popular resources and quick links; as the user types, catalog results from /spotlight,
- * docs pages from the docs search index (while the docs pages are new pages), and the pages and
+ * docs pages from the docs search index, and the pages and
  * contribution tools of the site navigation. Enter opens the highlighted result, or the catalog
  * with every result. Closing returns focus to where it was.
  */
@@ -495,7 +492,7 @@ function Spotlight({ open, onOpenChange }: SpotlightProps) {
       >
         <DialogTitle className="sr-only">Search QUL</DialogTitle>
         <DialogDescription className="sr-only">
-          Type to search resources, pages and tools. Use the arrow keys to pick a result and Enter to open it.
+          Type to search resources, docs, pages and tools. Use the arrow keys to pick a result and Enter to open it.
         </DialogDescription>
         <SpotlightPanel shortcut={shortcut} onNavigate={close} />
       </DialogContent>

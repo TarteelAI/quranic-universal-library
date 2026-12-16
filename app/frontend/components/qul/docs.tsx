@@ -27,18 +27,9 @@ function visitDocsLink(event: MouseEvent<HTMLDivElement>) {
 }
 
 // A docs body (Content::DocPage): prose HTML the server sanitized, code blocks and runnable examples.
-// `visitLinks` is false where the docs pages may be old pages (a page outside the content group).
-export function DocBody({
-  segments,
-  visitLinks = true,
-  className,
-}: {
-  segments: ContentDocSegment[]
-  visitLinks?: boolean
-  className?: string
-}) {
+export function DocBody({ segments, className }: { segments: ContentDocSegment[]; className?: string }) {
   return (
-    <div className={cn('docs-prose', className)} onClick={visitLinks ? visitDocsLink : undefined}>
+    <div className={cn('docs-prose', className)} onClick={visitDocsLink}>
       {segments.map((segment, index) => {
         if (segment.kind === 'code') return <CodeBlock key={index} label={segment.label} code={segment.code ?? ''} />
         if (segment.kind === 'playground') return <Playground key={index} code={segment.code ?? ''} />

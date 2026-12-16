@@ -52,7 +52,7 @@ module Account
       {
         first_name: user.first_name.to_s, last_name: user.last_name.to_s, about: plain_about(user.about_me),
         email: user.email, member_since: user.created_at.strftime(DATE), email_status: status,
-        unconfirmed_email: user.unconfirmed_email.presence,
+        unconfirmed_email: user.unconfirmed_email.presence, can_delete: Deletion.allowed?(user),
       }
     end
 

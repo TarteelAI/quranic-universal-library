@@ -222,7 +222,7 @@ describe('catalog/ResourcePage', () => {
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByRole('heading', { name: 'Licence not yet confirmed' })).toBeDefined()
     // The credit line QUL adds is there without a licence too, with the source.
-    expect(within(panel).getByText(/via Quranic Universal Library/).textContent).toContain('?tab=licence')
+    expect(within(panel).getByText(/^Quranic Universal Library: /).textContent).toContain('?tab=licence')
     expect(within(panel).getByRole('link', { name: 'Quran.com' }).getAttribute('href')).toBe('https://quran.com')
   })
 

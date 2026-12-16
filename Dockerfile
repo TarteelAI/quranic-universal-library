@@ -10,8 +10,11 @@ CMD ["/sbin/my_init"]
 # checks for /etc/apt/sources.list.d/nodesource.list and skips its own Node installation
 # if present. Without this, phusion installs its default Node 22, whose npm is broken
 # (missing promise-retry).
+# Pinned: unpinned, this layer stays cached and a rebuild keeps whatever Node it first got.
+# Changing the version rebuilds it. Keep in step with .node-version.
+ARG NODE_VERSION=24.24.0
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
-    apt-get install -y --no-install-recommends nodejs && \
+    apt-get install -y --no-install-recommends nodejs=${NODE_VERSION}-1nodesource1 && \
     rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 

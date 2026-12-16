@@ -115,8 +115,9 @@ Rails.application.routes.draw do
     get '/profile', to: 'account/profiles#show', as: :account_profile, format: false
     get '/profile/edit', to: 'account/profiles#edit', as: :account_settings, format: false
     patch '/profile', to: 'account/profiles#update', format: false
+    delete '/profile', to: 'account/profiles#destroy', format: false
   end
-  resource :profile, only: [:show, :edit, :update]
+  resource :profile, only: [:show, :edit, :update, :destroy]
 
   authenticated :user, ->(user) { user.is_super_admin? || user.is_admin? } do
     require 'sidekiq/web'

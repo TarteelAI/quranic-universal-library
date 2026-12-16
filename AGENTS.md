@@ -64,7 +64,7 @@ The snapshot is two Postgres databases restored from a production backup (connec
 and restore steps are in the private sprint notes). Nothing runs against the snapshot itself:
 development and test each use their own clones, made with `CREATE DATABASE … TEMPLATE`.
 
-1. Ruby inside the Gemfile range (3.3.3 to 3.3.10; Docker uses 3.3.10), Node 24.19.0
+1. Ruby inside the Gemfile range (3.3.3 to 3.3.10; Docker uses 3.3.10), Node 24.24.0
    (`.node-version`), yarn classic.
 2. `bundle install`, then `yarn install` and `yarn build && yarn build:css` (the old pages need
    `app/assets/builds`).
@@ -221,9 +221,12 @@ with the name deciding only a .doc among OLE files, a .docx package holding `wor
 UTF-8 text, `ResourceRequest#source_uploads=`) and a source link. These minimums apply to new requests only
 (`on: :submission`). Source files are on the private default service, never on `qul_exports`. The
 public list is `Requests::ListQuery`: visible requests with vote counts and whether the current user
-voted, by votes or by date, one query a page, and no author, voter, source detail or file. Editors
-see the details and download the files, set the status and hide requests in the CMS
-(`/cms/resource_requests`, admins only).
+voted, by votes or by date, one query a page, and no author, voter, source detail or file. A new
+request is listed only once an editor has reviewed it (`reviewed`, apart from the status); until
+then only its sender sees it, on the list and the profile, marked "Awaiting review", and nobody can
+vote on it. A request an admin sends is reviewed when sent. Editors review requests (the "Awaiting
+review" scope, Approve, and the title and description in the form), see the details and download the
+files, set the status and hide requests in the CMS (`/cms/resource_requests`, admins only).
 `account` serves the signed-in user's own pages (`Account::ProfilesController`; off, the old profile
 pages answer): the profile `/profile`, whose tabs (`?tab=`) list the user's downloads, contributions,
 edit access and, with `requests` on, resource requests (`Account::Profile`, one tab's rows a visit),
@@ -231,6 +234,11 @@ and the account settings `/profile/edit`. Its two forms send `PATCH /profile`, w
 rule: a new email or password needs the current password. The "about me" text is plain text there;
 text the old editor saved as HTML is shown as prose and becomes plain text when the user saves it.
 The header's account menu links to both pages whatever the group (`nav.profile`, `nav.settings`).
+The settings page, old and new, ends with Delete account (`DELETE /profile`, `Account::Deletion`): the
+user types the account's email again, and the account, its downloads and its edit access go (the
+download counts move to `anonymous_download_count`, so totals stay); requests and apps it sent stay
+without an author. Staff (admins, moderators, the super admin) cannot delete their own account there.
+Devise's `DELETE /users` deletes nothing and redirects to the settings.
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 
@@ -240,9 +248,15 @@ groups, for every new page: the header's search button and ⌘K / Ctrl K open th
   pause and replaces the entry. Back restores the page from history and remounts it, so local
   state starts again from the props. With no sort and no query the results are ordered by
   category (taxonomy order, most downloaded first in each) and `groups` names the category runs
-  on the page; with either, they are one list. A type page with more than
-  `Catalog::TypesController::SEARCH_ABOVE` resources is searched the same way (`q`, `language`,
-  `page` in the query string, through `Catalog::SearchQuery`), 24 cards to a page.
+  on the page; with either, they are one list. A type page is searched the same way (`q`, `sort`,
+  `page` and the type's filters in the query string, through `Catalog::SearchQuery`) when it has
+  more than `Catalog::TypesController::SEARCH_ABOVE` resources (then 24 cards to a page) or a
+  filter that fits it: `Catalog::Taxonomy::TYPE_FILTERS` names them per type, and a filter shows
+  only when the type's resources have more than one value of it; one with six values or fewer over
+  the type (`choices`, whatever the search) shows them as pills that toggle on and off (no "All" pill
+  or visible label), a longer one as a dropdown. The
+  catalog filtered to one type shows those filters in its rail, each only while it splits the
+  current results (two or more values under the query and the other filters) or has a value chosen.
   `category=<key>` filters the catalog to one category (the home page's category cards link
   there). The home page's library has one card per category; a card with a sample
   (`Catalog::Samples`) loads its preview as an optional prop (`recitationPreview`, …) once it
@@ -265,8 +279,11 @@ within 200 px of the viewport (`components/previews/card-preview.tsx`), so its f
 and downloaded only then. The JSON is the detail page's provider (`Previews.for`) asked for the
 start of the Quran and cut by a card serializer (`Previews::Card*Resource`): a layout's page 1,
 a recitation's Al-Fatihah, ayah 1:2 of a script, translation, transliteration or tafsir (text cut
-to `Previews::Card::TEXT_LIMIT`), and a line in a font. A 404 or an unexpected kind removes the
-preview well and the card shows without it. The record types have no entry in
+to `Previews::Card::TEXT_LIMIT`), and a line in a font. The well is a skeleton of its final size
+until the preview and every font it draws in have loaded (`usePreviewFonts`), then shows it whole.
+Each font is added to the page once (`document.fonts`), however many cards draw in it. A 404, an
+empty or unexpected answer, or a font that fails leaves "No preview" with the type icon in a well
+of the same size. The home page's sample wells wait for their fonts the same way. The record types have no entry in
 `Previews::Card::KINDS`: their cards show the type icon beside the title instead. Each card
 names its own V4 colour palette (`paletteName` of `FontFaces`), so the cards of one page do not
 replace each other's palette rule.

@@ -9,6 +9,7 @@ function request(id: number, fields: Partial<RequestsListItem> = {}): RequestsLi
     language: null,
     status: 'open',
     statusLabel: 'Open',
+    reviewed: true,
     votes: 0,
     voted: false,
     date: '13 November 2026',

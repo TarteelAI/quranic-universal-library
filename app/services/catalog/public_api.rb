@@ -31,29 +31,30 @@ module Catalog
 
     # Every published resource, in id order.
     def index
-      { resources: published.map { |resource| entry(resource) } }
+      { resources: published.map { |record| entry(record) } }
     end
 
     # One published resource: its index entry with its files, links, licence, format doc and
     # changelog. A restricted resource's files have no download URL.
-    def resource(resource)
-      preload([resource])
-      page = page(resource)
-      entry(resource).merge(
-        restriction: page.restriction, licence: ResourcePage.licence(resource)&.to_h, files: files(page),
-        works_with: works_with(page), format_doc: format_doc(page.format_doc), guide_url: guide_url(resource),
-        page_url: routes.catalog_resource_path(type: resource.resource_type, slug: resource.to_param),
-        changelog: changes([resource]).fetch(resource.resource_content_id, []),
+    def resource(record)
+      preload([record])
+      page = page_for(record)
+      entry(record, page:).merge(
+        restriction: page.restriction, licence: ResourcePage.licence(record)&.to_h,
+        files: serialize_files(page), works_with: works_with(page), format_doc: format_doc(page.format_doc),
+        guide_url: guide_url(page),
+        page_url: routes.catalog_resource_path(type: record.resource_type, slug: record.to_param),
+        changelog: changelogs_for([record]).fetch(record.resource_content_id, []),
       )
     end
 
     # Starter kits with setup answers and published items (only resources with a slug).
     def kits
-      by_slug = @catalog.resources.select { |resource| resource.published && resource.slug.present? }.index_by(&:slug)
+      by_slug = @catalog.resources.select { |record| record.published && record.slug.present? }.index_by(&:slug)
       list = Kits.all.map do |kit|
         kit.to_h.slice(:key, :title, :tag, :blurb, :description).merge(
-          answers: answers(kit.setup_answers),
-          items: Kits.resolve(kit, by_slug).map { |entry| kit_item(entry) },
+          answers: serialize_answers(kit.setup_answers),
+          items: Kits.resolve(kit, by_slug).map { |item| kit_item(item) },
         )
       end
       { kits: list }
@@ -72,13 +73,12 @@ module Catalog
 
     # Published resources keyed by slug for CLI lockfile verification (deterministic, no timestamp).
     def manifest
-      changes = changes(published)
-      resources = published.to_h do |resource|
-        page = page(resource)
-        fields = entry(resource).slice(:type, :name, :status, :superseded_by, :restricted, :requires, :licence)
-        [resource.to_param, fields.merge(
-          files: files(page),
-          changelog: changes.fetch(resource.resource_content_id, []).first(RECENT_CHANGES),
+      changelogs = changelogs_for(published)
+      resources = published.to_h do |record|
+        page = page_for(record)
+        [record.to_param, base_fields(record, links_for(page)).merge(
+          files: serialize_files(page),
+          changelog: changelogs.fetch(record.resource_content_id, []).first(RECENT_CHANGES),
         ),]
       end
       { manifest_version: MANIFEST_VERSION, resources: }
@@ -98,29 +98,33 @@ module Catalog
       ).call
     end
 
-    def page(resource)
-      ResourcePage.new(resource, viewer: nil)
+    def page_for(record)
+      ResourcePage.new(record, viewer: nil)
     end
 
-    def entry(resource) # rubocop:disable Metrics/AbcSize -- one resource's fields, in order
-      page = page(resource)
-      language = resource.language || resource.resource_content&.language
-      links = links(page)
+    def base_fields(record, links)
       {
-        slug: resource.to_param, type: resource.resource_type, name: resource.catalog_name, summary: page.summary,
+        type: record.resource_type, name: record.catalog_name, status: record.status,
+        superseded_by: superseded_by(record), restricted: record.restrict_download?,
+        requires: links.fetch('requires', []), licence: ResourcePage.licence(record)&.name,
+      }
+    end
+
+    def entry(record, page: page_for(record))
+      language = record.language || record.resource_content&.language
+      links = links_for(page)
+      {
+        slug: record.to_param, **base_fields(record, links), summary: page.summary,
         languages: language ? [{ code: language.iso_code, name: language.name }] : [],
-        granularity: resource.cardinality_type, script_family: resource.script_family,
-        rendering: resource.rendering, status: resource.status, superseded_by: superseded_by(resource),
-        formats: Taxonomy.formats_of(page.published_files.map(&:file_type)),
-        requires: links.fetch('requires', []), pairs_with: links.fetch('pairs_with', []),
-        licence: ResourcePage.licence(resource)&.name, restricted: resource.restrict_download?,
-        updated_on: page.updated_on&.iso8601,
+        granularity: record.cardinality_type, script_family: record.script_family,
+        rendering: record.rendering, formats: Taxonomy.formats_of(page.published_files.map(&:file_type)),
+        pairs_with: links.fetch('pairs_with', []), updated_on: page.updated_on&.iso8601,
       }
     end
 
     # The slug of the resource that replaces this one, when that one is published.
-    def superseded_by(resource)
-      replacement = resource.superseded_by
+    def superseded_by(record)
+      replacement = record.superseded_by
       replacement.to_param if replacement&.published
     end
 
@@ -131,20 +135,20 @@ module Catalog
     end
 
     # Works-with group key => the slugs of its published resources.
-    def links(page)
+    def links_for(page)
       page.works_with.to_h { |group| [group.key, group.links.map { |link| link.resource.to_param }] }
     end
 
-    def ref(resource)
-      { slug: resource.to_param, type: resource.resource_type, name: resource.catalog_name }
+    def ref(record)
+      { slug: record.to_param, type: record.resource_type, name: record.catalog_name }
     end
 
-    def files(page)
+    def serialize_files(page)
       restricted = page.resource.restrict_download?
-      page.published_files.map { |file| file(page.resource, file, restricted) }
+      page.published_files.map { |file| serialize_file(page.resource, file, restricted) }
     end
 
-    def file(resource, file, restricted) # rubocop:disable Metrics/AbcSize -- one file's fields, in order
+    def serialize_file(record, file, restricted) # rubocop:disable Metrics/AbcSize -- one file's fields, in order
       blob = file.file.blob
       fields = {
         id: file.id, name: file.name, filename: blob.filename.to_s, format: Taxonomy.format_for(file.file_type),
@@ -153,13 +157,13 @@ module Catalog
       }
       return fields if restricted
 
-      fields.merge(download_url: routes.catalog_download_path(type: resource.resource_type, slug: resource.to_param,
+      fields.merge(download_url: routes.catalog_download_path(type: record.resource_type, slug: record.to_param,
                                                               file_id: file.id,))
     end
 
     # Published changelog entries of the resources' content rows, newest first: content row id =>
     # entries.
-    def changes(resources)
+    def changelogs_for(resources)
       ChangeLog.published.where(resource_content_id: resources.filter_map(&:resource_content_id)).latest
         .group_by(&:resource_content_id).transform_values do |entries|
         entries.map do |change|
@@ -176,21 +180,19 @@ module Catalog
         sample: sample && { label: sample.label, language: sample.language, code: sample.code }, }
     end
 
-    # The raw Markdown of the type's resource guide (/docs/:key.md), or nil.
-    def guide_url(resource)
-      key = Taxonomy::GUIDES[resource.resource_type]
-      "/docs/#{key}.md" if key
+    def guide_url(page)
+      "#{page.guide_path}.md" if page.guide_path
     end
 
-    def answers(answers)
-      { goal: answers.goals, platform: answers.platforms, feature: answers.needed_features,
-        script: answers.scripts, lang: answers.languages, }
+    def serialize_answers(setup_answers)
+      { goal: setup_answers.goals, platform: setup_answers.platforms, feature: setup_answers.needed_features,
+        script: setup_answers.scripts, lang: setup_answers.languages, }
     end
 
-    def kit_item(entry)
-      { need: entry.item.need, why: entry.item.why, resource: ref(entry.resource),
-        alternative: entry.alternative && ref(entry.alternative),
-        requires: links(page(entry.resource)).fetch('requires', []), }
+    def kit_item(item)
+      { need: item.item.need, why: item.item.why, resource: ref(item.resource),
+        alternative: item.alternative && ref(item.alternative),
+        requires: links_for(page_for(item.resource)).fetch('requires', []), }
     end
 
     def routes

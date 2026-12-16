@@ -18,7 +18,7 @@ export function pkce() {
 
 // Opens a URL in the desktop browser, unless QUL_NO_OPEN=1 or the CLI is not on a terminal
 // (CI, an agent, a pipe), where the printed URL is enough.
-export function browserOpener(env, stdout) {
+function browserOpener(env, stdout) {
   return (url) => {
     if (env.QUL_NO_OPEN === '1' || !stdout.isTTY) return
     const [command, args] = {
@@ -120,7 +120,7 @@ async function loopbackCode(ctx, params) {
     })
     const url = authorizeUrl(ctx, { ...params, redirect_uri: redirectUri, state })
     ctx.stderr.write(`Open this URL to sign in to QUL:\n\n  ${url}\n\nWaiting for the browser...\n`)
-    ctx.openUrl(url)
+    ;(ctx.openUrl ?? browserOpener(ctx.env, ctx.stdout))(url)
     return { code: await callback, redirectUri }
   } finally {
     clearTimeout(timer)

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 require 'clone_helper'
+require_relative '../../support/download_files'
 
 # CMS Cmd+K menu search: every ActiveAdmin page renders a header trigger button and
 # a Stimulus controller root that indexes the current user's authorized menu tree.
 RSpec.describe 'CMS menu search', type: :request do
+  include DownloadFiles
   include Devise::Test::IntegrationHelpers
 
   before { sign_in create_account(role: :admin) }

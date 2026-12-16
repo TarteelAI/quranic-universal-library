@@ -114,6 +114,31 @@ export type LicenceTabProps = {
   issueUrl: string
 }
 
+// The notice at the foot of every Licence tab: QUL collects these resources, their owners keep
+// the rights, and a rights holder can correct the licence through the issue form.
+function LicenceNotice({ issueUrl }: { issueUrl: string }) {
+  return (
+    <footer className="border-t pt-5 text-xs text-muted-foreground">
+      <p>
+        QUL collects, digitises, and makes Quranic resources accessible to the community. Many of these resources have
+        been collected from publicly available sources over the years.
+      </p>
+      <p>
+        All rights remain with their respective owners. Availability on QUL does not imply permission to redistribute,
+        modify, or use a resource commercially.
+      </p>
+      <p>
+        We make every effort to provide accurate licensing information. If you are a rights holder or have additional
+        information about a resource&apos;s licence, please{' '}
+        <a href={issueUrl} target="_blank" rel="noopener" className="underline underline-offset-2">
+          contact us
+        </a>{' '}
+        so we can update our records.
+      </p>
+    </footer>
+  )
+}
+
 // The Licence tab of a resource detail page: the full terms of its licence, how to credit it and
 // who owns it. Every part is left out when the licence has nothing for it. Without a licence it
 // says so, and gives the download restriction, the credit line and the source.
@@ -168,6 +193,7 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
         >
           {null}
         </Section>
+        <LicenceNotice issueUrl={issueUrl} />
       </div>
     )
   }
@@ -251,6 +277,7 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
       )}
 
       <Ownership facts={ownership} />
+      <LicenceNotice issueUrl={issueUrl} />
     </div>
   )
 }

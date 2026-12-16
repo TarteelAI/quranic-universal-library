@@ -224,7 +224,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
         )
         expect(props[:attribution]).to eq(
           line: 'Spec publisher',
-          qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): #{resource.licence_tab_url}",
+          qul: "Quranic Universal Library: #{resource.licence_tab_url}",
         )
         expect(props[:source]).to eq(label: 'https://example.test/src', href: 'https://example.test/src')
       end
@@ -245,8 +245,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
       it "prefers the resource's own credit line, and gives QUL's line alone without a licence" do
         get page_path(resource, 'tab=licence')
-        expect(props[:attribution]).to eq(line: nil, qul: "#{resource.catalog_name}, via Quranic Universal " \
-                                                          "Library (QUL): #{resource.licence_tab_url}",)
+        expect(props[:attribution]).to eq(line: nil, qul: "Quranic Universal Library: #{resource.licence_tab_url}")
 
         licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', attribution: 'Licence line')
         ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)

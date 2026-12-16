@@ -65,7 +65,10 @@ RUN chmod +x /etc/service/inertia-ssr/run
 COPY docker/nginx.logrotate.conf /etc/logrotate.d/nginx
 RUN cp /etc/cron.daily/logrotate /etc/cron.hourly
 
+# The base image's Ubuntu packages lag the security pocket. Hold nodejs to keep NODE_VERSION.
 RUN apt-get update && \
+    apt-mark hold nodejs && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends curl build-essential autoconf automake ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 

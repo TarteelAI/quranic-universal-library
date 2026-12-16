@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/qul/page-header'
 import { StatusBadge } from '@/components/qul/status-badge'
 import { Skeleton } from '@/components/ui/misc'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { catalogDownload, catalogResource, catalogType, newUserSession, resources as catalog } from '@/routes'
+import { catalogDownload, catalogResource, catalogType, newUserSession, catalogResources } from '@/routes'
 import type { CatalogResourcesShow } from '@/types/serializers'
 
 type Tab = CatalogResourcesShow['tab']
@@ -227,7 +227,7 @@ export default function ResourcePage(props: CatalogResourcesShow) {
       <Container className="pt-10 pb-2 sm:pt-12">
         <PageHeader
           breadcrumb={[
-            { label: 'Resources', href: catalog.index().url },
+            { label: 'Resources', href: catalogResources.index().url },
             { label: type.title, href: catalogType(type.key).url },
           ]}
           // No leading icon: the eyebrow shows the type's icon, and the title takes the full width.

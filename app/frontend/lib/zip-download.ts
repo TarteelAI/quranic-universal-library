@@ -1,4 +1,4 @@
-import { catalogDownload, detailResources } from '@/routes'
+import { catalogDownload, catalogResource } from '@/routes'
 import type { CatalogBundleItem } from '@/types/serializers'
 
 import { shownFiles } from './bundle'
@@ -85,7 +85,7 @@ export function readme(
     const files = entries.filter((entry) => entry.item === item && !failed.some((f) => f.path === entry.path))
     if (!resource || files.length === 0) continue
     lines.push(`## ${resource.name}`, '')
-    lines.push(`- Page: ${origin}${detailResources({ type: resource.type, id: resource.toParam }).url}`)
+    lines.push(`- Page: ${origin}${catalogResource({ type: resource.type, slug: resource.toParam }).url}`)
     if (item.licence) lines.push(`- Licence: ${item.licence.name}${item.licence.url ? ` (${item.licence.url})` : ''}`)
     lines.push(...files.map((entry) => `- \`${entry.path}\` (${formatBytes(entry.byteSize)})`), '')
   }

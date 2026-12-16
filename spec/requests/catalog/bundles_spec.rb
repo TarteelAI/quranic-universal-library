@@ -17,7 +17,7 @@ RSpec.describe 'The bundle lookup (/bundle)', type: :request do
     response.parsed_body.deep_symbolize_keys
   end
 
-  describe 'with the catalog page group on', page_groups: ['catalog'] do
+  describe 'the new pages' do
     let(:resource) { create_download_resource }
     let!(:first_file) { create_download_file(resource) }
     let!(:hidden_file) { create_download_file(resource, published: false) }
@@ -105,21 +105,6 @@ RSpec.describe 'The bundle lookup (/bundle)', type: :request do
 
     it 'names the sign-in mode by default' do
       expect(lookup(resource.id)[:downloadMode]).to eq('sign_in')
-    end
-
-    it 'tells the new pages the header has the bundle tray' do
-      get '/resources'
-      expect(inertia.props[:nav][:bundle]).to be(true)
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: ['home'] do
-    it 'is a 404, and the new pages have no bundle tray' do
-      get '/bundle', params: { ids: '1' }
-      expect(response).to have_http_status(:not_found)
-
-      get '/'
-      expect(inertia.props[:nav][:bundle]).to be(false)
     end
   end
 end

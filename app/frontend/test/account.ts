@@ -5,7 +5,6 @@ export const profilePageProps: AccountProfilesShow = {
   tab: 'downloads',
   page: 1,
   pages: 1,
-  catalog: true,
   person: {
     name: 'Fake Reader',
     initials: 'FR',

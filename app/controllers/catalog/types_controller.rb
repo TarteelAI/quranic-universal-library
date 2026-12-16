@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Catalog
-  # /resources/:type, while the `catalog` page group is on (PageGroups). An unknown type is a 404.
+  # /resources/:type. An unknown type is a 404.
   #
   # A type with more than SEARCH_ABOVE published resources, or with a filter that fits it
   # (Catalog::Taxonomy.filters) and has more than one value among its resources, is searched

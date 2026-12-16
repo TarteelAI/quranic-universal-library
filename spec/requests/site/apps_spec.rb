@@ -16,7 +16,7 @@ RSpec.describe 'Apps directory (/apps)', type: :request do
     inertia.props[:apps].find { |app| app[:id] == App.find_by!(import_key:).id.to_s }
   end
 
-  describe 'with the apps page group on', page_groups: ['apps', 'catalog'] do
+  describe 'with the apps page group on', page_groups: ['apps'] do
     it 'renders exactly the published apps, featured (with a position) first in position order, server-rendered' do
       submission
       App.find_by!(import_key: 'nimaz').update!(position: 0)
@@ -111,7 +111,7 @@ RSpec.describe 'Apps directory (/apps)', type: :request do
     end
   end
 
-  describe 'with the apps page group off', page_groups: ['home', 'catalog'] do
+  describe 'with the apps page group off', page_groups: [] do
     it 'is a 404, as on main' do
       get '/apps'
 

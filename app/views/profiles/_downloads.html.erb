@@ -28,7 +28,7 @@
             <% end %>
             <div class="text-sm text-black truncate">
               <% if resource %>
-                <%= link_to resource.name, detail_resources_path(resource.resource_type, resource.id), class: "hover:text-[#46ac7a] hover:underline", data: { turbo_frame: "_top" } %>
+                <%= link_to resource.name, catalog_resource_path(resource.resource_type, resource.id), class: "hover:text-[#46ac7a] hover:underline", data: { turbo_frame: "_top" } %>
               <% else %>
                 Resource
               <% end %>
@@ -42,7 +42,7 @@
               <span class="text-[10px] font-semibold px-2 py-1 rounded-full bg-green-100 text-green-800">Up to date</span>
             <% end %>
             <% if resource %>
-              <%= link_to "View resource", detail_resources_path(resource.resource_type, resource.id), class: "text-xs text-[#46ac7a] hover:underline whitespace-nowrap", data: { turbo_frame: "_top" } %>
+              <%= link_to "View resource", catalog_resource_path(resource.resource_type, resource.id), class: "text-xs text-[#46ac7a] hover:underline whitespace-nowrap", data: { turbo_frame: "_top" } %>
             <% end %>
           </div>
         </div>

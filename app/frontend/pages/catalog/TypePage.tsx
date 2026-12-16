@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/misc'
 import { cn } from '@/lib/utils'
-import { catalogType, detailResources, resources as catalog } from '@/routes'
+import { catalogResource, catalogResources, catalogType } from '@/routes'
 import type {
   CatalogComparison,
   CatalogComparisonColumn,
@@ -60,7 +60,7 @@ function stateOf(search: CatalogTypeSearch): SearchState {
 }
 
 function detailHref(resource: CatalogResourceRef) {
-  return detailResources({ type: resource.type, id: resource.toParam }).url
+  return catalogResource({ type: resource.type, slug: resource.toParam }).url
 }
 
 function labelOf(options: CatalogOption[], key: string) {
@@ -442,7 +442,7 @@ export default function TypePage({
     <SiteShell>
       <Container className="pt-10 pb-2 sm:pt-12">
         <PageHeader
-          breadcrumb={[{ label: 'Resources', href: catalog.index().url }, { label: type.title }]}
+          breadcrumb={[{ label: 'Resources', href: catalogResources.index().url }, { label: type.title }]}
           icon={<ResourceIcon category={type.category.key} size="xl" />}
           eyebrow={type.category.label === type.title ? undefined : type.category.label}
           title={type.title}

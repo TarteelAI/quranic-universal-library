@@ -170,28 +170,23 @@ Rails.application.routes.draw do
   resources :user_projects, except: [:index, :destroy]
   resources :change_logs, only: [:index, :show]
 
-  # New pages (app/frontend) for the page groups listed in QUL_PAGE_GROUPS (PageGroups). These
-  # routes must stay above the old ones for the same paths: when a group is off, its constraint
-  # fails and the old route below answers.
-  constraints(PageGroups.constraint(:catalog)) do
-    # The guided setup's results: the catalog with the setup's answers in the query string
-    # (GuidedSetup), while the `start` group is on too.
-    constraints(PageGroups.constraint(:start)) do
-      constraints(->(request) { request.query_parameters.key?('goal') }) do
-        get '/resources', to: 'start/setup#results', as: :start_results, format: false
-      end
+  # The catalog. The guided setup's results are the catalog with the setup's answers in the query
+  # string (GuidedSetup), while the `start` page group is on (PageGroups).
+  constraints(PageGroups.constraint(:start)) do
+    constraints(->(request) { request.query_parameters.key?('goal') }) do
+      get '/resources', to: 'start/setup#results', as: :start_results, format: false
     end
-    get '/resources', to: 'catalog/resources#index', as: :catalog_resources, format: false
-    get '/resources/:type', to: 'catalog/types#show', as: :catalog_type, format: false
-    # The old copyright and tab URLs answer with the resource page.
-    get '/resources/:slug/copyright', to: 'catalog/resources#copyright', format: false
-    get '/resources/:type/:slug', to: 'catalog/resources#show', as: :catalog_resource, format: false
-    get '/resources/:type/:slug/preview', to: 'catalog/previews#show', as: :catalog_resource_preview, format: false
-    # The bundle tray's lookup (JSON): the bundle's resource ids as the catalog shows them now.
-    get '/bundle', to: 'catalog/bundles#show', as: :catalog_bundle, format: false
-    get '/resources/:type/:slug/:tab', to: 'catalog/resources#tab', format: false,
-                                       constraints: { tab: /docs|licence|ligatures|glyphs/ }
   end
+  get '/resources', to: 'catalog/resources#index', as: :catalog_resources, format: false
+  get '/resources/:type', to: 'catalog/types#show', as: :catalog_type, format: false
+  # The old copyright and tab URLs answer with the resource page.
+  get '/resources/:slug/copyright', to: 'catalog/resources#copyright', format: false
+  get '/resources/:type/:slug', to: 'catalog/resources#show', as: :catalog_resource, format: false
+  get '/resources/:type/:slug/preview', to: 'catalog/previews#show', as: :catalog_resource_preview, format: false
+  # The bundle tray's lookup (JSON): the bundle's resource ids as the catalog shows them now.
+  get '/bundle', to: 'catalog/bundles#show', as: :catalog_bundle, format: false
+  get '/resources/:type/:slug/:tab', to: 'catalog/resources#tab', format: false,
+                                     constraints: { tab: /docs|licence|ligatures|glyphs/ }
   # The guided setup and the starter kits have no old page: with the `start` group off, they are 404s.
   constraints(PageGroups.constraint(:start)) do
     get '/start', to: 'start/setup#show', as: :start_setup, format: false
@@ -212,25 +207,10 @@ Rails.application.routes.draw do
   end
   # The spotlight's search results (JSON), for every new page whatever the groups.
   get '/spotlight', to: 'catalog/spotlight#index', as: :catalog_spotlight, format: false
-  # File downloads, whatever the groups. The token path is the old download URL, declared again
-  # here so it reaches the same download rules before the old route below.
+  # File downloads. The token path is the old download URL.
   get '/resources/:type/:slug/download/:file_id', to: 'catalog/downloads#show', as: :catalog_download,
                                                   constraints: { file_id: /\d+/ }, format: false
   get '/resources/:type/:token/download', to: 'catalog/downloads#token', as: :catalog_token_download
-
-  resources :resources do
-    get '/:token/download', action: 'download', as: :download_file
-
-    member do
-      get :copyright
-    end
-
-    collection do
-      get '/:type/:id', action: 'detail', as: :detail
-      get '/:type/:id/related_resources', action: 'related_resources', as: :related
-      get '/:type/:id/:tab', action: 'detail', as: :detail_tab, constraints: { tab: /docs|licence|ligatures|glyphs/ }
-    end
-  end
 
   resources :ayah_audio_files do
     member do

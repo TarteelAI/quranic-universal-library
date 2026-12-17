@@ -8,6 +8,9 @@ module Exports
              outline_font: [:string, { nullable: true, enum: Options::OUTLINE_FONTS }]
     attributes :file_name, :css_class, :page_number, :outline_font
 
+    typelize color: [:string, { nullable: true }], padding: :number
+    attributes :color, :padding
+
     one :pages, resource: MushafPagesResource
   end
 end

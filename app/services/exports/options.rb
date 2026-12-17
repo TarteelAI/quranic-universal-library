@@ -11,6 +11,9 @@ module Exports
     # Fonts a mushaf page can be drawn in instead of its own (`?font=`), for tracing sheets.
     OUTLINE_FONTS = ['qpc-dotted', 'qpc-outline'].freeze
     CSS_CLASS = /\A[A-Za-z0-9_-]+\z/
+    COLOR = /\A#?(\h{3}|\h{6})\z/
+    MAX_WIDTH = (100..4000)
+    PADDING = (0..400)
 
     def initialize(params)
       @params = params
@@ -38,6 +41,22 @@ module Exports
     # kept only when each is a plain class name.
     def css_class
       string(:css_class).split.grep(CSS_CLASS).first(5).join(' ')
+    end
+
+    # The text colour (`#rgb` or `#rrggbb`, the `#` optional), else none: the page's black.
+    def color
+      value = string(:color)
+      COLOR.match?(value) ? "##{value.delete_prefix('#').downcase}" : nil
+    end
+
+    # The widest a word or an ayah may be, in pixels: an ayah wraps there.
+    def max_width
+      integer(:max_width, 800).clamp(MAX_WIDTH)
+    end
+
+    # Space around the drawing, in pixels, so the marks that reach past a glyph's box are kept.
+    def padding
+      integer(:padding, 0).clamp(PADDING)
     end
 
     def outline_font

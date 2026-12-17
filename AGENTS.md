@@ -347,8 +347,9 @@ stays as it was: it waits for `#content` and `document.fonts.ready`, names the f
 scripts read the old classes and data attributes of a mushaf page (`.page#page-N`,
 `.line-container[data-line]`, `.line--center`, `.ayah-container`, `.char[data-location]`). Keep
 them when changing `components/exports/mushaf-page.tsx`. The query (`word`, `ayah`, `script`,
-`font_size`, `css_class`, `mushaf_id`, `page_number`, `font`, `page`, `per_page`) is read by
-`Exports::Options`, which clamps every value. These pages load no theme script, Sentry or GA4
+`font_size`, `css_class`, `mushaf_id`, `page_number`, `font`, `page`, `per_page`, and `color`,
+`max_width` and `padding` for the image tool) is read by `Exports::Options`, which clamps every
+value and drops a colour that is not `#rgb` or `#rrggbb`. These pages load no theme script, Sentry or GA4
 (`@render_target`). The server HTML has no toolbar, and neither does a browser a script drives
 (`navigator.webdriver`) or `?bare=1`: a person gets a toolbar to move between words, ayahs and
 pages, change the script, size, font or mushaf, and copy the file name. On `/exports/mushaf`
@@ -358,6 +359,14 @@ and copy either as JSON in the old shape.
 `/exports` (`ExportsIndexPage`) is their index, in the site layout and listed among the
 contribution tools (Export images): a plain GET form for each page, so the export page loads in
 full in its bare layout.
+`/exports/images` (`ImageExportPage`, linked from `/exports`) saves a word, an ayah or a mushaf
+page as a PNG, JPEG or WebP picture, one at a time or a range in a zip, and the server converts
+nothing: `lib/image-export.ts` loads the export page with `?bare=1` in a same-origin frame kept off
+screen, waits as `scripts/export.js` does, draws `#content` with modern-screenshot (loaded only
+there) and names each file from `data-file-name`; a range is zipped in the browser with
+client-zip, at most `RANGE_LIMIT` pictures. Its props carry the words per ayah of every surah
+(`Exports::Surahs`), so the word and ayah pickers need no request. A browser that cannot write
+WebP saves a PNG, and the page says so.
 
 ### Conventions for a new page (example: `/resources/:type`)
 

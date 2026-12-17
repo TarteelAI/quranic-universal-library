@@ -14,6 +14,9 @@ module Exports
     typelize file_name: :string, font_size: :number, css_class: :string, script: :string
     attributes :file_name, :font_size, :css_class, :script
 
+    typelize color: [:string, { nullable: true }], max_width: :number, padding: :number
+    attributes :color, :max_width, :padding
+
     typelize scripts: 'Array<{ value: string; label: string }>'
     attribute(:scripts) { |page| page[:scripts].map { |script| { value: script.value, label: script.label } } }
 

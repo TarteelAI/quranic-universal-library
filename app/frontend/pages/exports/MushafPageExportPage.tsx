@@ -23,6 +23,7 @@ export default function MushafPageExportPage(props: ExportsPagesMushafPage) {
         id="content"
         className={['export-mushaf', 'mushaf_page', props.cssClass].filter(Boolean).join(' ')}
         data-file-name={props.fileName}
+        style={{ color: props.color ?? undefined, padding: props.padding ? `${props.padding}px` : undefined }}
       >
         {pages.rendering === 'none' && <MushafUnavailable name={pages.mushaf.name} />}
         {page && <MushafPage page={page} pages={pages} />}

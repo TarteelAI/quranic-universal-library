@@ -105,12 +105,4 @@ describe('start/SetupPage', () => {
     expect(screen.getByRole('heading', { name: 'Where will it run?' })).toBeDefined()
     window.history.replaceState(null, '', '/')
   })
-
-  it('ends on the catalog link only while the catalog serves it', () => {
-    const answers = { ...setupPageProps.answers, goals: ['reader'], scripts: ['madani'], step: 4 }
-    renderPage(SetupPage, { props: { ...setupPageProps, answers, catalogPages: false }, url: '/start' })
-
-    expect(screen.queryByRole('link', { name: /Show matching resources/ })).toBeNull()
-    expect(screen.getByRole('link', { name: /Browse resources/ }).getAttribute('href')).toBe('/resources')
-  })
 })

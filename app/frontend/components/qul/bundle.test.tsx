@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BUNDLE_KEY, BUNDLE_LIMIT, resetBundle } from '@/lib/bundle'
 import { renderPage } from '@/test/inertia'
-import { nav, signedInAuth } from '@/test/shell'
+import { signedInAuth } from '@/test/shell'
 import type { CatalogBundle, CatalogBundleItem } from '@/types/serializers'
 
 import { AddToBundle, BundleFormats, BundleToggle, BundleTray, bundleText } from './bundle'
@@ -142,20 +142,6 @@ describe('the bundle', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Closed tafsir to bundle' }))
     expect(screen.getByRole('button', { name: 'Remove Closed tafsir from bundle' })).toBeTruthy()
-  })
-
-  it('shows nothing while the catalog pages are old pages', () => {
-    renderPage(
-      () => (
-        <>
-          <BundleTray />
-          <BundleToggle id={1} name="Sahih International" />
-          <AddToBundle ids={[1]} />
-        </>
-      ),
-      { props: {}, shared: { nav: { ...nav, bundle: false } } },
-    )
-    expect(screen.queryAllByRole('button')).toEqual([])
   })
 })
 

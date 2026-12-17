@@ -49,11 +49,11 @@ RSpec.describe 'Review overlay script tag (staging builds)', type: :request do
     end
   end
 
-  describe 'the new pages (inertia layout)', page_groups: ['catalog'] do
+  describe 'the new pages (inertia layout)' do
     it_behaves_like 'a layout with the review overlay', '/resources/translation'
   end
 
-  describe 'the old pages (application layout)', page_groups: [] do
-    it_behaves_like 'a layout with the review overlay', '/resources/translation'
+  describe 'the old pages (application layout)' do
+    it_behaves_like 'a layout with the review overlay', '/docs/timestamp'
   end
 end

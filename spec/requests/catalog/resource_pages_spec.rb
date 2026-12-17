@@ -33,7 +33,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
     end
   end
 
-  describe 'with the catalog page group on', page_groups: ['catalog'] do
+  describe 'the new pages' do
     it 'renders every published resource on the clone with SSR, including the ones with data errors' do
       resources = DownloadableResource.published.where.not(id: resource.id).includes(:downloadable_files).to_a
       contents = ResourceContent.where(id: resources.map(&:resource_content_id)).index_by(&:id)
@@ -506,14 +506,6 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
       expect(Catalog::Taxonomy::ISSUE_TYPES.keys).to match_array(DownloadableResource::RESOURCE_TYPES)
       expect(options).to include(*Catalog::Taxonomy::ISSUE_TYPES.values)
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: [] do
-    it 'leaves the detail URL to the old page' do
-      get "/resources/tafsir/#{resource.id}"
-
-      expect(controller).to be_a(ResourcesController)
     end
   end
 end

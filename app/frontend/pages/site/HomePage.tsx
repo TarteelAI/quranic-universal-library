@@ -1,4 +1,4 @@
-import { Link, usePage, WhenVisible } from '@inertiajs/react'
+import { Link, WhenVisible } from '@inertiajs/react'
 import { ArrowRightIcon, GitForkIcon, PauseIcon, PlayIcon, PlusIcon, StarIcon } from 'lucide-react'
 import * as React from 'react'
 
@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/misc'
 import { formatStars, REPO, REPO_URL, useGitHubStars } from '@/lib/github'
 import { cn } from '@/lib/utils'
-import { appsDirectory, catalogResources, detailResources, startSetup } from '@/routes'
+import { appsDirectory, catalogResources, catalogResource, startSetup } from '@/routes'
 import type {
   PreviewsMushafPage,
   PreviewsRecitation,
@@ -52,17 +52,15 @@ export default function HomePage(props: SiteHomeShow) {
       <Library {...props} />
       {props.kits.length > 0 && <Kits kits={props.kits} />}
       <OpenSource {...props} />
-      <Closing catalogPages={props.catalogPages} startPages={props.startPages} />
+      <Closing startPages={props.startPages} />
     </SiteShell>
   )
 }
 
-function catalogLink(catalogPages: boolean) {
-  return { href: catalogResources.index().url, inertia: catalogPages }
-}
+const catalogLink = { href: catalogResources.index().url, inertia: true }
 
 // The hero's and the closing banner's buttons: the guided setup first while it is served.
-function CallsToAction({ catalogPages, startPages }: { catalogPages: boolean; startPages: boolean }) {
+function CallsToAction({ startPages }: { startPages: boolean }) {
   if (startPages)
     return (
       <>
@@ -72,14 +70,14 @@ function CallsToAction({ catalogPages, startPages }: { catalogPages: boolean; st
           </Link>
         </Button>
         <Button size="lg" variant="outline" asChild>
-          <NavAnchor link={catalogLink(catalogPages)}>Browse the library</NavAnchor>
+          <NavAnchor link={catalogLink}>Browse the library</NavAnchor>
         </Button>
       </>
     )
 
   return (
     <Button size="lg" variant="brand" asChild>
-      <NavAnchor link={catalogLink(catalogPages)}>
+      <NavAnchor link={catalogLink}>
         Browse the library <ArrowRightIcon />
       </NavAnchor>
     </Button>
@@ -88,7 +86,7 @@ function CallsToAction({ catalogPages, startPages }: { catalogPages: boolean; st
 
 /* ---------------- hero ---------------- */
 
-function Hero({ resources, languages, contributors, catalogPages, startPages }: SiteHomeShow) {
+function Hero({ resources, languages, contributors, startPages }: SiteHomeShow) {
   return (
     <section className="pt-4 sm:pt-6">
       <Container>
@@ -114,7 +112,7 @@ function Hero({ resources, languages, contributors, catalogPages, startPages }: 
               confidence.
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <CallsToAction catalogPages={catalogPages} startPages={startPages} />
+              <CallsToAction startPages={startPages} />
               {!startPages && (
                 <Button size="lg" variant="outline" asChild>
                   <a href="/docs/getting-started">Read the docs</a>
@@ -268,7 +266,7 @@ const WELL_HEIGHT: Record<SampleType, string> = {
 const NARROW: SampleType[] = ['quran-script', 'tafsir', 'ayah-topics', 'quran-metadata']
 
 function Library(props: SiteHomeShow) {
-  const { categories, resources, samples, catalogPages } = props
+  const { categories, resources, samples } = props
   return (
     <Section>
       <Container>
@@ -278,7 +276,7 @@ function Library(props: SiteHomeShow) {
             text="Every resource is reviewed before it's published and versioned after, so a fix reaches every app that uses it."
           />
           <Button variant="outline" asChild>
-            <NavAnchor link={catalogLink(catalogPages)}>
+            <NavAnchor link={catalogLink}>
               All {number(resources)} resources <ArrowRightIcon />
             </NavAnchor>
           </Button>
@@ -298,16 +296,8 @@ function Library(props: SiteHomeShow) {
                   sample && !NARROW.includes(sample.type) && 'md:col-span-2',
                 )}
               >
-                <CategoryCard category={category} catalogPages={catalogPages}>
-                  {sample ? (
-                    <SampleWell
-                      sample={sample}
-                      preview={props[PREVIEW_PROPS[sample.type]]}
-                      catalogPages={catalogPages}
-                    />
-                  ) : (
-                    <EmptyWell />
-                  )}
+                <CategoryCard category={category}>
+                  {sample ? <SampleWell sample={sample} preview={props[PREVIEW_PROPS[sample.type]]} /> : <EmptyWell />}
                 </CategoryCard>
               </li>
             )
@@ -320,15 +310,7 @@ function Library(props: SiteHomeShow) {
 
 // A category: its icon, label, hint and count over a look at its data. The label's link covers
 // the card; the controls and links in the well sit above it.
-function CategoryCard({
-  category,
-  catalogPages,
-  children,
-}: {
-  category: SiteCategoryCount
-  catalogPages: boolean
-  children: React.ReactNode
-}) {
+function CategoryCard({ category, children }: { category: SiteCategoryCount; children: React.ReactNode }) {
   return (
     <article
       className="group relative row-span-full grid grid-cols-1 grid-rows-subgrid gap-y-5 rounded-2xl bg-card p-4 shadow-xs transition-shadow hover:shadow-md sm:p-5"
@@ -340,7 +322,7 @@ function CategoryCard({
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="font-medium">
             <NavAnchor
-              link={{ href: catalogResources.index({ query: { category: category.key } }).url, inertia: catalogPages }}
+              link={{ href: catalogResources.index({ query: { category: category.key } }).url, inertia: true }}
               className="outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
             >
               {category.label}
@@ -366,18 +348,16 @@ const WELL = 'flex flex-1 flex-col rounded-xl bg-surface p-4'
 function SampleWell({
   sample,
   preview,
-  catalogPages,
 }: {
   sample: SiteSample
   preview: SiteHomeShow[(typeof PREVIEW_PROPS)[SampleType]]
-  catalogPages: boolean
 }) {
   // Inline content: each preview sets it as a line of its own.
   const source = sample.type !== 'ayah-topics' && (
     <>
       From{' '}
       <NavAnchor
-        link={{ href: detailResources({ type: sample.type, id: sample.toParam }).url, inertia: catalogPages }}
+        link={{ href: catalogResource({ type: sample.type, slug: sample.toParam }).url, inertia: true }}
         className="relative z-10 text-foreground underline-offset-4 hover:underline"
       >
         {sample.name}
@@ -629,7 +609,6 @@ function useHeld(ref: React.RefObject<HTMLElement | null>) {
 // a language is picked, or never starts when the reader asks for less motion. The translations
 // share one grid cell, so the longest sets the height and the card keeps its size as they change.
 function AyahTranslations({ preview }: { preview: SiteSampleCards }) {
-  const { catalogPages } = usePage<SiteHomeShow>().props
   const translations = preview.cards.flatMap((card) =>
     card.preview.kind === 'text' ? [{ ...card, preview: card.preview }] : [],
   )
@@ -657,7 +636,7 @@ function AyahTranslations({ preview }: { preview: SiteSampleCards }) {
         <p className="truncate text-sm text-muted-foreground">
           From{' '}
           <NavAnchor
-            link={{ href: detailResources({ type: 'translation', id: shown.toParam }).url, inertia: catalogPages }}
+            link={{ href: catalogResource({ type: 'translation', slug: shown.toParam }).url, inertia: true }}
             className="relative z-10 text-foreground underline-offset-4 hover:underline"
           >
             {shown.name}
@@ -985,7 +964,7 @@ function OpenSource({ tools, contentPages }: SiteHomeShow) {
 
 /* ---------------- closing ---------------- */
 
-function Closing({ catalogPages, startPages }: { catalogPages: boolean; startPages: boolean }) {
+function Closing({ startPages }: { startPages: boolean }) {
   return (
     <Section className="pb-0 sm:pb-0">
       <Container>
@@ -997,7 +976,7 @@ function Closing({ catalogPages, startPages }: { catalogPages: boolean; startPag
             Free to download, free to query, and open for anyone to improve.
           </p>
           <div className="flex flex-wrap gap-3">
-            <CallsToAction catalogPages={catalogPages} startPages={startPages} />
+            <CallsToAction startPages={startPages} />
           </div>
         </div>
       </Container>

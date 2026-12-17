@@ -49,12 +49,9 @@ module Catalog
       redirect_to file.file.url, allow_other_host: true
     end
 
-    # The new resource page starts the download from `?download=`. The old page does not, so with
-    # the catalog group off sign-in returns to the download URL itself, as it always has.
+    # Sign-in returns to the resource page, which starts the download from `?download=`.
     def sign_in_return_path(resource, file)
-      return request.fullpath unless PageGroups.enabled?(:catalog)
-
-      detail_resources_path(type: resource.resource_type, id: resource.to_param, download: file.id)
+      catalog_resource_path(type: resource.resource_type, slug: resource.to_param, download: file.id)
     end
 
     # GET only, and nothing here renders a form, so no CSRF token (and no XSRF cookie) is needed.

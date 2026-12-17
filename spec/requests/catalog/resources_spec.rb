@@ -15,7 +15,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
     count
   end
 
-  describe 'GET /resources with the catalog page group on', page_groups: ['catalog'] do
+  describe 'GET /resources' do
     it 'renders the catalog page with results, a total, facets and the echoed filters' do
       get '/resources'
 
@@ -158,7 +158,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
     end
   end
 
-  describe 'GET /resources: grouping by category', page_groups: ['catalog'] do
+  describe 'GET /resources: grouping by category' do
     let(:category_order) { Catalog::Taxonomy::CATEGORIES.keys }
 
     def category_of(result)
@@ -216,16 +216,6 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
 
       get '/resources', params: { view: 'table' }
       expect(inertia.props[:filters]).to include(view: 'grid')
-    end
-  end
-
-  describe 'GET /resources with the catalog page group off', page_groups: [] do
-    it 'renders the old catalog page' do
-      get '/resources'
-
-      expect(response).to have_http_status(:ok)
-      expect(controller).to be_a(ResourcesController)
-      expect(response.body).not_to include('data-page="app"')
     end
   end
 

@@ -129,25 +129,7 @@ RSpec.describe 'File downloads', type: :request do
       end
 
       describe 'in sign-in mode', download_mode: 'sign_in' do
-        it 'with the catalog group off, sends an anonymous request to sign-in and back to the download',
-           page_groups: [] do
-          user = create_account
-          path = path_for.call(file)
-
-          get path
-          expect(response).to redirect_to("/users/sign_in?#{{ user_return_to: path }.to_query}")
-
-          follow_redirect!
-          post '/users/sign_in', params: { user: { email: user.email, password: DownloadFiles::PASSWORD } }
-          expect(response).to redirect_to(path)
-
-          follow_redirect!
-          expect(response).to redirect_to(file.file.url)
-          expect(file.user_downloads.where(user: user).sole.download_count).to eq(1)
-        end
-
-        it 'with the catalog group on, sends an anonymous request to sign-in, then to the resource page, ' \
-           'where the download starts', page_groups: %w[catalog] do
+        it 'sends an anonymous request to sign-in, then to the resource page, where the download starts' do
           user = create_account
 
           get path_for.call(file)

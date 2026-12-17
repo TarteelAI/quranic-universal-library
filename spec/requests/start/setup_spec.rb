@@ -6,7 +6,7 @@ require 'clone_helper'
 RSpec.describe 'Guided setup (/start)', type: :request do
   let(:complete) { 'goal=reader&platform=android,ios&feature=mushaf,translation&script=madani&lang=en,ur' }
 
-  describe 'with the start and catalog page groups on', page_groups: ['start', 'catalog'] do
+  describe 'with the start page group on', page_groups: ['start'] do
     it 'renders the five steps from the first, server-rendered' do
       SsrServer.with_ssr { get '/start' }
 
@@ -21,7 +21,6 @@ RSpec.describe 'Guided setup (/start)', type: :request do
       expect(inertia.props[:languages].pluck(:key)).to eq(GuidedSetup.languages.map(&:key))
       expect(inertia.props[:answers].symbolize_keys)
         .to eq(goals: [], platforms: [], features: [], scripts: [], languages: [], answered: [], step: 0)
-      expect(inertia.props[:catalogPages]).to be(true)
 
       html = Nokogiri::HTML(response.body)
       expect(html.at('#app[data-server-rendered="true"]').text).to include('What are you building?')
@@ -175,20 +174,7 @@ RSpec.describe 'Guided setup (/start)', type: :request do
     end
   end
 
-  describe 'with the start group on and the catalog group off', page_groups: ['start'] do
-    it 'serves the flow, without the results page' do
-      get '/start?goal=reader'
-
-      expect(inertia).to render_component('start/SetupPage')
-      expect(inertia.props[:catalogPages]).to be(false)
-      expect(inertia.props[:scripts].pluck(:sample)).to eq([nil, nil])
-
-      get "/resources?#{complete}"
-      expect(controller).to be_a(ResourcesController)
-    end
-  end
-
-  describe 'with the start page group off', page_groups: ['home', 'catalog', 'apps', 'content'] do
+  describe 'with the start page group off', page_groups: ['apps', 'content'] do
     it 'is a 404, and the catalog ignores the answers' do
       get '/start'
       expect(response).to have_http_status(:not_found)

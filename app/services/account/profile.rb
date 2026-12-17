@@ -91,7 +91,7 @@ module Account
 
     def to_h
       {
-        person:, counts:, tab:, filter:, page:, pages:, catalog: PageGroups.enabled?(:catalog),
+        person:, counts:, tab:, filter:, page:, pages:,
         downloads: (downloads if tab == 'downloads'),
         contributions: (contributions if tab == 'contributions'),
         accesses: (accesses if tab == 'resources'),
@@ -184,7 +184,7 @@ module Account
     end
 
     def resource_path(resource)
-      Rails.application.routes.url_helpers.detail_resources_path(resource.resource_type, resource.to_param)
+      Rails.application.routes.url_helpers.catalog_resource_path(resource.resource_type, resource.to_param)
     end
 
     def updated_since?(resource, download)

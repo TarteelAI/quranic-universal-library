@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { accountProfile, requestsPage, resources, toolsPage } from '@/routes'
+import { accountProfile, catalogResources, requestsPage, toolsPage } from '@/routes'
 import type { AccountProfilesShow } from '@/types/serializers'
 
 type Tab = AccountProfilesShow['tab']
@@ -75,7 +75,7 @@ function Row({
 // has: the files they downloaded, the changes they made to the data, the resources they asked to
 // edit and the resource requests they sent. The open tab, its filter and its page are in the URL.
 export default function ProfilePage(props: AccountProfilesShow) {
-  const { person, counts, tab, filter, page, pages, catalog } = props
+  const { person, counts, tab, filter, page, pages } = props
   const { nav } = usePage().props
   const tabs = TABS.filter((item) => counts[item.key] !== null)
   const filtered = filter?.value ? { [filter.param]: filter.value } : {}
@@ -157,7 +157,7 @@ export default function ProfilePage(props: AccountProfilesShow) {
                       type={download.type}
                       title={download.name}
                       href={download.path}
-                      inertia={catalog}
+                      inertia
                       meta={download.date ? `Downloaded ${download.date}` : undefined}
                     >
                       {download.updateAvailable ? (
@@ -175,7 +175,7 @@ export default function ProfilePage(props: AccountProfilesShow) {
                   description="Files you download are listed here, with a note when a newer version is out."
                   action={
                     <Button variant="outline" asChild>
-                      <a href={resources.index().url}>Browse the resources</a>
+                      <a href={catalogResources.index().url}>Browse the resources</a>
                     </Button>
                   }
                 />

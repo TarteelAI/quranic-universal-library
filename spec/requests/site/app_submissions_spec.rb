@@ -193,7 +193,7 @@ RSpec.describe 'App submissions (POST /apps)', type: :request do
     end
   end
 
-  describe 'with the apps page group off', page_groups: ['home', 'catalog'] do
+  describe 'with the apps page group off', page_groups: [] do
     it 'has no submission route' do
       sign_in create_account
 

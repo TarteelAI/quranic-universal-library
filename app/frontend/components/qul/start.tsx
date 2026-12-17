@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import { ArrowRightIcon } from 'lucide-react'
 
 import { CardPreview, cardPreviewUrl } from '@/components/previews/card-preview'
-import { detailResources } from '@/routes'
+import { catalogResource } from '@/routes'
 import type {
   CatalogOption,
   CatalogSearchResult,
@@ -112,7 +112,7 @@ export function ResultCard({ result, vocabularies, density, inertia, className }
       inertia={inertia}
       title={result.name}
       bundleId={result.id}
-      href={detailResources({ type: result.type, id: result.toParam }).url}
+      href={catalogResource({ type: result.type, slug: result.toParam }).url}
       category={vocabularies.types.find((option) => option.key === result.type)?.category.key ?? 'metadata'}
       facts={[
         labelOf(vocabularies.types, result.type),

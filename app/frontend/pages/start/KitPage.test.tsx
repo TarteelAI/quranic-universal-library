@@ -2,7 +2,6 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { hydratePage, renderPage } from '@/test/inertia'
-import { nav } from '@/test/shell'
 import { kitPageProps } from '@/test/start'
 
 import KitPage from './KitPage'
@@ -52,12 +51,6 @@ describe('start/KitPage', () => {
 
     renderPage(KitPage, { props: { ...kitPageProps, downloadMode: 'public' }, url: '/kits/madani-reader' })
     expect(screen.getByRole('button', { name: 'Download kit' })).toBeDefined()
-  })
-
-  it('has no download while the bundle lookup is off (the catalog group)', () => {
-    renderPage(KitPage, { props: kitPageProps, shared: { nav: { ...nav, bundle: false } }, url: '/kits/madani-reader' })
-    expect(screen.queryByRole('link', { name: 'Sign in to download' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Download kit' })).toBeNull()
   })
 
   it('hydrates the server HTML without a mismatch', async () => {

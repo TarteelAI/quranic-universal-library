@@ -32,7 +32,7 @@ import {
   DrawerTrigger,
 } from '@/components/ui/drawer'
 import { cn } from '@/lib/utils'
-import { catalogResources, detailResources } from '@/routes'
+import { catalogResources, catalogResource } from '@/routes'
 import type {
   CatalogFacetValue,
   CatalogOption,
@@ -297,7 +297,7 @@ export default function CatalogPage({
         density={compact ? 'compact' : 'default'}
         title={result.name}
         bundleId={result.id}
-        href={detailResources({ type: result.type, id: result.toParam }).url}
+        href={catalogResource({ type: result.type, slug: result.toParam }).url}
         category={categoryOf(result)}
         facts={facts(result)}
         summary={result.summary}

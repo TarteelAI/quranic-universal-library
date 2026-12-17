@@ -243,6 +243,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
     it 'answer 401 without a token, with an unknown one, an expired one, or a locked user' do
       get '/api/cli/me'
       expect_oauth_error(:unauthorized, 'invalid_token')
+      expect(response.parsed_body['download_mode']).to eq('sign_in')
 
       api(:delete, '/api/cli/token', 'unknown')
       expect_oauth_error(:unauthorized, 'invalid_token')
@@ -262,6 +263,10 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       sign_in user
       get '/cli/authorize'
       expect(cookies.to_hash).to be_present
+
+      get '/api/cli/me'
+      expect_oauth_error(:unauthorized, 'invalid_token')
+      expect(response.parsed_body['download_mode']).to eq('public')
 
       api(:get, '/api/cli/me', token)
       expect(response).to have_http_status(:ok)

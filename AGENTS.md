@@ -359,8 +359,8 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   rendered with the old presenter and parsed by `Catalog::FormatDoc`: the whole doc as docs
   segments for Docs, its column tables and lists and its first code block for Data. The partials
   stay the only copy; a resource whose partial is missing has no Docs tab.
-- Links to old pages (contributor tools, sign-in, a page whose group is off) are plain `<a>` with
-  the typed route helpers; links between new pages are Inertia `<Link>`.
+- Links to old pages (contributor tools, a page whose group is off) and to sign-in are plain `<a>`
+  with the typed route helpers; links between new pages are Inertia `<Link>`.
 - Shell: every page renders inside `SiteShell` (`components/layout.tsx`): the v7 header, the
   page and the footer, and the toasts (`Toaster`, sonner), which show the flash messages
   (`notice` and `alert`) and move no content. The header and footer links
@@ -403,6 +403,13 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   `turbo-visit-control: reload`, so a Turbo Drive visit from an old page loads the new page in
   full.
 - Sign-in from a new page: link to `/users/sign_in?user_return_to=<path>`; Devise returns there.
+  The sign-in page is an Inertia page (`auth/SignInPage`) served by Devise's own
+  `Users::SessionsController`, which includes `InertiaPages` (the layout, shared props, `page_meta`
+  and the 404 of `InertiaController`, for controllers that inherit from another class). A wrong
+  password, an unconfirmed or a locked account comes back through `Users::FailureApp` as the
+  `errors` prop of the form; a sign-in that succeeds leaves with a full visit, so the header, the
+  `nav` prop and the CSRF token start again. The contributor tools' `?modal=true` requests get
+  `shared/sign_in_modal` (`#title` and `#body`, which `ajax-modal` reads) instead of a redirect.
   Sign-out: a plain form post (`_method=delete` plus the `csrf-token` meta value), not an
   Inertia visit, because Devise redirects to an old page.
 - CSRF: Inertia requests send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`; with
@@ -427,7 +434,7 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   the `auth` shared prop it disables every field (a `<fieldset disabled>`) and shows a sign-in
   link whose `user_return_to` is a URL that shows the form open. The server checks sign-in
   itself; an anonymous Inertia submit gets `inertia_location` to sign-in (a full visit, since
-  sign-in is an old page).
+  signing in starts the session again).
 - Submit with `useForm(...).post` (the XSRF header as above). With a `File` in the data Inertia
   sends multipart, otherwise JSON; `createInertiaApp` turns off `forceIndicesArrayFormatInFormData`
   so arrays arrive as `field[]`, which Rails reads as arrays.

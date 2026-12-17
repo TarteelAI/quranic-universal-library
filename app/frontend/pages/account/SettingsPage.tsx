@@ -1,13 +1,13 @@
 import { useForm, usePage } from '@inertiajs/react'
-import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
+import { Field, PasswordInput } from '@/components/qul/form-field'
 import { PageHeader } from '@/components/qul/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input, Label, Textarea } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import {
   Dialog,
   DialogClose,
@@ -20,58 +20,6 @@ import {
 } from '@/components/ui/overlays'
 import { accountProfiles } from '@/routes'
 import type { AccountProfilesEdit } from '@/types/serializers'
-
-/** A labelled field with its hint and its errors, which the control names as its description. */
-function Field({
-  id,
-  label,
-  hint,
-  errors,
-  children,
-}: {
-  id: string
-  label: string
-  hint?: string
-  errors?: string[]
-  children: (control: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => React.ReactNode
-}) {
-  const describedBy = [errors && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ')
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children({ id, 'aria-invalid': errors ? true : undefined, 'aria-describedby': describedBy || undefined })}
-      {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      )}
-      {errors && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-error">
-          {errors.join(' ')}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** A password field with a button that shows what was typed. */
-function PasswordInput(props: Omit<React.ComponentProps<typeof Input>, 'type'>) {
-  const [shown, setShown] = React.useState(false)
-  return (
-    <div className="relative">
-      <Input type={shown ? 'text' : 'password'} className="pe-11" {...props} />
-      <button
-        type="button"
-        onClick={() => setShown(!shown)}
-        aria-label={shown ? 'Hide the password' : 'Show the password'}
-        aria-pressed={shown}
-        className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-lg text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-4"
-      >
-        {shown ? <EyeOffIcon /> : <EyeIcon />}
-      </button>
-    </div>
-  )
-}
 
 // Both forms send PATCH /profile, which goes to the profile with a notice when the change is
 // saved and comes back here with the errors when it is not.

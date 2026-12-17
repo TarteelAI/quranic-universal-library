@@ -4,6 +4,7 @@ import * as layout from '@/components/layout'
 import * as cardPreview from '@/components/previews/card-preview'
 import * as appIcon from '@/components/qul/app-icon'
 import * as appSubmission from '@/components/qul/app-submission'
+import * as auth from '@/components/qul/auth'
 import * as bundle from '@/components/qul/bundle'
 import * as catalog from '@/components/qul/catalog'
 import * as chrome from '@/components/qul/chrome'
@@ -12,6 +13,7 @@ import * as data from '@/components/qul/data'
 import * as docs from '@/components/qul/docs'
 import * as downloadPanel from '@/components/qul/download-panel'
 import * as fileDrop from '@/components/qul/file-drop'
+import * as formField from '@/components/qul/form-field'
 import * as gatedForm from '@/components/qul/gated-form'
 import * as icons from '@/components/qul/icons'
 import * as licence from '@/components/qul/licence'
@@ -48,6 +50,7 @@ const modules = {
   cardPreview,
   appIcon,
   appSubmission,
+  auth,
   bundle,
   catalog,
   chrome,
@@ -56,6 +59,7 @@ const modules = {
   docs,
   downloadPanel,
   fileDrop,
+  formField,
   gatedForm,
   icons,
   licence,
@@ -103,6 +107,8 @@ const { SchemaTable } = data
 const { CodeBlock, DocBody, DocContents, DocsLayout, DocsNav, Playground } = docs
 const { DownloadPanel, WorksWith } = downloadPanel
 const { FileDrop } = fileDrop
+const { Field, PasswordInput } = formField
+const { AuthCard, AuthHelp, AuthSwitch } = auth
 const { GatedForm } = gatedForm
 const { LicenceTab } = licence
 const { GoalCard, GoalIcon, KitCard, ResultCard } = start
@@ -408,6 +414,25 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
     ),
     text: 'Drop files here or choose them',
   },
+  AuthCard: {
+    element: (
+      <AuthCard page="sign-in" title="Welcome back">
+        <Input aria-label="Email" />
+      </AuthCard>
+    ),
+    text: 'Welcome back',
+  },
+  AuthHelp: { element: <AuthHelp page="password" />, text: 'Send it again' },
+  AuthSwitch: { element: <AuthSwitch page="sign-up" />, text: 'aria-current="page"' },
+  Field: {
+    element: (
+      <Field id="kit-email" label="Email" errors={['is invalid']}>
+        {(control) => <Input {...control} />}
+      </Field>
+    ),
+    text: 'aria-describedby="kit-email-error"',
+  },
+  PasswordInput: { element: <PasswordInput aria-label="Password" />, text: 'Show the password' },
   GatedForm: {
     element: (
       <GatedForm returnTo="/apps?submit=1" purpose="submit your app">

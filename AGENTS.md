@@ -413,6 +413,10 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   Sign-up (`auth/SignUpPage`, `Users::RegistrationsController`) works the same way: an account
   that does not save comes back as the `errors` prop, per field; a new one is unconfirmed and goes
   to sign-in with Devise's notice. Sign-in and sign-up switch between each other with Inertia links.
+  Forgot password and the reset form of the email link (`auth/ForgotPasswordPage`,
+  `auth/ResetPasswordPage`, `Users::PasswordsController`) too: Devise is paranoid, so a request
+  goes to sign-in with the same notice whether the email has an account or not, and a reset signs
+  the user in and leaves with a full visit.
   Sign-out: a plain form post (`_method=delete` plus the `csrf-token` meta value), not an
   Inertia visit, because Devise redirects to an old page.
 - CSRF: Inertia requests send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`; with

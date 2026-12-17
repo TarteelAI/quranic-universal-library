@@ -12,6 +12,13 @@ Rails.application.routes.draw do
     root to: 'site/home#show', as: :home_page
   end
   root to: 'landing#home'
+  # Agent-readable answers whatever QUL_PAGE_GROUPS says, above the pages and old routes for the same
+  # paths: the raw Markdown of a docs page at /docs/:key.md, and at /docs/:key for a request that asks
+  # for text/markdown and not for a page (Content::DocsMarkdown).
+  get '/docs/:key.md', to: 'content/docs_markdown#show', format: false
+  constraints(Content::DocsMarkdown) do
+    get '/docs/:key', to: 'content/docs_markdown#show', format: false
+  end
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages

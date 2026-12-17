@@ -36,9 +36,9 @@ RSpec.configure do |config|
   # No request spec calls GitHub: the repository has no contributors unless an example lists them.
   config.before(type: :request) { allow(GithubService).to receive(:fetch_contributors).and_return([]) }
 
-  # The page group setting (PageGroups) for one example group: `page_groups: %w[account]` serves
-  # the profile with the new pages, `page_groups: []` turns every switchable group off (home, the
-  # catalog and the content pages are always new pages).
+  # The page group setting (PageGroups) for one example group: `page_groups: %w[requests]` serves
+  # the requests pages, `page_groups: []` turns every switchable group off (home, the catalog, the
+  # content and the account pages are always new pages).
   config.around(:example, :page_groups) do |example|
     original = ENV.fetch('QUL_PAGE_GROUPS', nil)
     ENV['QUL_PAGE_GROUPS'] = Array(example.metadata[:page_groups]).join(',')

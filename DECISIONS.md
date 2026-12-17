@@ -303,21 +303,20 @@ them is in [`AGENTS.md`](AGENTS.md).
 ### CLI tokens and PKCE auth codes live in the CMS database, separate from `ApiClient`
 
 - **Decision:** CLI authentication uses new CMS-database (`ApplicationRecord`) tables
-  (`cli_tokens` and `cli_authorization_codes`) storing SHA-256 digests, PKCE `S256` challenges,
-  strict loopback-only `redirect_uri` validation (`http://127.0.0.1:<port>/callback` and
+  (`cli_tokens` with non-null `expires_at` and constant `['read']` scope, plus single-use
+  `cli_authorization_codes`) storing SHA-256 digests, PKCE `S256` challenges, strict loopback-only
+  `redirect_uri` validation (`http://127.0.0.1:<port>/callback` and
   `http://localhost:<port>/callback`), an always-on Inertia `/cli/authorize` consent page, a
   `--manual` / `QUL_TOKEN` fallback, and Bearer authentication on `Catalog::DownloadsController`
-  that works in both `QUL_DOWNLOAD_MODE=sign_in` and `QUL_DOWNLOAD_MODE=public`. In-app throttling
-  uses DB-backed per-user caps plus Rails 8 `rate_limit` (backed by Memcached via `Rails.cache` in
-  production and `MemoryStore` in dev/test) on `/cli/authorize`, `/api/cli/token` and
-  `Catalog::DownloadsController`, paired with Cloudflare edge rate-limit rules; zero
-  ActiveJob/Sidekiq jobs are enqueued. `ApiClient` (`QulQuranRecord`) is untouched.
+  that works in both `QUL_DOWNLOAD_MODE=sign_in` and `QUL_DOWNLOAD_MODE=public`. Throttling uses a
+  DB-backed per-user active token cap (`ACTIVE_LIMIT = 20`) plus Rails 8 `rate_limit` (Memcached
+  via `Rails.cache` in production, `MemoryStore` in dev/test) paired with Cloudflare edge rules;
+  zero ActiveJob/Sidekiq jobs are enqueued and `ApiClient` (`QulQuranRecord`) is untouched.
 - **Why:** `ApiClient` lives in the Quran content database (never migrated) and enqueues Sidekiq
-  jobs; dev and test use `Rails.cache = null_store`, so DB caps and an explicit test/dev
-  `MemoryStore` keep `429` locally provable without Redis or new gems while production uses the
-  existing Memcached service (`Dockerfile:41-43`). Building the auth path regardless of
-  `QUL_DOWNLOAD_MODE` lets QUL toggle public downloads at deploy time and lays the foundation for
-  future authenticated CLI actions.
+  jobs; dev and test use `Rails.cache = null_store`, so `rate_limit` with Memcached in production
+  and `MemoryStore` in dev/test keeps `429` locally provable without Redis or new gems. Building
+  the auth path regardless of `QUL_DOWNLOAD_MODE` lets QUL toggle public downloads at deploy time
+  and lays the foundation for future authenticated CLI actions.
 - **Cost:** Two token models exist until legacy `ApiClient` is retired, and token revocation in the
   browser lives on `/profile/edit` (`account` group) while `DELETE /api/cli/token` covers
   revocation regardless of page groups.
@@ -326,13 +325,13 @@ them is in [`AGENTS.md`](AGENTS.md).
 
 - **Decision:** Downloadable file versioning and integrity reuse each file's attached
   `ActiveStorage::Blob` (`checksum` decoded to hex MD5, `byte_size`, and `created_at` as
-  `updated_at`). No custom SHA-256 column, integer `file_version`, backfill task, or exporter
-  hashing changes are added. `/api/catalog/manifest.json` serves one full edge-cacheable manifest
-  (no `?slugs=` cache-key fragmentation), `Catalog::DownloadsController` emits live
-  `X-QUL-File-MD5`, `X-QUL-File-Byte-Size` and `X-QUL-File-Updated-At` headers on `302` redirects
-  so the CLI reconciles a temporarily cached manifest against a freshly refreshed file without
-  false mismatches, and `qul check` surfaces `ChangeLog` entries dated after the lockfile's
-  `updated_at` rather than introducing structured `to_version` / `breaking` columns in v1.
+  `updated_at`) with no custom SHA-256 column, integer `file_version`, backfill task, or exporter
+  changes. `/api/catalog/manifest.json` serves one full edge-cacheable manifest (no `?slugs=`
+  cache-key fragmentation), while `Catalog::DownloadsController` emits live `X-QUL-File-MD5`,
+  `X-QUL-File-Byte-Size` and `X-QUL-File-Updated-At` headers on `302` redirects so the CLI
+  reconciles a cached manifest against a freshly refreshed file without false mismatches. `qul
+  check` surfaces `ChangeLog` entries newer than the lockfile's `updated_at` rather than adding
+  structured version/breaking columns in v1.
 - **Why:** Every exporter run (`QulExportedFileKeyGenerator`) and ActiveAdmin direct upload
   already attaches a fresh blob with a Rails-computed MD5 checksum, byte size and timestamp (and
   `Catalog::ResourcePage` already exposes `md5`). Reusing the blob covers both export and admin
@@ -347,13 +346,14 @@ them is in [`AGENTS.md`](AGENTS.md).
 
 ### The `qul` CLI is a standalone zero-dependency Node 24 ESM package in `cli/`
 
-- **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency ESM
-  Node package (`cli/package.json`, `cli/bin/qul.mjs`, `cli/src/`, tested with `node --test`),
-  using pure-JS `node:zlib` ZIP extraction and excluded from the Rails production image via
+- **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency Node 24
+  ESM package (`@tarteelai/qul` in `cli/package.json`, tested with `node --test`), using a pure-JS
+  `node:zlib` ZIP extractor (`cli/src/zip.mjs`) and excluded from the Rails production image via
   `.dockerignore`.
 - **Why:** Keeps the CLI independent of the monolith's root `package.json` and Yarn 1 resolutions,
-  keeps the Rails Docker image clean, and leaves `cli/` ready to publish cleanly when a human
-  decides to distribute it.
-- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip path
-  checks) and lives outside `app/frontend`'s TypeScript toolchain.
+  keeps the Rails Docker image clean, and avoids buffering all uncompressed ZIP entries in memory
+  at once while still validating every entry path and cap before writing any file.
+- **Cost:** Pure-JS extraction supports standard Store/Deflate ZIP archives (with zip-slip, EOCD
+  and ZIP64 checks; `.bz2` archives unpack with `bunzip2`) and lives outside `app/frontend`'s
+  TypeScript toolchain.
 

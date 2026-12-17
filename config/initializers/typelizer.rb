@@ -26,6 +26,8 @@ Typelizer.configure do |config|
     %r{\A/requests(/:id/vote)?\z},
     %r{\A/profile(/edit)?\z},
     %r{\A/tools\z},
+    %r{\A/search\z},
+    %r{\A/ayah/:key\z},
     # The catalog, its type pages, the resource detail pages, card previews and file downloads.
     lambda { |route|
       route[:verb] == 'get' &&

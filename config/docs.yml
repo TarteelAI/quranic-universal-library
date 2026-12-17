@@ -79,10 +79,9 @@ categories:
 
   - slug: api
     title: API
-    description: A REST API to access every QUL resource. Currently in design — follow along with the specification.
+    description: Download QUL data from code and coding agents with the catalog JSON, the qul CLI and the agent skill. A REST API is in design.
     icon: api
     accent: amber
-    badge: Coming soon
     pages:
       - slug: api
         title: Overview

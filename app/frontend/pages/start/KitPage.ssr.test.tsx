@@ -12,5 +12,7 @@ describe('start/KitPage on the server', () => {
 
     expect(body).toContain('Madani reader')
     expect(body).toContain('The Clear Quran')
+    expect(body).toContain('Use with an AI agent')
+    expect(body).toContain('qul add --kit madani-reader')
   })
 })

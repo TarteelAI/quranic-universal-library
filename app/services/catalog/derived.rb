@@ -96,7 +96,6 @@ module Catalog
         "(SELECT count(*) || ':' || coalesce(sum(xmin::text::bigint), 0) FROM #{model.quoted_table_name})"
       end.join(', ')
     end
-    private_class_method :versions
 
     def initialize
       fingerprint = self.class.fingerprint
@@ -201,7 +200,7 @@ module Catalog
       Inference::Facts.new(
         id: resource.id, type: resource.resource_type, type_label: Taxonomy.type(resource.resource_type)&.label,
         name: resource.name, cardinality: resource.cardinality_type, published: resource.published,
-        language: (resource.language || content&.language)&.name&.split(',')&.first,
+        language: (resource.language || content&.language)&.name.to_s.split(',').first,
         tags: @tags.fetch(resource.id, []), formats: formats, requires: [],
         linked_fonts: linked_fonts, **script_facts(resource, content, mushaf),
       )

@@ -410,6 +410,9 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   `errors` prop of the form; a sign-in that succeeds leaves with a full visit, so the header, the
   `nav` prop and the CSRF token start again. The contributor tools' `?modal=true` requests get
   `shared/sign_in_modal` (`#title` and `#body`, which `ajax-modal` reads) instead of a redirect.
+  Sign-up (`auth/SignUpPage`, `Users::RegistrationsController`) works the same way: an account
+  that does not save comes back as the `errors` prop, per field; a new one is unconfirmed and goes
+  to sign-in with Devise's notice. Sign-in and sign-up switch between each other with Inertia links.
   Sign-out: a plain form post (`_method=delete` plus the `csrf-token` meta value), not an
   Inertia visit, because Devise redirects to an old page.
 - CSRF: Inertia requests send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`; with

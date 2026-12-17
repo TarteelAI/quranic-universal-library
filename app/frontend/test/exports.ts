@@ -3,6 +3,7 @@ import type {
   AyahsText,
   ExportsMushafPages,
   ExportsPagesAyah,
+  ExportsPagesIndex,
   ExportsPagesMushaf,
   ExportsPagesMushafPage,
   ExportsPagesWord,
@@ -133,4 +134,21 @@ export const mushafProps: ExportsPagesMushaf = {
   pageCount: 7,
   outlineFont: null,
   pages: mushafPages,
+}
+
+export const indexProps: ExportsPagesIndex = {
+  wordScripts: [
+    { value: 'code_v1', label: 'QPC V1' },
+    { value: 'text_qpc_hafs', label: 'QPC Hafs' },
+  ],
+  ayahScripts: [
+    { value: 'code_v1', label: 'QPC V1' },
+    { value: 'text_qpc_hafs', label: 'QPC Hafs' },
+    { value: 'image', label: 'Image' },
+  ],
+  mushafs: [
+    { id: 1, name: 'KFGQPC V2', pagesCount: 604 },
+    { id: 6, name: 'Indopak 16 lines', pagesCount: 548 },
+  ],
+  outlineFonts: ['qpc-dotted', 'qpc-outline'],
 }

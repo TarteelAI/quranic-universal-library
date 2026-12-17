@@ -19,6 +19,7 @@ class SiteNav
         'Mushaf layouts' => ['layout-panel-top', 'Words on each line of each page.'],
         'Tajweed rules' => ['palette', 'Rules marked on each letter.'],
         'Quran scripts and fonts' => ['type', 'Each script in its fonts.'],
+        'Export images' => ['image-down', 'Words, ayahs and pages as pictures.'],
       },
       'Audio & segments' => {
         'Surah audio segments' => ['audio-waveform', 'Word timestamps, surah by surah.'],

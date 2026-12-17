@@ -11,7 +11,7 @@ class SiteNav
     'languages', 'case-sensitive', 'book-open-text', 'info', 'layout-panel-top', 'palette', 'type', 'audio-waveform',
     'timer', 'scissors', 'workflow', 'mic', 'whole-word', 'split', 'sprout', 'tags', 'network', 'repeat', 'copy',
     'list-tree', 'layers', 'git-compare', 'file-diff', 'audio-lines', 'columns', 'hash', 'book-open', 'circle-help',
-    'award',
+    'award', 'image-down',
   ].freeze
 
   Link = Data.define(:label, :href, :description, :category, :icon, :external, :inertia) do

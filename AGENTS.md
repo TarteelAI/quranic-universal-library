@@ -244,6 +244,13 @@ its query and options are in the query string (`q`, `exact`, `across`, `script`,
 `Search::ResultsPage::PER_PAGE` ayahs (an out-of-range `?page=` is a 404), and each ayah comes cut
 into matched and unmatched parts (`Search::Highlighter.segments`), so the page draws the matches
 without HTML from the server. The display scripts and their fonts are `Search::DisplayScripts`.
+The ayah page `/ayah/:key` (`Site::AyahsController`, `site/AyahPage`, data from `Ayahs::Page`) is
+outside the groups too, and answers only page loads and Inertia visits (`Ayahs::PageRequest`): the
+old tool pages open `/ayah/:key` in a dialog with `fetch`, XHR or a Turbo Frame, and those requests,
+like the `/ayah/:key/*` partials, keep the old answer (`AyahController`). The open tab (`tab`) and its
+choices (`script`, `translations`, `tafsirs`, `word_translation`, `transliteration`, `reciter`) are in
+the query string; only the open tab's prop is filled, so a tab or choice change is a partial reload of
+that prop. Search results link there.
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 

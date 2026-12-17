@@ -283,6 +283,10 @@ Rails.application.routes.draw do
     get :mushaf
   end
 
+  # The ayah page; the old tool pages' dialogs (fetch, XHR, Turbo Frame) keep the old answer below.
+  constraints(Ayahs::PageRequest) do
+    get '/ayah/:key', to: 'site/ayahs#show', as: :ayah_page, constraints: { key: %r{[^/]+} }
+  end
   get '/ayah/:key', to: 'ayah#show', as: :ayah
   get '/ayah/:key/text', to: 'ayah#text', as: :ayah_text
   get '/ayah/:key/translations', to: 'ayah#translations', as: :ayah_translations

@@ -49,7 +49,8 @@ module Api
         return if @token
 
         response.headers['WWW-Authenticate'] = 'Bearer realm="QUL", error="invalid_token"'
-        render_error :unauthorized, 'invalid_token', 'Sign in with `qul auth login`, or set QUL_TOKEN.'
+        render_error :unauthorized, 'invalid_token', 'Sign in with `qul auth login`, or set QUL_TOKEN.',
+                     download_mode: DownloadMode.current
       end
 
       def consume_code
@@ -64,8 +65,8 @@ module Api
         }
       end
 
-      def render_error(status, error, description)
-        render status:, json: { error:, error_description: description }
+      def render_error(status, error, description, **extra)
+        render status:, json: { error:, error_description: description, **extra }
       end
     end
   end

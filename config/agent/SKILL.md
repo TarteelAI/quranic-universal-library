@@ -61,12 +61,17 @@ shape), offer it first.
 ## 4. Download
 
 Install `@tarteelai/qul` (`npm install -g @tarteelai/qul`) or run `npx @tarteelai/qul` (Node 24,
-zero dependencies). Run `qul add` (flags in **Commands** below) to download each resource and its
-`requires` into `<dir>/<slug>/` (default `qul/`), verify every MD5, and write `qul.lock`.
-`--extract` unpacks `.zip` archives next to them; legacy `.bz2` archives unpack with `bunzip2`. Pass
-`--yes` on a terminal only after the developer confirmed in step 3.
+zero dependencies). Most QUL downloads are ZIP archives (including some named `.bz2`, which
+`--extract` detects by file header); pass `--extract` with `qul add` (flags in **Commands** below)
+to download each resource and its `requires` into `<dir>/<slug>/` (default `qul/`), verify every
+MD5, unpack ZIPs beside the archive, and write `qul.lock`. Only true bzip2 files need `bunzip2`.
+Because the archive stays beside the unpacked files so `qul install` and `qul check` can verify its
+checksum, exclude the archive when bundling app assets (for example, reference unpacked files
+explicitly in Flutter's `pubspec.yaml` rather than globbing a directory that contains archives).
+Pass `--yes` on a terminal only after the developer confirmed in step 3.
 
-Check account requirements with `qul auth status`:
+Check account requirements with `qul auth status` (it reports the site's `download_mode` even when
+signed out):
 
 - **Sign-in required:** run `qul auth login` (browser) or `qul auth login --manual` (SSH/headless);
   set `QUL_TOKEN` in CI or sandboxes. Never print, log or commit a token. Revoke with `qul auth

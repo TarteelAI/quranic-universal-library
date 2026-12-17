@@ -62,6 +62,17 @@ them is in [`AGENTS.md`](AGENTS.md).
 - **Why:** no new dependency, no request-time lookup, and switching back is a config change.
 - **Cost:** a switch needs a restart, and there is no staff-only preview in production.
 
+### Home, the catalog and the content pages are no longer page groups
+
+- **Decision:** `home`, `catalog` and `content` are always served by the new pages. Their routes
+  have no page group constraint, `PageGroups` no longer knows them, and the old ERB views,
+  controllers and presenters they replaced are deleted. `apps`, `start`, `requests` and `account`
+  stay switchable. The old pages' help dialogs still fetch `/docs/:key` from the old docs action
+  (`Content::DocsRequest`), and the old `/change_logs` URLs redirect to the changelog.
+- **Why:** production has run these groups since their launch, and keeping two copies of every
+  page doubled the work of each change and the routes, props and specs that switched between them.
+- **Cost:** going back to an old page means a git revert and a deploy, not a setting.
+
 ### Catalog search runs in Ruby over the loaded catalog
 
 - **Decision:** catalog search is a query object that loads the published catalog once and

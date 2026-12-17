@@ -156,13 +156,13 @@ New pages are Inertia + React 19 + TypeScript, built by Vite (`vite_rails`, `con
 
 ### Page groups
 
-New pages take over existing URLs one page group at a time. `QUL_PAGE_GROUPS` is a deploy-time,
-comma-separated list of the groups the new pages serve: `home`, `catalog` (`/resources` and
-below), `apps`, `content`, `start`, `requests` and `account` (`PageGroups` in `app/services/page_groups.rb`). Unset means every
-URL is served by the old ERB views. A group takes over only the URLs that have a new page so far (for
-`catalog`: `/resources`, `/resources/:type` and the detail page `/resources/:type/:slug`); the
-rest of the group stays on the old views. `home` serves `/` (`Site::HomeController`; off, the old
-landing page). `apps` serves the apps directory `/apps` (`Site::AppsController`), which has no old
+Home (`/`, `Site::HomeController`), the catalog (`/resources`, `/resources/:type` and the detail
+page `/resources/:type/:slug`) and the content pages below are always the new pages: their old ERB
+views are gone and their routes have no constraint (DECISIONS.md). The other new pages are page
+groups that can be switched off. `QUL_PAGE_GROUPS` is a deploy-time, comma-separated list of the
+groups that are on: `apps`, `start`, `requests` and `account` (`PageGroups` in
+`app/services/page_groups.rb`, which raises for any other name). Unset means all four are off.
+`apps` serves the apps directory `/apps` (`Site::AppsController`), which has no old
 page: off, it is a 404 and no new page links to it. Its entries are the published `App` rows of the
 CMS database (`AppDirectory`: the featured apps, those with a `position`, first in position
 order, then the others by id; the home page's apps band shows the first eight), which editors
@@ -174,19 +174,19 @@ entry id (`import_key`): an entry that has a row is skipped. Its "Submit your
 app" form (`?submit=1` opens it; the home page's button links there) posts to `POST /apps`
 (`Site::AppSubmissionsController`), which needs a signed-in user, takes at most
 `App::DAILY_LIMIT` submissions per user and day, and stores an unpublished `App` row.
-`content` serves the docs index `/docs` and `/docs/:key` (`Content::DocsController`, body from
+The docs index `/docs` and `/docs/:key` are served (`Content::DocsController`, body from
 `Content::DocPage`, side navigation from `Content::DocsNavigation`, both read from
 `config/docs.yml`) for page loads and Inertia visits only (`Content::DocsRequest`): the old pages'
 help dialogs fetch `/docs/:key` with `fetch` (Accept `*/*`) or as XHR and keep the old answer, and
 so do the keys only an ERB partial under `app/views/docs` serves. The docs search index
-`/docs/search-index` (`Content::DocsSearchIndex`, JSON) belongs to the group too: the docs layout's
-search field and the spotlight's Docs group fetch it once per page load, on first use, and match in
-the browser (`lib/docs-search.ts`); the shared `nav.docsSearch` says whether it exists.
-`content` also serves `/faq`, `/credits` and the tools overview `/tools` (`Content::PagesController`).
+`/docs/search-index` (`Content::DocsSearchIndex`, JSON): the docs layout's search field and the
+spotlight's Docs group fetch it once per page load, on first use, and match in the browser
+(`lib/docs-search.ts`). The new pages also serve `/faq`, `/credits` and the tools overview `/tools`
+(`Content::PagesController`).
 They read what the old pages read; FAQ answers and credits descriptions are editor HTML reduced to
 prose on the server (`Content::Prose`). The tools overview groups `ToolsHelper#developer_tools` as
 the Contribute menu does (`SiteNav::ContributeTools.overview`) and links to the old tool pages.
-`content` also serves the changelog `/changelog` and `/changelog/:id` (`Content::ChangelogController`,
+The changelog is `/changelog` and `/changelog/:id` (`Content::ChangelogController`,
 entries from `Content::Changelog`, 20 per page, an out-of-range `?page=` is a 404). The old
 `/change_logs` URLs answer 301 there (an old page of 10 goes to the new page holding its entries),
 and the detail page's Changelog tab links to the new entries.
@@ -194,9 +194,9 @@ and the detail page's Changelog tab links to the new entries.
 it is a 404 and no new page links to it. Its answers are in the query string (`goal`, `platform`,
 `feature`, `script`, `lang`, comma lists; `GuidedSetup::Answers`), and it opens at the first
 unanswered step. It ends on `/resources?goal=…`, which the routes send to the setup's results
-while `start` and `catalog` are both on: a section per need (`GuidedSetup.result`, which maps the
+while `start` is on: a section per need (`GuidedSetup.result`, which maps the
 answers to checklist items, each with the catalog filters that list it) with its first cards and a
-link to that catalog search. With `catalog` off the setup ends on a plain link to `/resources`.
+link to that catalog search.
 `start` also serves the starter kits `/kits` and `/kits/:key` (`Start::KitsController`): curated
 sets of resources in `config/kits.yml`, read through `Kits`, which name each resource by slug
 (`spec/services/kits_spec.rb` fails when one is not published; an item unpublished later drops out
@@ -262,19 +262,19 @@ groups, for every new page: the header's search button and ⌘K / Ctrl K open th
   (`Catalog::Samples`) loads its preview as an optional prop (`recitationPreview`, …) once it
   nears the screen (`WhenVisible`), in a well that already has its final height.
 
-- New routes go in the one block in `config/routes.rb` that wraps them in
-  `constraints(PageGroups.constraint(:catalog))`. The block sits above the old routes for the same
-  paths: when the group is off the constraint fails and the old route answers, so turning a group
-  off restores the old page with no code change. The setting is read per request.
-- Request specs set the groups per example group: `page_groups: %w[catalog]` or
-  `page_groups: []` (`spec/clone_helper.rb`). Write a spec for both states.
+- A switchable group's routes sit in a block of `config/routes.rb` wrapped in
+  `constraints(PageGroups.constraint(:<group>))`, above any old route for the same paths: when the
+  group is off the constraint fails and the old route (or a 404) answers, with no code change. The
+  setting is read per request. A new page that will not be switched off needs no constraint.
+- Request specs set the groups per example group: `page_groups: %w[account]` or
+  `page_groups: []` (`spec/clone_helper.rb`). For a switchable group, write a spec for both states.
 
 ### Card previews (sprint 002, story 002-03)
 
 A resource card on the catalog and type pages shows a preview fitted to its type. The page props
 carry only each card's `previewKind` (`Previews::Card.kind`) and `previewVersion`; the card fetches
-the preview as JSON from `/resources/:type/:slug/preview?v=<version>` (`Catalog::PreviewsController`,
-catalog group; the URL is `cardPreviewUrl`) once it comes
+the preview as JSON from `/resources/:type/:slug/preview?v=<version>` (`Catalog::PreviewsController`;
+the URL is `cardPreviewUrl`) once it comes
 within 200 px of the viewport (`components/previews/card-preview.tsx`), so its fonts are declared
 and downloaded only then. The JSON is the detail page's provider (`Previews.for`) asked for the
 start of the Quran and cut by a card serializer (`Previews::Card*Resource`): a layout's page 1,
@@ -308,12 +308,11 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
 - The bundle tray (header, `components/qul/bundle.tsx`) lists these same links, so it changes no
   download rule or count. The bundle is a list of resource ids in `localStorage` (`qul-bundle`,
   `lib/bundle.ts`); the server never stores it, and the server render and hydration see it empty.
-  The tray asks `/bundle?ids=…` (`Catalog::BundlesController`, catalog group) what the ids are
+  The tray asks `/bundle?ids=…` (`Catalog::BundlesController`) what the ids are
   now: an id that is no longer a published resource, and a restricted resource, come back
-  without files and show as unavailable. With `catalog` off there is no tray (`nav.bundle`).
+  without files and show as unavailable.
 - `QUL_DOWNLOAD_MODE` (`DownloadMode`): `sign_in` (the default) sends an anonymous visitor to
-  sign-in, which returns to `/resources/:type/:slug?download=<file id>` (with the `catalog` group
-  off, to the download URL itself, because the old page ignores the parameter). The detail page
+  sign-in, which returns to `/resources/:type/:slug?download=<file id>`. The detail page
   starts that download in a hidden frame and takes the parameter out of the URL; `public` sends
   the file without an account. An unknown value stops the boot. Request specs set it with
   `download_mode: 'public'`.
@@ -369,7 +368,7 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   new page serves it (`inertia`), which depends on the page groups; `NavAnchor` renders an
   Inertia `<Link>` or a plain `<a>` from that. The Inertia version names the page groups
   (`config/initializers/inertia_rails.rb`), so a tab loaded under another setting reloads in full
-  on its next visit and gets the current navigation. With `content` on, the only old pages the
+  on its next visit and gets the current navigation. The only old pages the
   header, menus and footer link are the contributor tools and sign-in. The contributor tools in
   the Contribute menu are `ToolsHelper#developer_tools`. The header shows a signed-in user as their initials; the button opens the account menu (profile,
   account settings, sign out). The shared prop `auth` holds only `{ user: { initials, name } }`
@@ -392,7 +391,7 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   when a page needs them. Each exported component needs an entry in `app/frontend/test/kit.tsx`:
   `components/kit.ssr.test.tsx` renders it on the server and `components/kit.test.tsx` hydrates
   that HTML and fails on a hydration mismatch.
-- Tests per page: a request spec (props, both page group states, head), a Vitest component test
+- Tests per page: a request spec (props, both states of a switchable page group, head), a Vitest component test
   and an SSR render test, and a Playwright spec for behaviour across pages. A request spec that
   must see server-rendered HTML wraps the request in `SsrServer.with_ssr { … }`
   (`spec/support/ssr_server.rb`), which starts `public/vite-ssr/ssr.mjs` with Node and fails when
@@ -468,10 +467,11 @@ LOOK_PATH=/resources/font yarn test:browser look.spec.ts   # screenshots of one 
 ```
 
 - The command starts Vite (`localhost:3036`) and `bin/rails server -p 3000` with
-  `QUL_PAGE_GROUPS=home,catalog,apps,content,start,requests,account`, or reuses servers already on those ports. When Rails runs
+  `QUL_PAGE_GROUPS=apps,start,requests,account`, or reuses servers already on those ports. When Rails runs
   in Docker, start it there first with the page groups set, plus the `socat` forward (below):
-  `docker exec -d -e QUL_PAGE_GROUPS=home,catalog,apps,content,start,requests,account qul-dev bin/rails server -b 0.0.0.0 -p 3000`.
-  The global setup stops the run when the reused server does not serve the catalog group.
+  `docker exec -d -e QUL_PAGE_GROUPS=apps,start,requests,account qul-dev bin/rails server -b 0.0.0.0 -p 3000`.
+  The global setup stops the run when the reused server does not serve the catalog and `/start`
+  as new pages.
 - Each test prints a provenance line: `real backend`, or `mixed` with the routes it stubbed
   (stub through the `stubs.route` fixture in `spec/browser/support/test.ts`, never `page.route`).
   Every test answers GA4's collect requests itself, so no browser test sends page views to Google;

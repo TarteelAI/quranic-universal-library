@@ -92,6 +92,7 @@ Rails.application.routes.draw do
   get 'foot_notes/:id', to: 'foot_notes#show'
 
   devise_for :users, controllers: {
+    confirmations: 'users/confirmations',
     passwords: 'users/passwords',
     registrations: 'users/registrations',
     sessions: 'users/sessions',

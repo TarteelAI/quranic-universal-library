@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react'
+import { Link, useForm } from '@inertiajs/react'
 import * as React from 'react'
 
 import { SiteShell } from '@/components/layout'
@@ -52,12 +52,12 @@ export default function SignInPage({ email }: UsersSessionsNew) {
             id="sign-in-password"
             label="Password"
             action={
-              <a
+              <Link
                 href={newUserPassword().url}
                 className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 Forgot your password?
-              </a>
+              </Link>
             }
           >
             {(control) => (

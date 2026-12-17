@@ -10,9 +10,12 @@ module Exports
   # picture must not depend on the visitor's theme.
   #
   # /exports is the index of these pages, a contribution tool in the site's own layout: a form for
-  # each that opens it.
+  # each that opens it. /exports/images saves them as pictures in the browser: it loads each page
+  # in a frame and draws `#content` onto a canvas, so the server only serves the pages.
   class PagesController < InertiaController
-    before_action(except: :index) { @render_target = true }
+    KINDS = ['word', 'ayah', 'mushaf_page'].freeze
+
+    before_action(except: [:index, :images]) { @render_target = true }
 
     def index
       @word_scripts = WordText.scripts
@@ -22,6 +25,19 @@ module Exports
         title: 'Export images - QUL',
         description: 'Draw a word, an ayah or a mushaf page alone in any Quran script, to capture as a picture, ' \
                      'and check the lines of a whole mushaf.',
+      )
+    end
+
+    def images
+      @kind = KINDS.include?(params[:kind]) ? params[:kind] : 'ayah'
+      @word_scripts = WordText.scripts
+      @ayah_scripts = Ayahs::Page::SCRIPTS
+      @mushafs = Mushaf.where(enabled: true).order(:id).pluck(:id, :name, :pages_count)
+      @surahs = Surahs.all
+      render_inertia 'exports/ImageExportPage', meta: page_meta(
+        title: 'Save Quran images - QUL',
+        description: 'Save a word, an ayah or a mushaf page as a PNG, JPEG or WebP picture, in any Quran script, ' \
+                     'colour and size, one at a time or a range in a zip. Drawn in your browser.',
       )
     end
 
@@ -85,6 +101,9 @@ module Exports
 
     def render_export(page, title)
       @font_size = options.font_size
+      @color = options.color
+      @max_width = options.max_width
+      @padding = options.padding
       @css_class = options.css_class
       @outline_font = options.outline_font
       render_inertia page, meta: page_meta(title: "#{title} - Export - QUL", robots: 'noindex')

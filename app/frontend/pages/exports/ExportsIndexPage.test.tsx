@@ -39,6 +39,12 @@ describe('exports/ExportsIndexPage', () => {
     ])
   })
 
+  it('links to the image tool', () => {
+    renderPage(ExportsIndexPage, { props: indexProps, url: '/exports' })
+
+    expect(screen.getByRole('link', { name: /Save Quran images/ }).getAttribute('href')).toBe('/exports/images')
+  })
+
   it('starts the scripts at QPC V1 and lists the image only for an ayah', () => {
     renderPage(ExportsIndexPage, { props: indexProps, url: '/exports' })
 

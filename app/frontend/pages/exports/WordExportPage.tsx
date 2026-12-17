@@ -13,6 +13,9 @@ export default function WordExportPage(props: ExportsPagesWord) {
       nextKey={props.nextKey}
       fileName={props.fileName}
       fontSize={props.fontSize}
+      color={props.color}
+      maxWidth={props.maxWidth}
+      padding={props.padding}
       cssClass={props.cssClass}
       script={props.script}
       scripts={props.scripts}

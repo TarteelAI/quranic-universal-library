@@ -279,6 +279,7 @@ Rails.application.routes.draw do
   # Pages drawn alone for scripts/export.js and the line checks (Exports::PagesController).
   get 'exports', to: 'exports/pages#index', as: :exports_index
   scope 'exports', controller: 'exports/pages', as: :exports do
+    get :images
     get :word
     get :ayah
     get :mushaf_page

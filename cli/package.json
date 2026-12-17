@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/TarteelAI/quranic-universal-library.git",
+    "url": "git+https://github.com/TarteelAI/quranic-universal-library.git",
     "directory": "cli"
   },
   "homepage": "https://qul.tarteel.ai/docs/api",

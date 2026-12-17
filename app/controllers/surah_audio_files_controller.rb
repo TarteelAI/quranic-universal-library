@@ -182,13 +182,12 @@ class SurahAudioFilesController < CommunityController
 
   # The fixed file on disk (the audio hub's encoded mp3, else the editor's
   # export), which the builder opens instead of the published file. Only in
-  # development with qul-scripts loaded, and only for users who may open the
-  # audio tools, which serve it; nil otherwise, so production keeps the
-  # published file.
+  # development with qul-scripts loaded; nil otherwise, so production keeps
+  # the published file.
   LOCAL_AUDIO_KINDS = { 'mp3' => 'Fixed MP3 on disk', 'edited' => 'Edited file on disk' }.freeze
 
   def local_audio_for(audio_file)
-    return nil unless local_audio_access? && defined?(AudioHub::SurahFiles)
+    return nil unless local_audio_access?
 
     files = AudioHub::SurahFiles.new(recitation_id: audio_file.audio_recitation_id, chapter_id: audio_file.chapter_id)
     kind, label = LOCAL_AUDIO_KINDS.find { |k, _| files.local_path(k) }
@@ -202,10 +201,7 @@ class SurahAudioFilesController < CommunityController
   end
 
   def local_audio_access?
-    return false unless Rails.env.development? && Rails.application.config.x.qul_scripts_available
-
-    current_user.present? && (current_user.try(:super_admin?) || current_user.try(:is_admin?) ||
-      current_user.try(:is_audio_annotator?))
+    Rails.env.development? && Rails.application.config.x.qul_scripts_available
   end
 
   def load_audio_file

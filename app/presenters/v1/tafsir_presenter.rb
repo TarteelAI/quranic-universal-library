@@ -55,7 +55,10 @@ module V1
 
       params[:ayah_key] = verses.order('RANDOM()').limit(1).first.verse_key
 
-      tafsirs_for_ayah.order("RANDOM()").first
+      # When language/resource_ids match no tafsir, the view would call
+      # methods on nil and answer with a 500.
+      tafsirs_for_ayah.order('RANDOM()').first ||
+        raise(::Api::RecordNotFound, 'No tafsir found for the given filters.')
     end
 
     def resource_content

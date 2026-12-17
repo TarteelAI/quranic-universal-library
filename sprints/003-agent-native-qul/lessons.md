@@ -28,3 +28,7 @@ _Append new entries at the END. Heading: `### <short topic> — <STORY_ID>`. Nev
 ### Gate RuboCop lints whole files — 003-01
 
 `bin/gate` lints every changed Ruby file whole, and some legacy files carry many pre-existing offenses (`app/services/docs_page_service.rb` has ~150). Editing such a file fails the gate. Put new code in a new file, or autocorrect the legacy file in its own commit. Inside `qul-sprint-003`, `git` fails because the worktree's `.git` points at a host path. List the changed files on the host and pass them to `docker exec qul-sprint-003 bundle exec rubocop`.
+
+### Container sees a half-written file right after an edit — 003-03
+
+The `qul-sprint-003` bind mount can briefly show a truncated copy of a file edited on the host, so an RSpec run started straight after an edit can fail with `SyntaxError ... unexpected end-of-input` in a file that is fine. Wait until `docker exec qul-sprint-003 ruby -c <file>` passes before running the specs, rather than chasing a syntax error that is not there.

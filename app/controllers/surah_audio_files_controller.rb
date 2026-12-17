@@ -180,10 +180,7 @@ class SurahAudioFilesController < CommunityController
     end
   end
 
-  # The fixed file on disk (the audio hub's encoded mp3, else the editor's
-  # export), which the builder opens instead of the published file. Only in
-  # development with qul-scripts loaded; nil otherwise, so production keeps
-  # the published file.
+  # Audio hub's fixed file on disk, opened instead of the published one (development only).
   LOCAL_AUDIO_KINDS = { 'mp3' => 'Fixed MP3 on disk', 'edited' => 'Edited file on disk' }.freeze
 
   def local_audio_for(audio_file)

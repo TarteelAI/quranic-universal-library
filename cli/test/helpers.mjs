@@ -93,6 +93,7 @@ export async function fakeQul(t, { routes = {}, handle, users = {}, downloadMode
           return json(response, 401, {
             error: 'invalid_token',
             error_description: 'Sign in with `qul auth login`, or set QUL_TOKEN.',
+            download_mode: downloadMode,
           })
         if (request.method === 'DELETE') {
           qul.tokens.delete(bearer)

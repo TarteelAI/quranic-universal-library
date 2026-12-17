@@ -146,7 +146,14 @@ test('auth logout revokes the token on the server and deletes it locally', async
 
   const status = await runCli(['auth', 'status'], { env })
   assert.equal(status.code, 1)
-  assert.match(status.stderr, /Not signed in/)
+  assert.match(status.stderr, /Not signed in.*Download mode: sign_in \(downloads require an account\)/)
+})
+
+test('auth status reports download_mode when signed out in public mode', async (t) => {
+  const { env } = await setup(t, { downloadMode: 'public' })
+  const status = await runCli(['auth', 'status'], { env })
+  assert.equal(status.code, 1)
+  assert.match(status.stderr, /Not signed in.*Download mode: public \(downloads work without an account\)/)
 })
 
 test('auth status names a revoked token', async (t) => {
@@ -164,7 +171,8 @@ test('a stored token is only sent to the site that issued it', async (t) => {
   const result = await runCli(['auth', 'status'], { env: { ...env, QUL_BASE_URL: other.origin } })
   assert.equal(result.code, 1)
   assert.match(result.stderr, /Not signed in/)
-  assert.equal(other.requests.length, 0)
+  assert.equal(other.requests.length, 1)
+  assert.equal(other.requests[0].headers.authorization, undefined)
   assert.ok(qul.tokens.has('qul_issued1'))
 })
 

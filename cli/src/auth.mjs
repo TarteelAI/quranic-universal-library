@@ -150,10 +150,19 @@ async function manualCode(ctx, params) {
 
 export async function status(ctx) {
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
-  if (!auth) throw new CliError(`Not signed in to ${ctx.baseUrl}. Run \`qul auth login\`, or set QUL_TOKEN.`)
-  const response = await api(ctx, '/api/cli/me', { token: auth.token })
+  const response = await api(ctx, '/api/cli/me', auth ? { token: auth.token } : {})
   if (response.status === 401) {
-    throw new CliError(`The token from ${auth.source} was rejected (revoked or expired). Run \`qul auth login\`.`)
+    const body = await response.json().catch(() => null)
+    const mode = body?.download_mode
+    const modeNote = mode
+      ? ` Download mode: ${mode} (${mode === 'public' ? 'downloads work without an account' : 'downloads require an account'}).`
+      : ''
+    if (!auth) {
+      throw new CliError(`Not signed in to ${ctx.baseUrl}.${modeNote} Run \`qul auth login\`, or set QUL_TOKEN.`)
+    }
+    throw new CliError(
+      `The token from ${auth.source} was rejected (revoked or expired).${modeNote} Run \`qul auth login\`.`,
+    )
   }
   if (!response.ok) throw await responseError(response)
   const { user, token, download_mode } = await readJson(response)

@@ -6,6 +6,8 @@
     <%# Turbo Drive from an old page must not swap this page in: it loads with a full page visit. %>
     <meta name="turbo-visit-control" content="reload">
     <%= csrf_meta_tags %>
+    <%# Export pages (Exports::PagesController) are captured by scripts: no theme, error reporting or analytics. %>
+    <% unless @render_target %>
     <%# The theme before the first paint: a stored light or dark, else (none or 'system') the system setting. lib/theme.ts in app/frontend uses the same key. %>
     <script>
       (function () {
@@ -15,6 +17,7 @@
         if (dark) document.documentElement.classList.add('dark');
       })();
     </script>
+    <% end %>
     <%= inertia_meta_tags default_title: 'Quranic Universal Library' %>
     <%= inertia_ssr_head %>
     <link rel="icon" type="image/png" href="/favicon-48x48.png" sizes="48x48">
@@ -24,7 +27,7 @@
     <% if ENV['REVIEW_OVERLAY_SCRIPT'].present? %>
     <%= render 'shared/review_overlay' %>
     <% end %>
-    <% unless Rails.env.development? %>
+    <% unless Rails.env.development? || @render_target %>
       <%# Browser error reporting, as on the old pages (shared/_meta_tags.html.erb). %>
       <script src="https://js.sentry-cdn.com/9c9baca096bbb40bba9c1e944694d76c.min.js" crossorigin="anonymous"></script>
       <script>
@@ -33,6 +36,7 @@
         });
       </script>
     <% end %>
+    <% unless @render_target %>
     <%# GA4. Page views are sent by the app (app/frontend/lib/analytics.ts) on the first load and on every Inertia visit. %>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-57749XV2P9"></script>
     <script>
@@ -41,6 +45,7 @@
       gtag('js', new Date());
       gtag('config', 'G-57749XV2P9', { send_page_view: false });
     </script>
+    <% end %>
     <%= vite_react_refresh_tag %>
     <%= vite_client_tag %>
     <%= vite_typescript_tag 'inertia.tsx' %>

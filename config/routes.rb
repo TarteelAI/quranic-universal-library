@@ -276,7 +276,8 @@ Rails.application.routes.draw do
   resources :surah_infos, except: :destroy
   resources :translation_diffs, only: [:index, :show]
 
-  namespace :exports do
+  # Pages drawn alone for scripts/export.js and the line checks (Exports::PagesController).
+  scope 'exports', controller: 'exports/pages', as: :exports do
     get :word
     get :ayah
     get :mushaf_page

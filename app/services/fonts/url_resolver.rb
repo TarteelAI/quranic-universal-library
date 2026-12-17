@@ -50,7 +50,10 @@ module Fonts
         'ttf' => 'surah-names/v4/surah-name-v4'
       },
       'quran-common' => { 'woff2' => 'common/quran-common', 'woff' => 'common/quran-common', 'ttf' => 'common/quran-common' },
-      'bismillah' => { 'woff2' => 'bismillah/bismillah' }
+      'bismillah' => { 'woff2' => 'bismillah/bismillah' },
+      # The outline fonts an export can draw a mushaf page in (`?font=`), for tracing sheets.
+      'qpc-dotted' => { 'otf' => 'KFGQPCDotFont' },
+      'qpc-outline' => { 'otf' => 'Outlinedv001' }
     }.freeze
 
     # Other spellings of a code found in mushaf font names and script meta.

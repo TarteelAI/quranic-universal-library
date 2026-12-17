@@ -343,8 +343,24 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Root `/docs/` is gitignored (sprint 001 lessons.md), so store `SKILL.md` in `config/agent/SKILL.md`. Intentionally omit a site-root `/AGENTS.md` route to avoid confusion with the repository's own contributor `AGENTS.md`; `/llms.txt` + `/skill/SKILL.md` is the canonical discovery surface. Keep `/api/v1` untouched and describe policies neutrally without referencing live-site weaknesses."
+      "passes": true,
+      "notes": "Root `/docs/` is gitignored (sprint 001 lessons.md), so store `SKILL.md` in `config/agent/SKILL.md`. Intentionally omit a site-root `/AGENTS.md` route to avoid confusion with the repository's own contributor `AGENTS.md`; `/llms.txt` + `/skill/SKILL.md` is the canonical discovery surface. Keep `/api/v1` untouched and describe policies neutrally without referencing live-site weaknesses.",
+      "completedAt": "2026-12-04T17:08:47Z",
+      "handoff": {
+        "decisions": [
+          "Content::AgentController < EdgeCachedController serves GET /llms.txt (text/plain, built by Content::LlmsTxt.render(request.base_url)) and GET /skill/SKILL.md (text/markdown, config/agent/SKILL.md read per request); unnamed routes beside the catalog JSON above every page-group constraint. ETag is the body, so editing SKILL.md, docs.yml, kits.yml or Taxonomy rotates it.",
+          "llms.txt links are absolute from request.base_url (so dev/staging describe themselves); SKILL.md is static and names https://qul.tarteel.ai paths, with QUL_BASE_URL as the override. llms.txt is mode-independent (does not read DownloadMode) so a mode flip never leaves a stale cached claim; it says downloads may need an account and that 401 JSON names the steps.",
+          "Docs pages are listed per docs.yml category, child pages titled after their parent (Tutorials: Recitation); contribute-code/contribute-data go under the llms.txt Optional section. /cli/authorize is named as plain code, not a link (without query params it is an error page).",
+          "SKILL.md frontmatter is {name: qul, description}. It tells agents to clone the repo and run node <clone>/cli/bin/qul.mjs, since the CLI package is private (npm publishing is a human step). It points revocation at the QUL profile page, which 003-10 builds.",
+          "The spec derives truth from the CLI source instead of a copy: command/flag map parsed from HELP in cli/src/cli.mjs, env vars from its Environment block, lock fields/types from FIELDS in cli/src/lock.mjs; every qul command and every help flag must appear in SKILL.md code, and no unknown flag may. Route check uses Rails.application.routes.recognize_path on every /api, /docs, /cli, /skill path in llms.txt, SKILL.md and api.md (placeholders filled; /api/v1 excluded as it is named only as the API not to call), and docs paths must have a Markdown file. Mutating a flag or a catalog path in SKILL.md turns it red.",
+          "api.md keeps the Coming soon notice, the planned /api/v1 and Follow Along sections; adds Download-First Workflow, Catalog JSON, The qul CLI (Signing in), Coding Agents. docs.yml api badge stays Coming soon (docs_spec asserts it); only its description changed. robots.txt needed no change; the existing robots example now also asserts /llms.txt, /skill/SKILL.md and /api/catalog/* are allowed."
+        ],
+        "concerns": [
+          "Evidence: spec/requests/content/agent_spec.rb 10 examples (headers/304/no cookie signed in, page_groups [] and all on), plus docs_spec, docs_markdown_spec and catalog/downloads_spec (102 examples, SSR headings parity for /docs/api included) green; RuboCop clean on changed Ruby files. Not checked against a running server or Cloudflare; bin/gate not run (driver).",
+          "The api.md CLI link points at tree/main/cli, which exists only once the sprint merges to main. The Cloudflare cache rule (owner step) should cover /llms.txt and /skill/SKILL.md with the catalog JSON."
+        ]
+      },
+      "filesChanged": 8
     },
     {
       "id": "003-10",
@@ -362,8 +378,22 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Do not edit `app/controllers/profiles_controller.rb` or `app/views/profiles/*.html.erb` (protected surface). Reuse existing Mizan primitives (`CopyButton`, `Button`, `Card`). Register every new export in `app/frontend/test/kit.tsx` and add `DELETE /profile/cli_tokens/:id` to `config/initializers/typelizer.rb`."
+      "passes": true,
+      "notes": "Do not edit `app/controllers/profiles_controller.rb` or `app/views/profiles/*.html.erb` (protected surface). Reuse existing Mizan primitives (`CopyButton`, `Button`, `Card`). Register every new export in `app/frontend/test/kit.tsx` and add `DELETE /profile/cli_tokens/:id` to `config/initializers/typelizer.rb`.",
+      "completedAt": "2026-12-04T17:18:08Z",
+      "handoff": {
+        "decisions": [
+          "Tokens reach /profile/edit as a new cliTokens prop of Account::ProfilesEditResource (many :cli_tokens, Account::CliTokenResource), built by Account::Profile.cli_tokens(user): CliToken.active for the user, newest first, as CliTokenRow {id, name, prefix (token_prefix), created_on, last_used_on|null, expires_on|null} in the page date format. The digest and plaintext never leave the model (a spec checks the HTML for both).",
+          "Revoke is Account::CliTokensController#destroy (InertiaController, authenticate_user!) at DELETE /profile/cli_tokens/:id, as: :account_cli_token, inside PageGroups.constraint(:account) (404 when off; old ProfilesController and its views untouched). It finds within CliToken.where(user: current_user), so another user's token is a 404 (no cross-user id probing); an already revoked or expired one (a second tab, a double click) redirects back to /profile/edit with a flash alert instead of replacing the settings page with a 404. An active one is revoked, then a redirect (303 under Inertia) to /profile/edit with a flash notice the shell shows as a toast. No confirmation step (story: one-click). typelizer include gained /profile/cli_tokens/:id; generated helper accountCliToken.",
+          "AgentPrompt (components/qul/agent-prompt.tsx, registered in test/kit.tsx) takes {task, command?}: shows 'Read /skill/SKILL.md and follow it to <task>' with the skill path as a link and a Copy agent prompt button, plus the command with Copy qul command when given, and a link to /docs/api#the-qul-cli. The copied prompt uses window.location.origin at click time (the CopyButton pattern already used by download-panel and bundle), so SSR and hydration render identical HTML and dev/staging copy their own origin.",
+          "Placement: ResourcePage sidebar between DownloadPanel and WorksWith with `qul add <toParam>`, omitted entirely when props.restriction is set (restricted = view only; qul add refuses restricted resources), even for admins who can download. KitPage aside with `qul add --kit <key>`; the kit key is read from usePage().props because React strips a `key` prop before it reaches the page component. SetupPage gets a prompt-only card (no single command fits an unanswered setup) below the step footer.",
+          "No new server props were needed for the three pages: resource.toParam/name and kit key/title already exist."
+        ],
+        "concerns": [
+          "Evidence: spec/requests/account/cli_tokens_spec.rb 6 examples (listing scope/order/fields, own revoke then Bearer /api/cli/me 401, 404 for another user's token, redirect with an alert for a revoked or expired one, anonymous redirect, group off 404 + old controller); spec/requests/account, start, catalog/resource_pages (SSR sweep of every published resource) and site_shell 106 green. Vitest 416 green across pages/account, start, catalog and components (kit.test/kit.ssr.test cover AgentPrompt SSR + hydration). typecheck, lint:frontend, format:frontend, typelizer:check and RuboCop clean. Not yet seen in a browser (003-11)."
+        ]
+      },
+      "filesChanged": 25
     },
     {
       "id": "003-11",
@@ -379,8 +409,21 @@
       ],
       "difficulty": "med",
       "needsOwner": [],
-      "passes": false,
-      "notes": "Follow AGENTS.md browser test conventions (`spec/browser/support/test.ts`, no `page.route`). For `/cli/authorize` loopback testing inside Playwright, bind an ephemeral local `127.0.0.1:0` server in the test or verify both `mode=manual` copyable code and loopback redirect target cleanly."
+      "passes": true,
+      "notes": "Follow AGENTS.md browser test conventions (`spec/browser/support/test.ts`, no `page.route`). For `/cli/authorize` loopback testing inside Playwright, bind an ephemeral local `127.0.0.1:0` server in the test or verify both `mode=manual` copyable code and loopback redirect target cleanly.",
+      "completedAt": "2026-12-04T17:30:12Z",
+      "handoff": {
+        "decisions": [
+          "spec/browser/agent-native.spec.ts drives the real flows with no stubs (provenance: real backend on every test). CLI sign-in: the test binds its own node:http listener on 127.0.0.1:0, builds the authorize URL like qul auth login (PKCE S256 computed in Node, random state, a unique client_name per test), signs in through Devise from the redirect, clicks Authorize and asserts the browser lands on the loopback with the same state; the code is then exchanged at POST /api/cli/token and /api/cli/me names the token. Cancel asserts exactly {error: access_denied, state} at the listener.",
+          "Token management: a mode=manual login shows the code on the page, the test exchanges it, finds its row on /profile/edit by the unique client name (prefix shown, full token absent), clicks Revoke, sees the toast and the row disappear, and /api/cli/me with that token is then 401. Every token a test creates is revoked in a finally block (DELETE /api/cli/token), so a failed assertion leaves none active, so reruns do not pile up toward CliToken::ACTIVE_LIMIT; each run issues 2 codes per width, well under the hourly limit.",
+          "Agent card: the resource and restricted resource are picked at runtime from /api/catalog/index.json (the development clone uses id slugs, so no hard-coded slug); the test checks zero horizontal overflow, the card inside the viewport, the clipboard text of both copy buttons (with the page origin), the absence of the card and of any qul add text on a restricted page, the kit page (madani-reader) and /start (prompt only), and that /skill/SKILL.md answers 200 from the same origin."
+        ],
+        "concerns": [
+          "Evidence: QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser spec/browser/agent-native.spec.ts spec/browser/docs.spec.ts spec/browser/shell.spec.ts: 43 passed, 7 skipped (the specs' own one-width skips), 0 failed, at desktop 1280 and Pixel 7; agent-native 12/12 real backend. Rails ran in qul-sprint-003 on development clones with all page groups, VITE_RUBY_AUTO_BUILD=false and this worktree's assets built into public/vite-dev (the Vite on host 3036 belonged to another checkout, and the container cannot reach it), plus the SSR bundle started in the container (node public/vite-ssr/ssr.mjs), which shell.spec's server-rendered check needs. Both were stopped afterwards.",
+          "Rate limits are per user: running this spec many times within a minute (10 consents a minute) or an hour (30 codes) against the same server would fail with 429 until the window passes."
+        ]
+      },
+      "filesChanged": 1
     },
     {
       "id": "003-12",

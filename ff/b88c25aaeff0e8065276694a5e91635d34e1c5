@@ -1,0 +1,21 @@
+package.json
+  s_511741de8e34f4::t_b82691a1394b82 57
+yarn.lock
+  s_511741de8e34f4::t_16a404e2bfefdb 759-762,1478-1558,5048-5052,5423,5791-5794,5796,5799-5814,6790-6793,6797-6798,6802
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffb88c25aaeff0e8065276694a5e91635d34e1c5",
+  "prompts": {},
+  "sessions": {
+    "s_511741de8e34f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b53fe707-887d-4018-9c06-25f78672d3f6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Yunus Andreasson <yunus@edenmind.com>"
+    }
+  }
+}

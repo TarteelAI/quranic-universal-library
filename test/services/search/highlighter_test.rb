@@ -86,4 +86,18 @@ class HighlighterTest < Minitest::Test
     result = Search::Highlighter.highlight_contained(verse, "الله الصمد لم يلد", exact: false)
     assert_equal "<mark>#{body}</mark>#{tail}", result
   end
+
+  def test_segments_split_the_text_at_the_matches
+    result = Search::Highlighter.segments('نا بسم نا', 'نا', exact: true)
+    assert_equal [['نا', true], [' بسم ', false], ['نا', true]], result
+  end
+
+  def test_segments_without_a_match_are_the_whole_text
+    assert_equal [['بسم الله', false]], Search::Highlighter.segments('بسم الله', 'xyz', exact: true)
+  end
+
+  def test_segments_across_mark_the_covered_passage
+    result = Search::Highlighter.segments('بسم الله الرحمن', 'الله الرحمن الرحيم', exact: true, across: true)
+    assert_equal [['بسم ', false], ['الله الرحمن', true]], result
+  end
 end

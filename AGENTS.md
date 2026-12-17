@@ -239,6 +239,11 @@ download counts move to `anonymous_download_count`, so totals stay); requests an
 without an author. Staff (admins, moderators, the super admin) cannot delete their own account there.
 Devise's `DELETE /users` deletes nothing, and its `GET /users/edit` and `PUT /users` change nothing:
 all three redirect to the settings.
+The Quran text search `/search` (`Site::SearchController`, `site/SearchPage`) is outside the groups:
+its query and options are in the query string (`q`, `exact`, `across`, `script`, `page`), a page holds
+`Search::ResultsPage::PER_PAGE` ayahs (an out-of-range `?page=` is a 404), and each ayah comes cut
+into matched and unmatched parts (`Search::Highlighter.segments`), so the page draws the matches
+without HTML from the server. The display scripts and their fonts are `Search::DisplayScripts`.
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 

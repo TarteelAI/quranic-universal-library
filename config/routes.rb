@@ -29,7 +29,7 @@ Rails.application.routes.draw do
     get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
   end
 
-  get '/search', to: 'search#index', as: :search
+  get '/search', to: 'site/search#index', as: :search
 
   get '/health', to: 'health#show'
 

@@ -6,17 +6,32 @@ module Search
 
     def highlight(text, query, exact: false)
       text = text.to_s
-      pattern = Pattern.new(query, exact: exact)
-      return CGI.escapeHTML(text) if pattern.blank?
-
-      ranges = exact ? raw_ranges(text, pattern) : normalized_ranges(text, pattern)
-      render(text, ranges)
+      render(text, match_ranges(text, query, exact))
     end
 
     def highlight_contained(text, query, exact: false)
       text = text.to_s
+      render(text, contained_ranges(text, query, exact))
+    end
+
+    # The text cut into [part, matched] pairs, in order, for a page that draws the matches itself.
+    # `across` matches the passage the query covers, as highlight_contained does.
+    def segments(text, query, exact: false, across: false)
+      text = text.to_s
+      ranges = across ? contained_ranges(text, query, exact) : match_ranges(text, query, exact)
+      split(text, ranges)
+    end
+
+    def match_ranges(text, query, exact)
+      pattern = Pattern.new(query, exact: exact)
+      return [] if pattern.blank?
+
+      exact ? raw_ranges(text, pattern) : normalized_ranges(text, pattern)
+    end
+
+    def contained_ranges(text, query, exact)
       normalized_query = (exact ? query.to_s : ArabicNormalizer.normalize(query.to_s)).strip
-      return CGI.escapeHTML(text) if normalized_query.empty?
+      return [] if normalized_query.empty?
 
       if exact
         normalized_text = text
@@ -26,9 +41,7 @@ module Search
       end
 
       range = contained_range(normalized_text, normalized_query)
-      return CGI.escapeHTML(text) if range.nil?
-
-      render(text, [[map[range[0]][0], map[range[1] - 1][0] + 1]])
+      range ? [[map[range[0]][0], map[range[1] - 1][0] + 1]] : []
     end
 
     def contained_range(normalized_text, normalized_query)
@@ -88,17 +101,21 @@ module Search
     end
 
     def render(text, ranges)
-      return CGI.escapeHTML(text) if ranges.empty?
+      split(text, ranges).map do |part, matched|
+        matched ? "<mark>#{CGI.escapeHTML(part)}</mark>" : CGI.escapeHTML(part)
+      end.join
+    end
 
-      output = +''
+    def split(text, ranges)
+      parts = []
       cursor = 0
       ranges.each do |start, finish|
-        output << CGI.escapeHTML(text[cursor...start]) if start > cursor
-        output << '<mark>' << CGI.escapeHTML(text[start...finish]) << '</mark>'
+        parts << [text[cursor...start], false] if start > cursor
+        parts << [text[start...finish], true]
         cursor = finish
       end
-      output << CGI.escapeHTML(text[cursor..]) if cursor < text.length
-      output
+      parts << [text[cursor..], false] if cursor < text.length
+      parts
     end
   end
 end

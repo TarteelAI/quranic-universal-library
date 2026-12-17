@@ -418,7 +418,9 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   goes to sign-in with the same notice whether the email has an account or not, and a reset signs
   the user in and leaves with a full visit. Resend confirmation (`auth/ResendConfirmationPage`,
   `Users::ConfirmationsController`) is paranoid the same way; a confirmation link that confirms
-  nothing goes to that page with the reason as the `confirmation` error.
+  nothing goes to that page with the reason as the `confirmation` error. Unlock
+  (`auth/UnlockPage`, `Users::UnlocksController`) works the same way with the `unlock` error. Of
+  Devise's views only the mailer templates remain.
   Sign-out: a plain form post (`_method=delete` plus the `csrf-token` meta value), not an
   Inertia visit, because Devise redirects to an old page.
 - CSRF: Inertia requests send the `XSRF-TOKEN` cookie back as `X-XSRF-TOKEN`; with

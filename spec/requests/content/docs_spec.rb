@@ -9,14 +9,6 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
   let(:tag) { 'murattal' }
   let(:html_page) { { 'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } }
 
-  def with_page_groups(groups)
-    original = ENV.fetch('QUL_PAGE_GROUPS', nil)
-    ENV['QUL_PAGE_GROUPS'] = groups.join(',')
-    yield
-  ensure
-    ENV['QUL_PAGE_GROUPS'] = original
-  end
-
   def headings(html, article)
     Nokogiri::HTML(html).at(article)
       .xpath('.//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]')
@@ -24,12 +16,12 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
   end
 
   def old_headings(key)
-    with_page_groups([]) { get "/docs/#{key}", headers: html_page }
+    get "/docs/#{key}", headers: { 'Accept' => '*/*' }
     expect(controller).to be_a(CommunityController)
     headings(response.body, 'article.tw-docs')
   end
 
-  describe 'with the content page group on', page_groups: ['content', 'catalog'] do
+  describe 'the new pages' do
     it 'server-renders every page of config/docs.yml with the old headings, in order' do
       keys = DocsManifest.pages_in_order.map(&:slug)
       expect(keys).to include('api', 'project-setup', tutorial)
@@ -111,13 +103,6 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
         current = Nokogiri::HTML(response.body).css('#app nav[aria-label="Docs"] a[aria-current="page"]')
         expect(current.map { |link| link['href'] }.uniq).to eq(["/docs/#{tutorial}"])
       end
-    end
-
-    it 'keeps the old layout-free docs index for an XHR request' do
-      get '/docs', xhr: true
-
-      expect(controller).to be_a(CommunityController)
-      expect(response.body).not_to include('<html')
     end
 
     it 'server-renders the tutorial, the resource guide and the tag page with the old headings, in order' do
@@ -243,37 +228,6 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       expect(controller).to be_a(CommunityController)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Audio Timestamping tools')
-    end
-  end
-
-  describe 'with the content page group off', page_groups: ['home', 'catalog', 'apps'] do
-    it 'renders the old docs index, and its layout-free fragment for an XHR request' do
-      get '/docs', headers: html_page
-      expect(controller).to be_a(CommunityController)
-      expect(response.body).to include('QUL Documentation')
-      expect(response.body).not_to include('data-page="app"')
-
-      get '/docs', xhr: true
-      expect(controller).to be_a(CommunityController)
-      expect(response.body).not_to include('<html')
-    end
-
-    it 'renders the old pages, unchanged' do
-      [tutorial, guide, tag].each do |key|
-        get "/docs/#{key}", headers: html_page
-
-        expect(response).to have_http_status(:ok)
-        expect(controller).to be_a(CommunityController)
-        expect(Nokogiri::HTML(response.body).at('article.tw-docs')).to be_present
-        expect(response.body).not_to include('data-page="app"')
-      end
-    end
-
-    it 'keeps the old layout-free fragment for an XHR request' do
-      get "/docs/#{tag}", xhr: true
-
-      expect(controller).to be_a(CommunityController)
-      expect(response.body).not_to include('<html')
     end
   end
 end

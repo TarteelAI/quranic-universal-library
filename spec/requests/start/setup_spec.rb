@@ -174,7 +174,7 @@ RSpec.describe 'Guided setup (/start)', type: :request do
     end
   end
 
-  describe 'with the start page group off', page_groups: ['apps', 'content'] do
+  describe 'with the start page group off', page_groups: ['apps'] do
     it 'is a 404, and the catalog ignores the answers' do
       get '/start'
       expect(response).to have_http_status(:not_found)

@@ -7,18 +7,6 @@ class CommunityController < ApplicationController
   helper_method :current_language
   before_action :load_resource_access
 
-  def tools
-    @tools = view_context.developer_tools
-
-    sort_by = params[:sort_key]
-    sort_order = params[:sort_order].to_s == 'desc' ? 'desc' : 'asc'
-
-    if sort_by.present? && ['name'].include?(sort_by)
-      @tools = @tools.sort_by { |resource| resource[sort_by.to_sym] }
-      @tools.reverse! if sort_order == 'desc'
-    end
-  end
-
   def compare_audio
     render layout: 'tool'
   end
@@ -58,21 +46,6 @@ class CommunityController < ApplicationController
     @docs_category = DocsManifest.category_for_page(params[:key])
 
     render layout: false if request.xhr?
-  end
-
-  def docs_index
-    @docs_categories = DocsManifest.categories
-
-    render layout: false if request.xhr?
-  end
-
-  def credits
-    @contributors = Contributor.published
-    @github_contributors = GithubService.fetch_contributors(limit: 20)
-  end
-
-  def faq
-    @items = Faq.published
   end
 
   def tool_help

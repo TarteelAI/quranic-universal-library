@@ -271,9 +271,9 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
         expect(props[:changelog]).to eq(
           [
             { id: newer.id, title: 'Fixed', excerpt: 'Fixed a word', date: '4 March 2026',
-              path: "/change_logs/#{newer.id}", },
+              path: "/changelog/#{newer.id}", },
             { id: older.id, title: 'First', excerpt: 'First export', date: '2 January 2026',
-              path: "/change_logs/#{older.id}", },
+              path: "/changelog/#{older.id}", },
           ],
         )
       end

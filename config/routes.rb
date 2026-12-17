@@ -8,30 +8,25 @@ Rails.application.routes.draw do
   ActiveAdmin.routes(self)
 
   root to: 'site/home#show'
-  # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
-  # page group is on, above the old routes below, and the docs search index (JSON) the new pages
-  # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages
-  # answer page loads and Inertia visits only (Content::DocsRequest): the old pages' help dialogs
-  # keep the old answer.
-  # The two constraints are nested blocks because a `constraints:` option on the route would
-  # replace the group's constraint instead of adding to it.
-  constraints(PageGroups.constraint(:content)) do
-    get '/faq', to: 'content/pages#faq', as: :faq_page, format: false
-    get '/credits', to: 'content/pages#credits', as: :credits_page, format: false
-    get '/tools', to: 'content/pages#tools', as: :tools_page, format: false
-    get '/changelog', to: 'content/changelog#index', as: :changelog_page, format: false
-    get '/changelog/:id', to: 'content/changelog#show', as: :changelog_entry_page, format: false,
-                          constraints: { id: /\d+/ }
-    get '/change_logs', format: false, to: redirect(status: 301) { |_params, request|
-      Content::Changelog.path_for_old_page(request.query_parameters['page'])
-    }
-    get '/change_logs/:id', to: redirect(status: 301) { |params, _request| "/changelog/#{params[:id]}" },
-                            format: false, constraints: { id: /\d+/ }
-    get '/docs/search-index', to: 'content/docs_search#index', as: :docs_search_index, format: false
-    constraints(Content::DocsRequest) do
-      get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
-      get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
-    end
+  # The FAQ, credits, tools overview, changelog, docs index and docs pages, and the docs search
+  # index (JSON) the docs pages fetch. The old /change_logs URLs redirect to the changelog, on the
+  # same entries. The docs pages answer page loads and Inertia visits only (Content::DocsRequest):
+  # the old pages' help dialogs fetch /docs/:key and get the old answer (community#docs, below).
+  get '/faq', to: 'content/pages#faq', as: :faq_page, format: false
+  get '/credits', to: 'content/pages#credits', as: :credits_page, format: false
+  get '/tools', to: 'content/pages#tools', as: :tools_page, format: false
+  get '/changelog', to: 'content/changelog#index', as: :changelog_page, format: false
+  get '/changelog/:id', to: 'content/changelog#show', as: :changelog_entry_page, format: false,
+                        constraints: { id: /\d+/ }
+  get '/change_logs', format: false, to: redirect(status: 301) { |_params, request|
+    Content::Changelog.path_for_old_page(request.query_parameters['page'])
+  }
+  get '/change_logs/:id', to: redirect(status: 301) { |params, _request| "/changelog/#{params[:id]}" },
+                          format: false, constraints: { id: /\d+/ }
+  get '/docs/search-index', to: 'content/docs_search#index', as: :docs_search_index, format: false
+  constraints(Content::DocsRequest) do
+    get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
+    get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
   end
 
   get '/search', to: 'search#index', as: :search
@@ -82,19 +77,15 @@ Rails.application.routes.draw do
     end
   end
 
-  get 'tools', to: 'community#tools', as: :tools
   get :quran_scripts_comparison, to: 'quran_scripts_comparison#compare_words', as: :compare_words_quran_scripts_comparison
   get 'compare-audio', to: 'community#compare_audio', as: :compare_audio
   get 'compare-font', to: 'community#compare_font', as: :compare_font
   get 'gapless-ayah-extractor', to: 'community#gapless_ayah_extractor', as: :gapless_ayah_extractor
-  get 'docs', to: 'community#docs_index', as: :docs_index
   get 'docs/:key', to: 'community#docs', as: :docs
   get 'tools/help/:key', to: 'community#tool_help', as: :tools_help
   get 'community/chars_info', as: :chars_info
 
   get :svg, to: 'community#svg_optimizer'
-  get :credits, to: 'community#credits', as: :credits
-  get :faq, to: 'community#faq', as: :faq
   get :compare_ayah, to: 'verses#compare', as: :compare_ayah
 
   get 'arabic_transliterations/:surah_number/export', to: 'arabic_transliterations#render_surah'
@@ -168,7 +159,6 @@ Rails.application.routes.draw do
   end
 
   resources :user_projects, except: [:index, :destroy]
-  resources :change_logs, only: [:index, :show]
 
   # The catalog. The guided setup's results are the catalog with the setup's answers in the query
   # string (GuidedSetup), while the `start` page group is on (PageGroups).

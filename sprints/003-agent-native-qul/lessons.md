@@ -32,3 +32,7 @@ _Append new entries at the END. Heading: `### <short topic> — <STORY_ID>`. Nev
 ### Container sees a half-written file right after an edit — 003-03
 
 The `qul-sprint-003` bind mount can briefly show a truncated copy of a file edited on the host, so an RSpec run started straight after an edit can fail with `SyntaxError ... unexpected end-of-input` in a file that is fine. Wait until `docker exec qul-sprint-003 ruby -c <file>` passes before running the specs, rather than chasing a syntax error that is not there.
+
+### Browser runs from a worktree container — 003-11
+
+Rails in `qul-sprint-003` cannot reach a Vite dev server, and the one on host port 3036 may belong to another checkout. Build this worktree's assets with `RAILS_ENV=development node_modules/.bin/vite build` (into `public/vite-dev`), start Rails with `VITE_RUBY_AUTO_BUILD=false`, and start the SSR bundle in the container (`node public/vite-ssr/ssr.mjs`, port 13714) or `shell.spec.ts`'s server-rendered check fails. Then `QUL_BROWSER_BASE_URL=http://localhost:3003 yarn test:browser …`.

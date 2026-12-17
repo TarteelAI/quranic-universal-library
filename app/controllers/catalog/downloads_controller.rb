@@ -95,7 +95,7 @@ module Catalog
 
     def blob_headers(blob)
       {
-        'X-QUL-File-MD5' => (Base64.decode64(blob.checksum).unpack1('H*') if blob.checksum.present?),
+        'X-QUL-File-MD5' => ResourcePage.md5(blob),
         'X-QUL-File-Byte-Size' => blob.byte_size.to_s,
         'X-QUL-File-Updated-At' => blob.created_at.utc.iso8601,
       }.compact

@@ -277,6 +277,7 @@ Rails.application.routes.draw do
   resources :translation_diffs, only: [:index, :show]
 
   # Pages drawn alone for scripts/export.js and the line checks (Exports::PagesController).
+  get 'exports', to: 'exports/pages#index', as: :exports_index
   scope 'exports', controller: 'exports/pages', as: :exports do
     get :word
     get :ayah

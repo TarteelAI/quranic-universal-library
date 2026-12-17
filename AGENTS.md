@@ -355,6 +355,9 @@ pages, change the script, size, font or mushaf, and copy the file name. On `/exp
 the line checks (`lib/mushaf-checks.ts`, measured by `lib/measure-mushaf.ts`) mark the lines
 whose word count, spacing or width differs from their neighbours, or list line width ratios,
 and copy either as JSON in the old shape.
+`/exports` (`ExportsIndexPage`) is their index, in the site layout and listed among the
+contribution tools (Export images): a plain GET form for each page, so the export page loads in
+full in its bare layout.
 
 ### Conventions for a new page (example: `/resources/:type`)
 

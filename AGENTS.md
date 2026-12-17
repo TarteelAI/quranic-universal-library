@@ -337,6 +337,25 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   `robots.txt` and `X-Robots-Tag: noindex` keep well-behaved crawlers out.
   `DownloadableFile#total_download_count` is the combined total popular sorting reads.
 
+### Export pages (/exports/*)
+
+`/exports/word`, `/exports/ayah`, `/exports/mushaf_page` and `/exports/mushaf`
+(`Exports::PagesController`, outside the page groups, `noindex`) draw one word, ayah or mushaf
+page alone, for `scripts/export.js` to screenshot and for the line checks. The script's contract
+stays as it was: it waits for `#content` and `document.fonts.ready`, names the file from
+`#content[data-file-name]` and screenshots `#content` on a transparent background, and the line
+scripts read the old classes and data attributes of a mushaf page (`.page#page-N`,
+`.line-container[data-line]`, `.line--center`, `.ayah-container`, `.char[data-location]`). Keep
+them when changing `components/exports/mushaf-page.tsx`. The query (`word`, `ayah`, `script`,
+`font_size`, `css_class`, `mushaf_id`, `page_number`, `font`, `page`, `per_page`) is read by
+`Exports::Options`, which clamps every value. These pages load no theme script, Sentry or GA4
+(`@render_target`). The server HTML has no toolbar, and neither does a browser a script drives
+(`navigator.webdriver`) or `?bare=1`: a person gets a toolbar to move between words, ayahs and
+pages, change the script, size, font or mushaf, and copy the file name. On `/exports/mushaf`
+the line checks (`lib/mushaf-checks.ts`, measured by `lib/measure-mushaf.ts`) mark the lines
+whose word count, spacing or width differs from their neighbours, or list line width ratios,
+and copy either as JSON in the old shape.
+
 ### Conventions for a new page (example: `/resources/:type`)
 
 - Controller: inherit `InertiaController`, in its own namespace (`Catalog::TypesController`).

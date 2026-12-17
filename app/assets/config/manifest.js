@@ -4,6 +4,5 @@
 //= link application.css
 //= link active_admin.css
 //= link landing.css
-//= link export.css
 //= link tinymce_custom.css
 //= link pdf.css

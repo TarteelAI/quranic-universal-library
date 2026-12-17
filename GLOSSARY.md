@@ -3,11 +3,10 @@
 Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 
 - **Page group**: a set of URLs that the new Inertia pages serve together and that can be switched
-  on and off. The groups are `apps`, `start` (the guided setup and kits), `requests` (resource
-  requests) and `account` (the profile and account settings) (`PageGroups` in
-  `app/services/page_groups.rb`). `account` replaces old ERB pages; `apps`, `start` and `requests`
-  are new and have no old page. Home (`/`), the catalog (`/resources` and below) and the content
-  pages (docs, FAQ, credits, the tools overview, the changelog) were page groups too; they are now
+  on and off. The groups are `apps`, `start` (the guided setup and kits) and `requests` (resource
+  requests) (`PageGroups` in `app/services/page_groups.rb`); they are new and have no old page.
+  Home (`/`), the catalog (`/resources` and below), the content pages (docs, FAQ, credits, the
+  tools overview, the changelog) and the account pages (profile and settings) were page groups too; they are now
   always the new pages and their old views are gone (DECISIONS.md).
 - **Page group setting**: one deploy-time setting, `QUL_PAGE_GROUPS`, that lists the page groups
   served by the new pages. When a group is not listed, its URLs are served by the old views, which

@@ -157,11 +157,11 @@ New pages are Inertia + React 19 + TypeScript, built by Vite (`vite_rails`, `con
 ### Page groups
 
 Home (`/`, `Site::HomeController`), the catalog (`/resources`, `/resources/:type` and the detail
-page `/resources/:type/:slug`) and the content pages below are always the new pages: their old ERB
+page `/resources/:type/:slug`), the content pages and the account pages below are always the new pages: their old ERB
 views are gone and their routes have no constraint (DECISIONS.md). The other new pages are page
 groups that can be switched off. `QUL_PAGE_GROUPS` is a deploy-time, comma-separated list of the
-groups that are on: `apps`, `start`, `requests` and `account` (`PageGroups` in
-`app/services/page_groups.rb`, which raises for any other name). Unset means all four are off.
+groups that are on: `apps`, `start` and `requests` (`PageGroups` in
+`app/services/page_groups.rb`, which raises for any other name). Unset means all three are off.
 `apps` serves the apps directory `/apps` (`Site::AppsController`), which has no old
 page: off, it is a 404 and no new page links to it. Its entries are the published `App` rows of the
 CMS database (`AppDirectory`: the featured apps, those with a `position`, first in position
@@ -227,18 +227,18 @@ then only its sender sees it, on the list and the profile, marked "Awaiting revi
 vote on it. A request an admin sends is reviewed when sent. Editors review requests (the "Awaiting
 review" scope, Approve, and the title and description in the form), see the details and download the
 files, set the status and hide requests in the CMS (`/cms/resource_requests`, admins only).
-`account` serves the signed-in user's own pages (`Account::ProfilesController`; off, the old profile
-pages answer): the profile `/profile`, whose tabs (`?tab=`) list the user's downloads, contributions,
+The signed-in user's own pages (`Account::ProfilesController`) are the profile `/profile`, whose tabs (`?tab=`) list the user's downloads, contributions,
 edit access and, with `requests` on, resource requests (`Account::Profile`, one tab's rows a visit),
 and the account settings `/profile/edit`. Its two forms send `PATCH /profile`, which keeps the old
 rule: a new email or password needs the current password. The "about me" text is plain text there;
 text the old editor saved as HTML is shown as prose and becomes plain text when the user saves it.
-The header's account menu links to both pages whatever the group (`nav.profile`, `nav.settings`).
-The settings page, old and new, ends with Delete account (`DELETE /profile`, `Account::Deletion`): the
+The header's account menu links to both pages (`nav.profile`, `nav.settings`).
+The settings page ends with Delete account (`DELETE /profile`, `Account::Deletion`): the
 user types the account's email again, and the account, its downloads and its edit access go (the
 download counts move to `anonymous_download_count`, so totals stay); requests and apps it sent stay
 without an author. Staff (admins, moderators, the super admin) cannot delete their own account there.
-Devise's `DELETE /users` deletes nothing and redirects to the settings.
+Devise's `DELETE /users` deletes nothing, and its `GET /users/edit` and `PUT /users` change nothing:
+all three redirect to the settings.
 The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController`) is outside the
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 
@@ -266,7 +266,7 @@ groups, for every new page: the header's search button and ⌘K / Ctrl K open th
   `constraints(PageGroups.constraint(:<group>))`, above any old route for the same paths: when the
   group is off the constraint fails and the old route (or a 404) answers, with no code change. The
   setting is read per request. A new page that will not be switched off needs no constraint.
-- Request specs set the groups per example group: `page_groups: %w[account]` or
+- Request specs set the groups per example group: `page_groups: %w[requests]` or
   `page_groups: []` (`spec/clone_helper.rb`). For a switchable group, write a spec for both states.
 
 ### Card previews (sprint 002, story 002-03)
@@ -467,9 +467,9 @@ LOOK_PATH=/resources/font yarn test:browser look.spec.ts   # screenshots of one 
 ```
 
 - The command starts Vite (`localhost:3036`) and `bin/rails server -p 3000` with
-  `QUL_PAGE_GROUPS=apps,start,requests,account`, or reuses servers already on those ports. When Rails runs
+  `QUL_PAGE_GROUPS=apps,start,requests`, or reuses servers already on those ports. When Rails runs
   in Docker, start it there first with the page groups set, plus the `socat` forward (below):
-  `docker exec -d -e QUL_PAGE_GROUPS=apps,start,requests,account qul-dev bin/rails server -b 0.0.0.0 -p 3000`.
+  `docker exec -d -e QUL_PAGE_GROUPS=apps,start,requests qul-dev bin/rails server -b 0.0.0.0 -p 3000`.
   The global setup stops the run when the reused server does not serve the catalog and `/start`
   as new pages.
 - Each test prints a provenance line: `real backend`, or `mixed` with the routes it stubbed

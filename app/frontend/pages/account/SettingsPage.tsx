@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/overlays'
-import { accountProfiles, profile } from '@/routes'
+import { accountProfiles } from '@/routes'
 import type { AccountProfilesEdit } from '@/types/serializers'
 
 /** A labelled field with its hint and its errors, which the control names as its description. */
@@ -83,7 +83,7 @@ function ProfileForm({ firstName, lastName, about }: AccountProfilesEdit) {
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     form.transform((fields) => ({ user: fields }))
-    form.patch(profile().url, SAVE)
+    form.patch(accountProfiles.update().url, SAVE)
   }
 
   return (
@@ -152,7 +152,7 @@ function SignInForm({ email, emailStatus, unconfirmedEmail }: AccountProfilesEdi
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     form.transform((fields) => ({ user: fields }))
-    form.patch(profile().url, SAVE)
+    form.patch(accountProfiles.update().url, SAVE)
   }
   // The server asks for the current password only when the email or the password changes.
   const changes = data.email !== email || data.password !== ''

@@ -2,13 +2,16 @@
 
 module Account
   # What the profile page (/profile) shows the signed-in user about their own account: who they
-  # are, a count for each tab, and the rows of the open tab. It reads what the old profile page
-  # reads (ProfilePresenter) and one list more, the resource requests the user sent.
+  # are, a count for each tab, and the rows of the open tab. It reads the user's downloads,
+  # contributions, edit access and the resource requests the user sent.
   #
   # `tool_for` and `cms_path_for` answer with links to old pages (ProfilesHelper), so this class
   # needs no controller or view.
   class Profile
     TABS = ['downloads', 'contributions', 'resources', 'requests'].freeze
+    # Two-letter marks for the contribution types the tools write; others get their capitals.
+    CONTRIBUTION_ICONS = { 'Translation' => 'TR', 'Tafsir' => 'TF', 'Word' => 'WD', 'Verse' => 'VS',
+                           'FootNote' => 'FN', 'Transliteration' => 'TL', 'ArabicTransliteration' => 'AT', }.freeze
     CONTRIBUTIONS_PER_PAGE = 25
     DATE = '%-d %B %Y'
 
@@ -239,7 +242,7 @@ module Account
     end
 
     def contribution_icon(item_type)
-      ProfilePresenter::CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
+      CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
         item_type[0, 2].upcase
     end
 

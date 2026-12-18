@@ -93,6 +93,14 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       expect(head.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/docs')
     end
 
+    it 'serves the docs index to a request that accepts anything (curl, fetch, uptime checks)' do
+      get '/docs', headers: { 'Accept' => '*/*' }
+
+      expect(response).to have_http_status(:ok)
+      expect(controller).to be_a(Content::DocsController)
+      expect(inertia).to render_component('content/DocsIndexPage')
+    end
+
     it 'server-renders the docs index and the side navigation of a page' do
       SsrServer.with_ssr do
         get '/docs', headers: html_page

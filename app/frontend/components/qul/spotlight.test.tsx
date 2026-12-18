@@ -357,7 +357,7 @@ describe('Spotlight', () => {
     })
   }
 
-  it('loads a resource in full when the catalog page group is off, and an old page in full', async () => {
+  it('visits a resource with Inertia whatever the nav says, and loads an old page in full', async () => {
     const visit = vi.spyOn(router, 'visit').mockImplementation(() => {})
     const assign = vi.fn()
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign })
@@ -365,7 +365,8 @@ describe('Spotlight', () => {
     await waitFor(() => group('Popular resources'))
 
     fireEvent.click(within(group('Popular resources')).getAllByRole('option')[0])
-    expect(assign).toHaveBeenCalledWith('/resources/tafsir/tafsir-1')
+    expect(visit).toHaveBeenCalledWith('/resources/tafsir/tafsir-1')
+    visit.mockClear()
 
     fireEvent.click(screen.getByRole('button', { name: 'Search resources' }))
     fireEvent.click(within(group('Quick links')).getByRole('option', { name: 'All contribution tools' }))

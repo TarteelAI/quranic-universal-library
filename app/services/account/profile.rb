@@ -1,12 +1,8 @@
 # frozen_string_literal: true
 
 module Account
-  # What the profile page (/profile) shows the signed-in user about their own account: who they
-  # are, a count for each tab, and the rows of the open tab. It reads the user's downloads,
-  # contributions, edit access and the resource requests the user sent.
-  #
-  # `tool_for` and `cms_path_for` answer with links to old pages (ProfilesHelper), so this class
-  # needs no controller or view.
+  # The profile page's data: who the user is, a count for each tab, and the rows of the open tab.
+  # `tool_for` and `cms_path_for` come from ProfilesHelper, so this class needs no controller or view.
   class Profile
     TABS = ['downloads', 'contributions', 'resources', 'requests'].freeze
     # Two-letter marks for the contribution types the tools write; others get their capitals.
@@ -15,7 +11,7 @@ module Account
     CONTRIBUTIONS_PER_PAGE = 25
     DATE = '%-d %B %Y'
 
-    # The query parameter each tab filters on, as the old page named them.
+    # The query parameter each tab filters on.
     FILTER_PARAMS = { 'downloads' => 'download_type', 'contributions' => 'item_type',
                       'resources' => 'resource_type', }.freeze
 

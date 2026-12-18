@@ -32,13 +32,12 @@ test.describe('type pages', () => {
     await page.waitForLoadState()
     expect(await isInertiaPage(page)).toBe(true)
 
-    // The resource guide is a new docs page while the content group is on.
     await page.getByRole('link', { name: 'the tafsir guide' }).click()
     await expect(page).toHaveURL(/\/docs\/resource-tafsirs$/)
     await page.waitForLoadState()
     expect(await isInertiaPage(page)).toBe(true)
 
-    // Sign-in is a new page that loads in full. At phone width its link is in the closed menu.
+    // At phone width the sign-in link is in the closed menu.
     await page.locator('a[href^="/users/sign_in"]').first().dispatchEvent('click')
     await expect(page).toHaveURL(/\/users\/sign_in/)
     await page.waitForLoadState()

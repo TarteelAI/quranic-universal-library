@@ -102,6 +102,21 @@ export function canStream() {
   return typeof window !== 'undefined' && 'showSaveFilePicker' in window
 }
 
+// The save dialog of Chromium (the File System Access API), which the DOM types do not include.
+// remove() is newer than the dialog: Chromium 110.
+export type SavedFile = { createWritable: () => Promise<WritableStream<Uint8Array>>; remove?: () => Promise<void> }
+
+/**
+ * The file the visitor picks for the zip, or null where the zip cannot be streamed. Call it first
+ * on a click: the dialog needs the click. Rejects with an AbortError when the visitor cancels.
+ */
+export async function pickZipFile(name: string): Promise<SavedFile | null> {
+  if (!canStream()) return null
+  const picker = (window as unknown as { showSaveFilePicker: (options: object) => Promise<SavedFile> })
+    .showSaveFilePicker
+  return picker({ suggestedName: name, types: [{ description: 'Zip', accept: { 'application/zip': ['.zip'] } }] })
+}
+
 // Why a file's response is not the file: a status the download route or the storage it
 // redirects to answers with, or the sign-in page that an anonymous request is sent to in sign-in
 // mode. A 403 is not read as a restricted resource: those have no entries, so it is most likely

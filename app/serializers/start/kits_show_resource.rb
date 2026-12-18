@@ -3,7 +3,6 @@
 module Start
   # Props of a kit page (Start::KitsController#show): the kit, how many of its items are of each
   # resource type, the guided setup with its answers, the kits index, and its items in order.
-  # `downloadMode` says whether the kit's zip needs an account.
   class KitsShowResource < ApplicationResource
     typelize key: :string, title: :string, description: :string, setup_path: :string, kits_path: :string,
              type_counts: [:string, { multi: true }]

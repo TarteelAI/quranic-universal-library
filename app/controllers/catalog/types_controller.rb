@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Catalog
-  # /resources/:type. An unknown type is a 404.
-  #
   # A type with more than SEARCH_ABOVE published resources, or with a filter that fits it
   # (Catalog::Taxonomy.filters) and has more than one value among its resources, is searched
   # (Catalog::SearchQuery): the query string's `q`, `sort`, those filters and `page` pick the

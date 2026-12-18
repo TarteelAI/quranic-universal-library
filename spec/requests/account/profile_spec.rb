@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# The signed-in user's own pages (Account::ProfilesController): the profile
-# (/profile), the account settings (/profile/edit) and the update (PATCH /profile).
 RSpec.describe 'The profile and account settings (/profile, /profile/edit)', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers

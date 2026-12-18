@@ -175,7 +175,7 @@ export default function ProfilePage(props: AccountProfilesShow) {
                   description="Files you download are listed here, with a note when a newer version is out."
                   action={
                     <Button variant="outline" asChild>
-                      <a href={catalogResources.index().url}>Browse the resources</a>
+                      <Link href={catalogResources.index().url}>Browse the resources</Link>
                     </Button>
                   }
                 />
@@ -201,7 +201,7 @@ export default function ProfilePage(props: AccountProfilesShow) {
                   description="Corrections and reviews you make with the contributor tools are listed here."
                   action={
                     <Button variant="outline" asChild>
-                      <a href={toolsPage().url}>See the contributor tools</a>
+                      <Link href={toolsPage().url}>See the contributor tools</Link>
                     </Button>
                   }
                 />
@@ -238,7 +238,7 @@ export default function ProfilePage(props: AccountProfilesShow) {
                   description="Resources you ask to edit with a contributor tool are listed here, with the state of each request."
                   action={
                     <Button variant="outline" asChild>
-                      <a href={toolsPage().url}>See the contributor tools</a>
+                      <Link href={toolsPage().url}>See the contributor tools</Link>
                     </Button>
                   }
                 />

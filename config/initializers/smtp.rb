@@ -12,8 +12,7 @@ Rails.application.configure do
       enable_starttls_auto: true
     }
   elsif env.development?
-    # Test keeps the :test delivery method of config/environments/test.rb; letter_opener is a
-    # development gem.
+    # letter_opener is a development gem; test keeps :test from config/environments/test.rb.
     config.action_mailer.delivery_method = :letter_opener
   end
 end

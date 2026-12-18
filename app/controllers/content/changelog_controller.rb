@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 module Content
-  # /changelog and /changelog/:id: the published changelog entries (Content::Changelog). The old /change_logs URLs redirect here.
   class ChangelogController < InertiaController
     def index
       render_inertia 'content/ChangelogPage', locals: Changelog.page(params[:page]).to_h, meta: page_meta(

@@ -2,12 +2,11 @@
 
 require 'clone_helper'
 
-# The export pages (/exports/*, Exports::PagesController), which scripts/export.js screenshots and
-# the line scripts read: their props, the `#content[data-file-name]` they draw, and the classes and
-# data attributes of a mushaf page.
 RSpec.describe 'Export pages (/exports/*)', type: :request do
   let(:html) { { 'Accept' => 'text/html' } }
   let(:mushaf) { Mushaf.find(2) }
+  # Approved, but drawn from a font QUL does not serve.
+  let(:undrawable) { Mushaf.approved.find_by!(name: 'Sign Language') }
 
   before { host! 'localhost' }
 
@@ -21,6 +20,8 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
     expect(inertia.props[:ayahScripts].pluck(:value)).to include('image')
     expect(inertia.props[:mushafs]).to include(id: mushaf.id, name: mushaf.name, pagesCount: mushaf.pages_count)
     expect(inertia.props[:outlineFonts]).to eq(['qpc-dotted', 'qpc-outline'])
+    expect(inertia.props[:perPageMax]).to eq(50)
+    expect(inertia.props[:mushafs].pluck(:id)).not_to include(undrawable.id)
     page = response.parsed_body
     expect(page.css('form[method="get"]').pluck('action')).to eq(
       ['/exports/word', '/exports/ayah', '/exports/mushaf_page', '/exports/mushaf'],
@@ -40,6 +41,7 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
     expect(inertia.props[:surahs].sum { |surah| surah['words'].size }).to eq(6236)
     expect(inertia.props[:mushafs]).to include(id: mushaf.id, name: mushaf.name, pagesCount: mushaf.pages_count)
     expect(inertia.props[:ayahScripts].pluck(:value)).to include('code_v4')
+    expect(inertia.props[:mushafs].pluck(:id)).not_to include(undrawable.id)
     page = response.parsed_body
     expect(page.at('head title').text).to eq('Save Quran images - QUL')
     expect(response.body).to include('qul-theme')
@@ -150,9 +152,46 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
 
     expect(inertia).to render_component('exports/MushafExportPage')
     last = (mushaf.pages_count / 5.0).ceil
-    expect(inertia.props).to include(perPage: 5, page: last, pageCount: last)
+    expect(inertia.props).to include(perPage: 5, page: last, pageCount: last, fileName: "mushaf/#{mushaf.id}/#{last}")
     expect(inertia.props[:pages][:pages].pluck(:number).last).to eq(mushaf.pages_count)
     expect(inertia.props[:pages][:mushafs]).to include(include(id: mushaf.id))
+    expect(inertia.props[:pages][:mushafs].pluck(:id)).not_to include(undrawable.id)
+
+    get '/exports/mushaf', params: { mushaf_id: mushaf.id, per_page: '1000' }, headers: html
+    expect(inertia.props).to include(perPage: 50, page: 1)
+    expect(inertia.props[:pages][:pages].size).to eq(50)
+  end
+
+  it 'leaves out the toolbar data on a bare page' do
+    get '/exports/word', params: { word: '1:1:2', bare: '1' }, headers: html
+    expect(inertia.props).to include(previousKey: nil, nextKey: nil)
+    get '/exports/ayah', params: { ayah: '1:2', bare: '1' }, headers: html
+    expect(inertia.props).to include(previousKey: nil, nextKey: nil)
+    get '/exports/mushaf_page', params: { mushaf_id: mushaf.id, page_number: 2, bare: '1' }, headers: html
+    expect(inertia.props[:pages][:mushafs]).to eq([])
+    expect(inertia.props[:pages][:pages].size).to eq(1)
+  end
+
+  it 'answers 404 for a page the mushaf does not have, and for a number too large to read' do
+    get '/exports/mushaf_page', params: { mushaf_id: mushaf.id, page_number: mushaf.pages_count + 1 }, headers: html
+    expect(response).to have_http_status(:not_found)
+    get '/exports/word', params: { word: '9999999999999999999' }, headers: html
+    expect(response).to have_http_status(:not_found)
+    get '/exports/ayah', params: { ayah: '99999999999999999999' }, headers: html
+    expect(response).to have_http_status(:not_found)
+    get '/exports/mushaf_page', params: { mushaf_id: '99999999999999999999' }, headers: html
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'draws no #content for a mushaf it cannot draw, so a capture fails' do
+    SsrServer.with_ssr do
+      get '/exports/mushaf_page', params: { mushaf_id: undrawable.id, page_number: 1 }, headers: html
+    end
+
+    expect(response).to have_http_status(:ok)
+    expect(inertia.props[:pages]).to include(rendering: 'none')
+    expect(response.parsed_body.at('#content')).to be_nil
+    expect(response.body).to include('cannot be exported here')
   end
 
   it 'answers 404 for an unknown mushaf' do

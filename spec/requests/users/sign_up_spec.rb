@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Sign-up (/users/sign_up): Users::RegistrationsController renders the Inertia page; Devise
-# creates the account, which waits for its email confirmation, and sends the visitor to sign-in.
 RSpec.describe 'Sign-up (/users/sign_up)', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers

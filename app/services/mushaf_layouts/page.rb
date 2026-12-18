@@ -43,7 +43,6 @@ module MushafLayouts
     end
 
     # The lines of one page from its words (in position_in_page order) and its alignment rows.
-    # Exports::MushafPages builds many pages' lines from rows it loads together.
     def self.build_lines(lines_per_page, page_words, alignments)
       words = page_words.group_by(&:line_number)
       alignments = alignments.index_by(&:line_number)

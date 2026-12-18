@@ -2,9 +2,8 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from './support/test'
 
-// The changelog (/changelog, /changelog/:id) on the development clone, with the `catalog` and
-// `content` page groups on: paging through the list, and an entry opened from a resource's
-// Changelog tab.
+// The changelog (/changelog, /changelog/:id) on the development clone: paging through the list,
+// and an entry opened from a resource's Changelog tab.
 
 async function hydrated(page: Page) {
   await page.waitForFunction(() =>

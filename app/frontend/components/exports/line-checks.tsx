@@ -22,8 +22,7 @@ type Results = { kind: 'anomalies'; pages: PageAnomalies[] } | { kind: 'ratios';
 
 const CHECKS: Check[] = ['wordCount', 'wordSpacing', 'lineWidth']
 
-// The lines to mark on each page for the results shown.
-// The lines to outline on the pages: every anomaly, and the lines narrower than their page.
+// Every anomaly, and the lines narrower than their page.
 export function flaggedLines(results: Results | null): Record<number, number[]> {
   if (!results) return {}
   const pages = results.kind === 'ratios' ? shortLines(results.pages) : results.pages
@@ -34,9 +33,7 @@ function scrollToPage(page: number) {
   document.getElementById(`page-${page}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// The line checks of /exports/mushaf: lines whose word count, word spacing or width differs from
-// their neighbours', and each line's width against its page. Both measure the pages as drawn,
-// once every font has loaded.
+// Both checks measure the pages as drawn, once every font has loaded.
 export function LineChecks({
   justified,
   onJustifiedChange,
@@ -68,9 +65,12 @@ export function LineChecks({
     const content = document.getElementById('content')
     if (!content) return
     setBusy(true)
-    await document.fonts?.ready
-    onResults(run(content))
-    setBusy(false)
+    try {
+      await document.fonts?.ready
+      onResults(run(content))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const shown: Results | null =

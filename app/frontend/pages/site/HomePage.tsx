@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/misc'
 import { formatStars, REPO, REPO_URL, useGitHubStars } from '@/lib/github'
 import { cn } from '@/lib/utils'
-import { appsDirectory, catalogResources, catalogResource, startSetup } from '@/routes'
+import { appsDirectory, catalogResources, catalogResource, docsPage, startSetup } from '@/routes'
 import type {
   PreviewsMushafPage,
   PreviewsRecitation,
@@ -115,7 +115,7 @@ function Hero({ resources, languages, contributors, startPages }: SiteHomeShow) 
               <CallsToAction startPages={startPages} />
               {!startPages && (
                 <Button size="lg" variant="outline" asChild>
-                  <a href="/docs/getting-started">Read the docs</a>
+                  <Link href={docsPage('getting-started').url}>Read the docs</Link>
                 </Button>
               )}
               <HeroStar />

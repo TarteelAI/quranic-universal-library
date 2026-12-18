@@ -84,8 +84,6 @@ module Site
     many :goals, source: proc { PageGroups.enabled?(:start) ? GuidedSetup::GOALS.values : [] },
                  resource: Start::GoalResource
     many :kits, source: proc { self[:kits].call }, resource: Start::KitCardResource
-    # Whether the apps directory and the guided setup and kits are served: with the `apps` group
-    # off there is no apps directory, and with `start` off no guided setup or kits.
     attribute(:apps_page) { PageGroups.enabled?(:apps) }
     attribute(:start_pages) { PageGroups.enabled?(:start) }
   end

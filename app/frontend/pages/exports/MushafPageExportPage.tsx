@@ -3,7 +3,6 @@ import { MushafFonts, MushafPage, MushafUnavailable } from '@/components/exports
 import { FileNameCopy, MushafControls, Pager } from '@/components/exports/mushaf-toolbar'
 import type { ExportsPagesMushafPage } from '@/types/serializers'
 
-// /exports/mushaf_page: one mushaf page, for scripts/export.js (Exports::PagesController#mushaf_page).
 export default function MushafPageExportPage(props: ExportsPagesMushafPage) {
   const { pages } = props
   const toolbar = useToolbarVisible()
@@ -19,18 +18,21 @@ export default function MushafPageExportPage(props: ExportsPagesMushafPage) {
           <FileNameCopy fileName={props.fileName} />
         </ExportToolbar>
       )}
-      <div
-        id="content"
-        className={['export-mushaf', 'mushaf_page', props.cssClass].filter(Boolean).join(' ')}
-        data-file-name={props.fileName}
-        style={{ color: props.color ?? undefined, padding: props.padding ? `${props.padding}px` : undefined }}
-      >
-        {pages.rendering === 'none' && <MushafUnavailable name={pages.mushaf.name} />}
-        {page && <MushafPage page={page} pages={pages} />}
-        {pages.rendering !== 'none' && !page && (
-          <p className="font-sans text-sm">This mushaf has no page {props.pageNumber}.</p>
-        )}
-      </div>
+      {/* No #content when there is nothing to draw, so a capture fails instead of saving the message. */}
+      {pages.rendering === 'none' || !page ? (
+        <MushafUnavailable name={pages.mushaf.name} />
+      ) : (
+        <div
+          id="content"
+          className={['export-mushaf', 'mushaf_page', props.color && 'custom-color', props.cssClass]
+            .filter(Boolean)
+            .join(' ')}
+          data-file-name={props.fileName}
+          style={{ color: props.color ?? undefined, padding: props.padding ? `${props.padding}px` : undefined }}
+        >
+          <MushafPage page={page} pages={pages} />
+        </div>
+      )}
     </div>
   )
 }

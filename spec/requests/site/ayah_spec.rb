@@ -2,7 +2,6 @@
 
 require 'clone_helper'
 
-# The ayah page (/ayah/:key, Site::AyahsController) and the old ayah dialog it sits beside.
 RSpec.describe 'Ayah page (/ayah/:key)', type: :request do
   let(:inertia_headers) { { 'X-Inertia' => 'true', 'X-Inertia-Version' => InertiaRails.configuration.version.to_s } }
   let(:verse) { Verse.find_by!(verse_key: '2:255') }
@@ -49,6 +48,29 @@ RSpec.describe 'Ayah page (/ayah/:key)', type: :request do
     expect(reload('ayah', script: 'nope')[:script]).to eq('text_qpc_hafs')
   end
 
+  it 'colours QPC Hafs Tajweed with the rule tags the page styles' do
+    text = reload('ayah', script: 'text_qpc_hafs_tajweed')[:text]
+    expect(text).to include(rendering: 'html')
+    expect(text[:text]).to include('<rule class=')
+    expect(text[:text]).not_to match(/<r[\s>]/)
+  end
+
+  it 'lists the ayahs a tafsir covers when it spans several' do
+    rows = Tafsir.where(archived: false).where('start_verse_id <= :id AND end_verse_id >= :id', id: verse.id)
+      .where('start_verse_id < end_verse_id').where(resource_content_id: ResourceContent.tafsirs.approved.select(:id))
+      .order(:id).limit(2).to_a
+    expect(rows).not_to be_empty
+    entries = reload('tafsirs', tafsirs: rows.map(&:resource_content_id).join(','))[:tafsirs][:entries]
+    rows.each do |row|
+      keys = Verse.where(id: row.start_verse_id..row.end_verse_id).order(:verse_index).pluck(:verse_key)
+      expect(entries.find { |entry| entry[:id] == row.resource_content_id }[:ayahs].pluck(:key)).to eq(keys)
+    end
+  end
+
+  it 'leaves the ayah summary out of a partial reload' do
+    expect(reload('words').keys).not_to include('ayah')
+  end
+
   it 'loads only the open tab, with its choices' do
     props = reload('translations')
     expect(props.keys).to include('translations', 'tab')
@@ -69,6 +91,7 @@ RSpec.describe 'Ayah page (/ayah/:key)', type: :request do
     expect(reload('topics')[:topics][:items]).to be_an(Array)
     audio = reload('recitation')[:recitation][:audio]
     expect(audio[:url]).to start_with('http')
+    expect(audio[:ayahWords].pluck(:position)).to eq(verse.words.reorder(:position).pluck(:position))
   end
 
   it 'leaves the old dialog to the tool pages: fetch, XHR and Turbo requests get the old answer' do

@@ -7,8 +7,8 @@ module Catalog
   # - an unpublished file, a file of an unpublished resource or a file without a blob is a 404;
   # - a restricted resource (DownloadableResource#restrict_download?) is blocked except for admins;
   # - in download mode `sign_in` an anonymous request goes to sign-in, which returns to the
-  #   resource page with `?download=<file id>` (to the download itself while the catalog page
-  #   group is off); in `public` mode the file is sent to anyone.
+  #   resource page with `?download=<file id>`, which starts the download; in `public` mode the
+  #   file is sent to anyone.
   # The file is a redirect to its storage URL. A GET counts the download
   # (DownloadableFile#count_download); a HEAD does not.
   #
@@ -49,7 +49,6 @@ module Catalog
       redirect_to file.file.url, allow_other_host: true
     end
 
-    # Sign-in returns to the resource page, which starts the download from `?download=`.
     def sign_in_return_path(resource, file)
       catalog_resource_path(type: resource.resource_type, slug: resource.to_param, download: file.id)
     end

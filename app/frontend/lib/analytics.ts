@@ -13,7 +13,12 @@ declare global {
 export function trackPageViews() {
   router.on('navigate', () => {
     window.setTimeout(() => {
-      window.gtag?.('event', 'page_view', { page_location: window.location.href, page_title: document.title })
+      window.gtag?.('event', 'page_view', { page_location: pageLocation(window.location), page_title: document.title })
     }, 10)
   })
+}
+
+// The account pages' query strings can hold an email or a return path: GA gets the URL without them.
+export function pageLocation(location: Pick<Location, 'href' | 'origin' | 'pathname'>) {
+  return location.pathname.startsWith('/users/') ? location.origin + location.pathname : location.href
 }

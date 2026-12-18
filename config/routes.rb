@@ -8,10 +8,8 @@ Rails.application.routes.draw do
   ActiveAdmin.routes(self)
 
   root to: 'site/home#show'
-  # The FAQ, credits, tools overview, changelog, docs index and docs pages, and the docs search
-  # index (JSON) the docs pages fetch. The old /change_logs URLs redirect to the changelog, on the
-  # same entries. The docs pages answer page loads and Inertia visits only (Content::DocsRequest):
-  # the old pages' help dialogs fetch /docs/:key and get the old answer (community#docs, below).
+  # /docs/:key answers page loads and Inertia visits only (Content::DocsRequest): the old pages'
+  # help dialogs fetch it and get the old answer (community#docs, below).
   get '/faq', to: 'content/pages#faq', as: :faq_page, format: false
   get '/credits', to: 'content/pages#credits', as: :credits_page, format: false
   get '/tools', to: 'content/pages#tools', as: :tools_page, format: false
@@ -24,8 +22,8 @@ Rails.application.routes.draw do
   get '/change_logs/:id', to: redirect(status: 301) { |params, _request| "/changelog/#{params[:id]}" },
                           format: false, constraints: { id: /\d+/ }
   get '/docs/search-index', to: 'content/docs_search#index', as: :docs_search_index, format: false
+  get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
   constraints(Content::DocsRequest) do
-    get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
     get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
   end
 
@@ -99,7 +97,6 @@ Rails.application.routes.draw do
     sessions: 'users/sessions',
   }
 
-  # The signed-in user's profile and account settings (Account::ProfilesController).
   get '/profile', to: 'account/profiles#show', as: :account_profile, format: false
   get '/profile/edit', to: 'account/profiles#edit', as: :account_settings, format: false
   patch '/profile', to: 'account/profiles#update', format: false
@@ -159,8 +156,7 @@ Rails.application.routes.draw do
 
   resources :user_projects, except: [:index, :destroy]
 
-  # The catalog. The guided setup's results are the catalog with the setup's answers in the query
-  # string (GuidedSetup), while the `start` page group is on (PageGroups).
+  # With the `start` group on, /resources?goal=… is the guided setup's results.
   constraints(PageGroups.constraint(:start)) do
     constraints(->(request) { request.query_parameters.key?('goal') }) do
       get '/resources', to: 'start/setup#results', as: :start_results, format: false
@@ -168,11 +164,9 @@ Rails.application.routes.draw do
   end
   get '/resources', to: 'catalog/resources#index', as: :catalog_resources, format: false
   get '/resources/:type', to: 'catalog/types#show', as: :catalog_type, format: false
-  # The old copyright and tab URLs answer with the resource page.
   get '/resources/:slug/copyright', to: 'catalog/resources#copyright', format: false
   get '/resources/:type/:slug', to: 'catalog/resources#show', as: :catalog_resource, format: false
   get '/resources/:type/:slug/preview', to: 'catalog/previews#show', as: :catalog_resource_preview, format: false
-  # The bundle tray's lookup (JSON): the bundle's resource ids as the catalog shows them now.
   get '/bundle', to: 'catalog/bundles#show', as: :catalog_bundle, format: false
   get '/resources/:type/:slug/:tab', to: 'catalog/resources#tab', format: false,
                                      constraints: { tab: /docs|licence|ligatures|glyphs/ }
@@ -196,7 +190,7 @@ Rails.application.routes.draw do
   end
   # The spotlight's search results (JSON), for every new page whatever the groups.
   get '/spotlight', to: 'catalog/spotlight#index', as: :catalog_spotlight, format: false
-  # File downloads. The token path is the old download URL.
+  # The token path is the old download URL.
   get '/resources/:type/:slug/download/:file_id', to: 'catalog/downloads#show', as: :catalog_download,
                                                   constraints: { file_id: /\d+/ }, format: false
   get '/resources/:type/:token/download', to: 'catalog/downloads#token', as: :catalog_token_download
@@ -276,7 +270,6 @@ Rails.application.routes.draw do
   resources :surah_infos, except: :destroy
   resources :translation_diffs, only: [:index, :show]
 
-  # Pages drawn alone for scripts/export.js and the line checks (Exports::PagesController).
   get 'exports', to: 'exports/pages#index', as: :exports_index
   scope 'exports', controller: 'exports/pages', as: :exports do
     get :images
@@ -286,7 +279,7 @@ Rails.application.routes.draw do
     get :mushaf
   end
 
-  # The ayah page; the old tool pages' dialogs (fetch, XHR, Turbo Frame) keep the old answer below.
+  # The tool pages' ayah dialog falls through to the old route below (Ayahs::PageRequest).
   constraints(Ayahs::PageRequest) do
     get '/ayah/:key', to: 'site/ayahs#show', as: :ayah_page, constraints: { key: %r{[^/]+} }
   end

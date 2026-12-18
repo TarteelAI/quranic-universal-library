@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react'
+import { useForm, usePage } from '@inertiajs/react'
 import * as React from 'react'
 
 import { SiteShell } from '@/components/layout'
@@ -10,12 +10,12 @@ import { Checkbox } from '@/components/ui/misc'
 import { usersRegistrations } from '@/routes'
 import type { UsersRegistrationsNew } from '@/types/serializers'
 
-// /users/sign_up. The form posts to Devise; an account that does not save comes back with its
-// errors per field (Users::RegistrationsController#create), and a new account goes to sign-in
-// with Devise's notice to confirm the email first.
 export default function SignUpPage({ passwordMinLength, passwordMaxLength }: UsersRegistrationsNew) {
   const form = useForm({ first_name: '', last_name: '', email: '', password: '', add_to_mailing_list: false })
-  const { data, errors } = form
+  const { data } = form
+  // A submit without Inertia comes back by a redirect, so its errors are only in the page's props.
+  const pageErrors = usePage().props.errors
+  const errors = (form.hasErrors ? form.errors : pageErrors) as Partial<Record<keyof typeof data, string[]>>
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()

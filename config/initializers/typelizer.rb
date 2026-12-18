@@ -12,7 +12,6 @@ Typelizer.configure do |config|
   config.routes.include = [
     %r{\A/__dev/},
     %r{\A/users/sign_(in|out)\z},
-    # The Devise pages the sign-in page links to, and the posts of the Devise forms.
     ->(route) { route[:verb] == 'get' && route[:path].match?(%r{\A/users/(sign_up|(password|confirmation|unlock)/new)\z}) },
     ->(route) { route[:verb] == 'post' && route[:path].match?(%r{\A/users(/password|/confirmation|/unlock)?\z}) },
     ->(route) { route[:verb] == 'patch' && route[:path] == '/users/password' },
@@ -27,12 +26,11 @@ Typelizer.configure do |config|
     %r{\A/profile(/edit)?\z},
     %r{\A/tools\z},
     %r{\A/search\z},
-    %r{\A/ayah/:key\z},
     %r{\A/exports(/images|/word|/ayah|/mushaf_page|/mushaf)?\z},
     # The catalog, its type pages, the resource detail pages, card previews and file downloads.
     lambda { |route|
       route[:verb] == 'get' &&
-        route[:path].match?(%r{\A/resources(/:type(/:(id|slug)(/download/:file_id|/preview)?)?)?\z})
+        route[:path].match?(%r{\A/resources(/:type(/:slug(/download/:file_id|/preview)?)?)?\z})
     },
   ]
 end

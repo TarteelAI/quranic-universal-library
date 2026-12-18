@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { renderPage } from '@/test/inertia'
@@ -24,7 +24,7 @@ describe('auth/SignInPage', () => {
     expect(data).toEqual({ user: { email: 'reader@example.test', password: 'a-password', remember_me: '1' } })
   })
 
-  it('shows the sign-in error above the form and clears the password', () => {
+  it('shows the sign-in error above the form and clears the password', async () => {
     vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
       options?.onError?.({ email: ['Invalid email or password.'] })
     })
@@ -34,6 +34,7 @@ describe('auth/SignInPage', () => {
     fireEvent.change(password, { target: { value: 'wrong' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Invalid email or password.'))
     expect(password).toHaveProperty('value', '')
   })
 

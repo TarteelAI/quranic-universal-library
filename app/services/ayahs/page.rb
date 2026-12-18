@@ -1,13 +1,9 @@
 # frozen_string_literal: true
 
 module Ayahs
-  # One ayah and what QUL holds about it, a tab at a time: its text in a chosen script, its
-  # translations, tafsirs, words, theme, transliteration, topics and recitation (/ayah/:key,
-  # Site::AyahsController). Each tab reads only its own rows, and the choices it offers are the
-  # approved resource contents of its kind. A choice that names no such resource falls back to the
-  # first one, so a stale or hand-typed URL still shows something.
-  #
-  # Editor HTML is sanitized here (Previews.sanitize); word translations are plain text.
+  # One ayah and what QUL holds about it, a tab at a time (/ayah/:key). Each tab reads only its
+  # own rows. A choice that names no approved resource falls back to the first one, so a stale or
+  # hand-typed URL still shows something.
   class Page
     TABS = ['ayah', 'translations', 'tafsirs', 'words', 'theme', 'transliteration', 'topics', 'recitation'].freeze
     DEFAULT_TRANSLATION = 131
@@ -15,13 +11,14 @@ module Ayahs
     MAX_TAFSIRS = 5
 
     # rendering: text (a text column in a font), html (tajweed rule tags), glyph (QPC page fonts,
-    # word by word) or image (the ayah as a picture).
+    # word by word) or image.
     Script = Data.define(:value, :label, :rendering, :font)
     SCRIPTS = [
       Script.new('text_qpc_hafs', 'QPC Hafs', 'text', 'qpc-hafs'),
       Script.new('text_uthmani', 'Uthmani (Me Quran)', 'text', 'me_quran'),
       Script.new('text_uthmani_simple', 'Uthmani (simple)', 'text', 'me_quran'),
       Script.new('text_uthmani_tajweed', 'Uthmani Tajweed', 'html', 'qpc-hafs'),
+      Script.new('text_qpc_hafs_tajweed', 'QPC Hafs Tajweed', 'html', 'qpc-hafs'),
       Script.new('text_imlaei', 'Imlaei', 'text', 'qpc-hafs'),
       Script.new('text_imlaei_simple', 'Imlaei (without tashkeel)', 'text', 'qpc-hafs'),
       Script.new('text_indopak', 'Indopak', 'text', 'indopak-nastaleeq'),
@@ -54,8 +51,6 @@ module Ayahs
     WordRow = Data.define(:position, :location, :arabic, :translation)
     Theme = Data.define(:html, :keywords, :ayahs)
     TopicRow = Data.define(:id, :name, :arabic_name, :description)
-    Recitation = Data.define(:granularity, :url, :from, :to, :words)
-    WordTime = Data.define(:position, :from, :to)
 
     attr_reader :verse
 
@@ -69,16 +64,19 @@ module Ayahs
       TABS.include?(@params[:tab].to_s) ? @params[:tab].to_s : TABS.first
     end
 
+    def chapter
+      @chapter ||= verse.chapter
+    end
+
     def summary
-      chapter = verse.chapter
+      previous_key, next_key = neighbours
       Summary.new(key: verse.verse_key, number: verse.verse_number, surah: chapter.id,
                   surah_name: chapter.name_simple,
                   surah_translated_name: chapter.translated_names.english.first&.name,
                   verses_count: chapter.verses_count, text: verse.text_qpc_hafs,
-                  previous_key: neighbour(-1), next_key: neighbour(1),)
+                  previous_key:, next_key:,)
     end
 
-    # The font of the Arabic text every tab shows (QPC Hafs).
     def font
       @fonts.named('qpc-hafs')
     end
@@ -99,40 +97,37 @@ module Ayahs
     end
 
     def translation_choices
-      @translation_choices ||= ResourceContent.translations.one_verse.approved.order(:priority, :id)
-        .includes(:language).map { |rc| choice(rc) }
+      choices(:translations) { ResourceContent.translations.one_verse }
     end
 
     def translations
       ids = selected_ids(:translations, translation_choices, [DEFAULT_TRANSLATION], MAX_TRANSLATIONS)
       rows = verse.translations.where(resource_content_id: ids).includes(:foot_notes).index_by(&:resource_content_id)
-      contents = contents(ids)
-      entries = ids.filter_map { |id| rows[id] && translation_entry(rows[id], contents[id]) }
+      entries = ids.filter_map { |id| rows[id] && translation_entry(rows[id], resource(:translations, id)) }
       [Selection.new(selected: ids, choices: translation_choices), entries]
     end
 
     def tafsir_choices
-      @tafsir_choices ||= ResourceContent.tafsirs.approved.order(:priority, :id).includes(:language)
-        .map { |rc| choice(rc) }
+      choices(:tafsirs) { ResourceContent.tafsirs }
     end
 
     def tafsirs
       ids = selected_ids(:tafsirs, tafsir_choices, tafsir_choices.first(1).map(&:id), MAX_TAFSIRS)
       rows = tafsir_rows(ids)
-      contents = contents(ids)
-      entries = ids.filter_map { |id| rows[id] && tafsir_entry(rows[id], contents[id]) }
+      groups = groups(rows.values.map { |row| [row.start_verse_id, row.end_verse_id] })
+      entries = ids.filter_map { |id| rows[id] && tafsir_entry(rows[id], groups) }
       [Selection.new(selected: ids, choices: tafsir_choices), entries]
     end
 
     def word_translation_choices
-      @word_translation_choices ||= ResourceContent.translations.one_word.approved.order(:priority, :id)
-        .includes(:language).map { |rc| choice(rc) }
+      choices(:word_translations) { ResourceContent.translations.one_word }
     end
 
     def words
       id = selected_id(:word_translation, word_translation_choices)
       words = verse.words.words.reorder(:position).to_a
-      texts = WordTranslation.where(word_id: words.map(&:id), resource_content_id: id).pluck(:word_id, :text).to_h
+      texts = {}
+      texts = WordTranslation.where(word_id: words.map(&:id), resource_content_id: id).pluck(:word_id, :text).to_h if id
       rows = words.map { |word| word_row(word, texts[word.id]) }
       [Selection.new(selected: [id].compact, choices: word_translation_choices), rows]
     end
@@ -141,13 +136,13 @@ module Ayahs
       theme = AyahTheme.for_verse(verse)
       return unless theme
 
+      range = [theme.verse_id_from, theme.verse_id_to]
       Theme.new(html: Previews.sanitize(theme.theme), keywords: Array(theme.keywords).map(&:to_s),
-                ayahs: group(theme.verse_id_from, theme.verse_id_to),)
+                ayahs: groups([range])[range] || [],)
     end
 
     def transliteration_choices
-      @transliteration_choices ||= ResourceContent.transliteration.one_verse.approved.order(:priority, :id)
-        .includes(:language).map { |rc| choice(rc) }
+      choices(:transliterations) { ResourceContent.transliteration.one_verse }
     end
 
     def transliteration
@@ -165,21 +160,39 @@ module Ayahs
     end
 
     def recitation_choices
-      @recitation_choices ||= ResourceContent.recitations.approved.order(:priority, :id).includes(:language)
-        .map { |rc| choice(rc) }
+      choices(:recitations) { ResourceContent.recitations }
     end
 
     def recitation
       id = selected_id(:reciter, recitation_choices)
-      content = id && ResourceContent.find_by(id:)
-      audio = content && (content.one_ayah? ? by_ayah(content) : by_surah(content))
+      content = id && resource(:recitations, id)
+      audio = content && RecitationAudio.new(verse).clip(content)
       [Selection.new(selected: [id].compact, choices: recitation_choices), audio]
     end
 
     private
 
-    def neighbour(step)
-      Verse.where(verse_index: verse.verse_index + step).pick(:verse_key)
+    # The keys of the ayahs before and after this one, in one query.
+    def neighbours
+      index = verse.verse_index
+      keys = Verse.where(verse_index: [index - 1, index + 1]).pluck(:verse_index, :verse_key).to_h
+      [keys[index - 1], keys[index + 1]]
+    end
+
+    # The approved resource contents of one kind, loaded once: the choices are built from them and
+    # the chosen ones are read from them.
+    def resources(kind)
+      @resources ||= {}
+      @resources[kind] ||= yield.approved.order(:priority, :id).includes(:language).index_by(&:id)
+    end
+
+    def resource(kind, id)
+      @resources.fetch(kind)[id]
+    end
+
+    def choices(kind, &)
+      @choices ||= {}
+      @choices[kind] ||= resources(kind, &).values.map { |rc| choice(rc) }
     end
 
     def choice(content)
@@ -193,24 +206,33 @@ module Ayahs
         .order(:id).group_by(&:resource_content_id).transform_values(&:first)
     end
 
-    def contents(ids)
-      ResourceContent.where(id: ids).includes(:language).index_by(&:id)
+    # The ayahs each [from, to] verse id range covers, for ranges of more than one ayah, in one
+    # query for all of them.
+    def groups(ranges)
+      spans = ranges.uniq.select { |from, to| from && to && from != to }.index_with { |range| Range.new(*range.minmax) }
+      return {} if spans.empty?
+
+      verses = Verse.where(id: spans.values.flat_map(&:to_a).uniq).order(:verse_index)
+        .pluck(:id, :verse_key, :text_qpc_hafs)
+      spans.transform_values { |span| ayah_texts(verses, span) }
     end
 
-    # The ayahs a tafsir or theme covers, when it covers more than this one.
-    def group(from, to)
-      return [] unless from && to && from != to
-
-      Verse.where(id: [from, to].min..[from, to].max).order(:verse_index).pluck(:verse_key, :text_qpc_hafs)
-        .map { |key, text| AyahText.new(key:, text:) }
+    def ayah_texts(verses, span)
+      verses.filter_map { |id, key, text| AyahText.new(key:, text:) if span.cover?(id) }
     end
 
     def plain_text(script)
       value = verse.read_attribute(script.value).to_s
-      value = Rails::HTML5::SafeListSanitizer.new.sanitize(value, tags: ['rule'], attributes: ['class']) if
-        script.rendering == 'html'
+      value = tajweed_html(value) if script.rendering == 'html'
       Text.new(script: script.value, rendering: script.rendering, text: value, glyphs: [], image_url: nil,
                fonts: [@fonts.named(script.font)].compact, colour_palette: false,)
+    end
+
+    # Tajweed text marks its rules with <rule class=…> (text_uthmani_tajweed) or <r class=…>
+    # (text_qpc_hafs_tajweed); both come out as <rule>, which the page's tajweed styles colour.
+    def tajweed_html(value)
+      Rails::HTML5::SafeListSanitizer.new.sanitize(value, tags: ['rule', 'r'], attributes: ['class'])
+        .gsub(%r{<(/?)r(?=[\s>])}, '<\1rule')
     end
 
     def translation_entry(row, content)
@@ -223,9 +245,10 @@ module Ayahs
       Footnote.new(id: note.id, text: Previews.sanitize(note.text))
     end
 
-    def tafsir_entry(row, content)
+    def tafsir_entry(row, groups)
+      content = resource(:tafsirs, row.resource_content_id)
       Tafsir.new(id: row.resource_content_id, name: content&.name.to_s, locale: Previews.locale(content, 'ar'),
-                 html: Previews.sanitize(row.text), ayahs: group(row.start_verse_id, row.end_verse_id),)
+                 html: Previews.sanitize(row.text), ayahs: groups[[row.start_verse_id, row.end_verse_id]] || [],)
     end
 
     def word_row(word, translation)
@@ -256,48 +279,12 @@ module Ayahs
                fonts: fonts.values.compact.uniq(&:family), colour_palette: script.value == 'code_v4',)
     end
 
-    def by_ayah(content)
-      recitation = ::Recitation.find_by(resource_content_id: content.id)
-      file = recitation && AudioFile.find_by(recitation_id: recitation.id, verse_id: verse.id)
-      url = file&.audio_url
-      return if url.blank?
-
-      Recitation.new(granularity: 'ayah', url:, from: nil, to: nil, words: word_times(file.get_segments))
-    end
-
-    def by_surah(content)
-      recitation = ::Audio::Recitation.find_by(resource_content_id: content.id)
-      file = recitation && chapter_file(recitation)
-      return unless file
-
-      segment = ::Audio::Segment.find_by(audio_recitation_id: recitation.id, chapter_id: verse.chapter_id,
-                                         verse_number: verse.verse_number,)
-      Recitation.new(granularity: 'surah', url: file.audio_url, from: segment&.timestamp_from,
-                     to: segment&.timestamp_to, words: word_times(segment&.get_segments || []),)
-    end
-
     def glyphs(words, fonts)
       words.map { |code, page| Glyph.new(text: code.to_s, font: fonts[page]&.family) }
     end
 
     def page_font(script, page)
       @fonts.named(script.font, page: page.to_i.clamp(1, 604))
-    end
-
-    def chapter_file(recitation)
-      ::Audio::ChapterAudioFile.where(audio_recitation_id: recitation.id, chapter_id: verse.chapter_id)
-        .where.not(audio_url: [nil, '']).order(:id).first
-    end
-
-    # Word times in milliseconds into the file, from segment rows of either shape: [word, from, to]
-    # or, in older ayah files, [index, word, from, to]. Rows without times are dropped.
-    def word_times(segments)
-      segments.filter_map do |row|
-        position, from, to = row.size >= 4 ? row[1, 3] : row
-        next unless position.is_a?(Integer) && from.is_a?(Numeric) && to.is_a?(Numeric)
-
-        WordTime.new(position:, from: from.to_i, to: to.to_i)
-      end
     end
   end
 end

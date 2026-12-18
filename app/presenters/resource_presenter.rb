@@ -16,7 +16,6 @@ class ResourcePresenter < ApplicationPresenter
     resource.resource_content&.data_source
   end
 
-  # Font file, CSS format and sample text for a font resource, for its docs tab.
   def font_assets(downloadable = resource)
     @font_assets ||= {}
     @font_assets[downloadable.id] ||= build_font_assets(downloadable)

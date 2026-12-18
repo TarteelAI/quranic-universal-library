@@ -65,4 +65,42 @@ describe('exports/ImageExportPage', () => {
     expect(transparent.checked).toBe(false)
     expect(screen.getByText('JPEG has no transparency.')).toBeTruthy()
   })
+
+  it('lets a number field be emptied while typing, and shows the value again on blur', () => {
+    renderPage(ImageExportPage, { props: imagesProps, url: '/exports/images' })
+
+    const ayah = screen.getByLabelText('Ayah (1 to 7)') as HTMLInputElement
+    fireEvent.change(ayah, { target: { value: '' } })
+    expect(ayah.value).toBe('')
+    fireEvent.change(ayah, { target: { value: '5' } })
+    expect(ayah.value).toBe('5')
+    expect(screen.getByRole('button', { name: /Download zip \(3 pictures\)/ })).toBeTruthy()
+    fireEvent.change(ayah, { target: { value: '' } })
+    fireEvent.blur(ayah)
+    expect(ayah.value).toBe('5')
+  })
+
+  it('keeps the end of an ayah range when the ayah changes', () => {
+    renderPage(ImageExportPage, { props: imagesProps, url: '/exports/images' })
+
+    const to = screen.getByLabelText('From ayah 1 to') as HTMLInputElement
+    fireEvent.change(to, { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect((screen.getByLabelText('From ayah 2 to') as HTMLInputElement).value).toBe('4')
+    expect(screen.getByRole('button', { name: /Download zip \(3 pictures\)/ })).toBeTruthy()
+  })
+
+  it('draws again only for a key that moves a slider', () => {
+    renderPage(ImageExportPage, { props: imagesProps, url: '/exports/images' })
+
+    const slider = screen.getByLabelText(/^Font size: 64px/) as HTMLInputElement
+    fireEvent.change(slider, { target: { value: '70' } })
+    expect(screen.getByLabelText(/^Font size: 70px/)).toBeTruthy()
+    fireEvent.keyUp(slider, { key: 'Tab' })
+    const open = () => new URL(screen.getByRole('link', { name: 'Open this one' }).getAttribute('href')!, 'http://x')
+    expect(open().searchParams.get('font_size')).toBe('64')
+    fireEvent.keyUp(slider, { key: 'ArrowRight' })
+    expect(open().searchParams.get('font_size')).toBe('70')
+  })
 })

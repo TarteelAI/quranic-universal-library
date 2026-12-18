@@ -5,10 +5,7 @@ import { FontFaces, V4_PALETTE } from '@/components/previews/fonts'
 import { Label } from '@/components/ui/input'
 import type { AyahsText } from '@/types/serializers'
 
-// The export pages (/exports/*) are drawn for scripts: scripts/export.js screenshots `#content`
-// on a transparent background, and the line scripts read the mushaf page classes. This CSS is
-// the old export layout's (layouts/export.html.erb and the mushaf page rules it used); the class
-// names and ids are part of what those scripts read.
+// The class names and ids here are what scripts/export.js and the line scripts read.
 export const EXPORT_CSS = `
 html, body { margin: 0; padding: 0; width: 100%; background: transparent !important; }
 .export-root { display: flex; flex-direction: column; align-items: center; min-height: 100vh; font-family: Arial, sans-serif; color: #000; }
@@ -26,6 +23,7 @@ html, body { margin: 0; padding: 0; width: 100%; background: transparent !import
 .char a { color: inherit; text-decoration: none; }
 .char-end, .char-number { color: blue; }
 .char-pause { color: #2CC990; }
+.custom-color .char-end, .custom-color .char-number, .custom-color .char-pause { color: inherit; }
 .char img { display: inline-block; max-width: none; vertical-align: middle; }
 .surah-name { display: flex; justify-content: center; align-items: center; margin: 10px auto 0; }
 .surah-header { position: relative; display: flex; align-items: center; justify-content: center; font-size: 2.33em; line-height: 1.4; }
@@ -47,9 +45,7 @@ export function ExportStyles() {
 
 const subscribeNever = () => () => {}
 
-// People get a toolbar; scripts do not. A browser that a script drives says so
-// (`navigator.webdriver`), and `?bare=1` asks for the page alone. On the server and while
-// hydrating there is no toolbar, so the server HTML is what scripts see.
+// No toolbar for a script-driven browser (`navigator.webdriver`) or `?bare=1`, nor in the server HTML.
 function toolbarSnapshot(): boolean {
   return !navigator.webdriver && new URLSearchParams(window.location.search).get('bare') !== '1'
 }
@@ -58,8 +54,19 @@ export function useToolbarVisible(): boolean {
   return useSyncExternalStore(subscribeNever, toolbarSnapshot, () => false)
 }
 
-// The page's own query string with `changes` applied (null removes a key), visited as an
-// Inertia page so the toolbar keeps its place.
+// The keys that move a range input: a slider commits on these, not on Tab.
+export const SLIDER_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
+
+// null removes a key.
 export function visitExport(changes: Record<string, string | number | null>) {
   const query = new URLSearchParams(window.location.search)
   for (const [key, value] of Object.entries(changes)) {
@@ -92,7 +99,6 @@ export function ToolbarField({ id, label, children }: { id: string; label: strin
   )
 }
 
-// A word or an ayah in one script, as the export draws it into `#content`.
 export function QuranText({ text, fontSize, label }: { text: AyahsText; fontSize: number; label: string }) {
   const font = text.fonts[0]?.family
   return (

@@ -1,10 +1,9 @@
 import { exportsAyah, exportsMushafPage, exportsWord } from '@/routes'
 
-// Pictures of the export pages (/exports/word, /exports/ayah, /exports/mushaf_page), drawn in the
-// browser: each page is loaded in a same-origin frame with `bare=1`, and its `#content` is drawn
-// onto a canvas by modern-screenshot, which inlines the fonts the drawing uses. The server only
-// serves the pages, as it does for scripts/export.js; the picture is named after the page's
-// `data-file-name`, as that script names it.
+import { type SavedFile } from './zip-download'
+
+// Each export page is loaded in a same-origin frame with `bare=1` and its `#content` drawn by
+// modern-screenshot; the picture is named after `data-file-name`, as scripts/export.js names it.
 
 export type Kind = 'word' | 'ayah' | 'mushaf_page'
 export type Format = 'png' | 'jpeg' | 'webp'
@@ -18,7 +17,6 @@ export const FORMATS: Record<Format, { mime: string; label: string; extension: s
 /** The most pictures one zip holds: a whole mushaf. */
 export const RANGE_LIMIT = 1000
 
-/** How the export page draws: the query string it is loaded with. */
 export interface Look {
   wordScript: string
   ayahScript: string
@@ -30,7 +28,6 @@ export interface Look {
   padding: number
 }
 
-/** What the drawing is saved as. */
 export interface Output {
   format: Format
   /** 0 to 1, for JPEG and WebP */
@@ -40,7 +37,6 @@ export interface Output {
   background: string | null
 }
 
-/** One picture: the word, ayah or mushaf page an export page draws. */
 export type Item =
   | { kind: 'word'; surah: number; ayah: number; word: number }
   | { kind: 'ayah'; surah: number; ayah: number }
@@ -48,7 +44,6 @@ export type Item =
 
 export const DEFAULT_COLOR = '#000000'
 
-/** The export page that draws the item, as `look` asks. */
 export function exportUrl(item: Item, look: Look): string {
   const query: Record<string, string | number> = { bare: 1 }
   if (look.color.toLowerCase() !== DEFAULT_COLOR) query.color = look.color
@@ -94,10 +89,12 @@ export function rangeItems(from: Item, to: number): Item[] {
 
 /** "ayah/code_v4/2/255" as a file: the path inside a zip, or one name for a single picture. */
 export function fileName(dataFileName: string, extension: string, single: boolean): string {
+  // The name comes from the page: no segment may climb out of the zip's folder or be absolute.
   const path =
     dataFileName
-      .split('/')
-      .filter(Boolean)
+      .split(/[/\\]/)
+      .map((segment) => segment.replace(/[\p{Cc}:*?"<>|]/gu, '').trim())
+      .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
       .join(single ? '_' : '/') || 'export'
   return `${path}.${extension}`
 }
@@ -118,10 +115,18 @@ function wait(ms: number, signal?: AbortSignal) {
   })
 }
 
+function frameShows(frame: HTMLIFrameElement, url: string) {
+  try {
+    return frame.contentWindow?.location.href === new URL(url, window.location.href).href
+  } catch {
+    return false
+  }
+}
+
 /**
  * Loads the export page in the frame and resolves with its `#content` once it and every font
- * and picture it draws with have loaded. Fails when the page draws no `#content` (an error page:
- * no such word, ayah or page) or takes longer than `timeout`.
+ * and picture it draws with have loaded. Fails when the page draws no `#content` (an error page,
+ * or a mushaf that cannot be drawn) or takes longer than `timeout`, loading included.
  */
 export async function drawInFrame(
   frame: HTMLIFrameElement,
@@ -129,27 +134,39 @@ export async function drawInFrame(
   { signal, timeout = 20_000 }: { signal?: AbortSignal; timeout?: number } = {},
 ): Promise<{ content: HTMLElement; fileName: string }> {
   signal?.throwIfAborted()
+  const started = Date.now()
   await new Promise<void>((resolve, reject) => {
-    const abort = () => reject(signal?.reason)
-    frame.addEventListener(
-      'load',
-      () => {
-        signal?.removeEventListener('abort', abort)
-        resolve()
-      },
-      { once: true },
-    )
+    const done = () => {
+      clearTimeout(timer)
+      frame.removeEventListener('load', loaded)
+      signal?.removeEventListener('abort', abort)
+    }
+    const loaded = () => {
+      // A load the frame was already busy with, of the page before this one.
+      if (!frameShows(frame, url)) return
+      done()
+      resolve()
+    }
+    const abort = () => {
+      done()
+      reject(signal?.reason)
+    }
+    const timer = setTimeout(() => {
+      done()
+      reject(new ExportError('The page took too long to load.'))
+    }, timeout)
+    frame.addEventListener('load', loaded)
     signal?.addEventListener('abort', abort, { once: true })
     frame.src = url
   })
 
   const doc = frame.contentDocument
   if (!doc) throw new ExportError('The page could not be opened.')
-  const started = Date.now()
   let content = doc.querySelector<HTMLElement>('#content')
   while (!content) {
-    // The app has drawn, but not an export: the error page.
-    if (doc.getElementById('app')?.childElementCount) throw new ExportError('Not found: check the key or page number.')
+    // The app has drawn, but not an export: the error page or a mushaf it cannot draw.
+    if (doc.getElementById('app')?.childElementCount)
+      throw new ExportError('Nothing to draw: check the key or page number, or try another mushaf.')
     if (Date.now() - started > timeout) throw new ExportError('The page took too long to draw.')
     await wait(50, signal)
     content = doc.querySelector<HTMLElement>('#content')
@@ -165,11 +182,14 @@ export interface Picture {
   blob: Blob
   width: number
   height: number
+  /** The scale it was drawn at: its size on screen is width / scale */
+  scale: number
   /** The format the browser wrote, which is PNG when it cannot write the one asked for */
   format: Format
 }
 
-/** `content` drawn as `output` asks. */
+// A modern-screenshot context (createContext) is bound to one node in one document, and each item
+// loads a new document in the frame, so a batch cannot share one: each capture makes its own.
 export async function capture(content: HTMLElement, output: Output): Promise<Picture> {
   const { domToBlob } = await import('modern-screenshot')
   const format = FORMATS[output.format]
@@ -185,11 +205,11 @@ export async function capture(content: HTMLElement, output: Output): Promise<Pic
     blob,
     width: Math.round(content.offsetWidth * output.scale),
     height: Math.round(content.offsetHeight * output.scale),
+    scale: output.scale,
     format: written,
   }
 }
 
-/** Saves the blob as a download named `name`. */
 export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -208,8 +228,9 @@ export interface BatchProgress {
 }
 
 /**
- * A zip of the items' pictures, drawn one after another in `frame`. An item that fails is left
- * out and listed in `failed`; aborting stops the batch.
+ * A zip of the items' pictures, drawn one after another in `frame`, as a stream. An item that
+ * fails is left out and listed in `failed`; aborting stops the batch, and the stream errors when
+ * no item could be drawn, so no empty zip is saved.
  */
 export async function zipPictures({
   frame,
@@ -225,16 +246,18 @@ export async function zipPictures({
   output: Output
   signal: AbortSignal
   onProgress: (progress: BatchProgress) => void
-}): Promise<{ zip: Blob; progress: BatchProgress }> {
-  const { downloadZip } = await import('client-zip')
+}): Promise<{ stream: ReadableStream<Uint8Array>; progress: BatchProgress }> {
+  const { makeZip } = await import('client-zip')
   const progress: BatchProgress = { done: 0, total: items.length, failed: [] }
 
   async function* pictures() {
     for (const item of items) {
+      signal.throwIfAborted()
       const url = exportUrl(item, look)
       try {
         const page = await drawInFrame(frame, url, { signal })
         const picture = await capture(page.content, output)
+        signal.throwIfAborted()
         yield { name: fileName(page.fileName, FORMATS[picture.format].extension, false), input: picture.blob }
       } catch (error) {
         if (signal.aborted) throw error
@@ -243,8 +266,30 @@ export async function zipPictures({
       progress.done += 1
       onProgress({ ...progress, failed: [...progress.failed] })
     }
+    if (progress.failed.length === progress.total) throw new ExportError('No picture could be drawn.')
   }
 
-  const zip = await downloadZip(pictures()).blob()
-  return { zip, progress }
+  return { stream: makeZip(pictures()), progress }
+}
+
+/**
+ * Writes the zip to `file` (picked with pickZipFile) as it is built, or else holds it in memory
+ * and saves it as `name`. Nothing is saved when the batch stops or fails; a picked file is removed.
+ */
+export async function saveZip(
+  stream: ReadableStream<Uint8Array>,
+  { file, name, signal }: { file: SavedFile | null; name: string; signal: AbortSignal },
+) {
+  if (!file) {
+    const blob = await new Response(stream).blob()
+    signal.throwIfAborted()
+    saveBlob(blob, name)
+    return
+  }
+  try {
+    await stream.pipeTo(await file.createWritable(), { signal })
+  } catch (error) {
+    await file.remove?.().catch(() => {})
+    throw error
+  }
 }

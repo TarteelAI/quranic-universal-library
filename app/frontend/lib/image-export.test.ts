@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_COLOR, exportUrl, fileName, type Look, RANGE_LIMIT, rangeItems } from './image-export'
+import {
+  DEFAULT_COLOR,
+  drawInFrame,
+  exportUrl,
+  fileName,
+  type Look,
+  RANGE_LIMIT,
+  rangeItems,
+  saveZip,
+  zipPictures,
+} from './image-export'
 
 const look: Look = {
   wordScript: 'code_v4',
@@ -74,5 +84,109 @@ describe('fileName', () => {
     expect(fileName('ayah/code_v4/2/255', 'png', true)).toBe('ayah_code_v4_2_255.png')
     expect(fileName('ayah/code_v4/2/255', 'jpg', false)).toBe('ayah/code_v4/2/255.jpg')
     expect(fileName('', 'webp', true)).toBe('export.webp')
+  })
+
+  it('keeps every segment inside the zip', () => {
+    expect(fileName('../../etc/passwd', 'png', false)).toBe('etc/passwd.png')
+    expect(fileName('/ayah/./x\\..\\y', 'png', false)).toBe('ayah/x/y.png')
+    expect(fileName('a:b/c*?"<>|d', 'png', true)).toBe('ab_cd.png')
+    expect(fileName('../..', 'png', true)).toBe('export.png')
+  })
+})
+
+// A frame that loads each address at once and holds no document: every page fails to open.
+function emptyFrame() {
+  const listeners = new Set<() => void>()
+  const frame = {
+    contentWindow: { location: { href: 'about:blank' } },
+    contentDocument: null,
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    set src(url: string) {
+      frame.contentWindow.location.href = new URL(url, window.location.href).href
+      setTimeout(() => listeners.forEach((listener) => listener()))
+    },
+  }
+  return frame as unknown as HTMLIFrameElement
+}
+
+describe('drawInFrame', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('ignores a load of another page and times out from the start, loading included', async () => {
+    vi.useFakeTimers()
+    const listeners = new Set<() => void>()
+    const frame = {
+      contentWindow: { location: { href: 'http://localhost/old' } },
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      src: '',
+    } as unknown as HTMLIFrameElement
+    const drawn = drawInFrame(frame, '/exports/word?word=1:1:1', { timeout: 1000 })
+    const failed = expect(drawn).rejects.toThrow('The page took too long to load.')
+    listeners.forEach((listener) => listener())
+    await vi.advanceTimersByTimeAsync(1000)
+
+    await failed
+    expect(listeners.size).toBe(0)
+  })
+
+  it('stops listening for the load when aborted', async () => {
+    const listeners = new Set<() => void>()
+    const frame = {
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+      src: '',
+    } as unknown as HTMLIFrameElement
+    const controller = new AbortController()
+    const drawn = drawInFrame(frame, '/exports/word?word=1:1:1', { signal: controller.signal })
+    controller.abort(new Error('stopped'))
+
+    await expect(drawn).rejects.toThrow('stopped')
+    expect(listeners.size).toBe(0)
+  })
+})
+
+describe('zipPictures and saveZip', () => {
+  const items = rangeItems({ kind: 'ayah', surah: 1, ayah: 1 }, 2)
+  const output = { format: 'png' as const, quality: 1, scale: 1, background: null }
+
+  it('saves nothing when no picture could be drawn, and removes a picked file', async () => {
+    const onProgress = vi.fn()
+    const signal = new AbortController().signal
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL')
+
+    const first = await zipPictures({ frame: emptyFrame(), items, look, output, signal, onProgress })
+    await expect(saveZip(first.stream, { file: null, name: 'a.zip', signal })).rejects.toBeTruthy()
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(first.progress.failed.map((failure) => failure.reason)).toEqual([
+      'The page could not be opened.',
+      'The page could not be opened.',
+    ])
+    expect(onProgress).toHaveBeenLastCalledWith(expect.objectContaining({ done: 2, total: 2 }))
+
+    const writes: Uint8Array[] = []
+    const file = {
+      createWritable: async () => new WritableStream<Uint8Array>({ write: (chunk) => void writes.push(chunk) }),
+      remove: vi.fn(async () => {}),
+    }
+    const second = await zipPictures({ frame: emptyFrame(), items, look, output, signal, onProgress })
+    await expect(saveZip(second.stream, { file, name: 'a.zip', signal })).rejects.toBeTruthy()
+    expect(file.remove).toHaveBeenCalled()
+  })
+
+  it('stops the batch when aborted', async () => {
+    const controller = new AbortController()
+    const { stream, progress } = await zipPictures({
+      frame: emptyFrame(),
+      items,
+      look,
+      output,
+      signal: controller.signal,
+      onProgress: () => controller.abort(new Error('stopped')),
+    })
+
+    await expect(saveZip(stream, { file: null, name: 'a.zip', signal: controller.signal })).rejects.toBeTruthy()
+    expect(progress.done).toBe(1)
   })
 })

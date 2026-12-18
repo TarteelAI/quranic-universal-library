@@ -1,4 +1,4 @@
-import { Link, useForm } from '@inertiajs/react'
+import { Link, useForm, usePage } from '@inertiajs/react'
 import * as React from 'react'
 
 import { SiteShell } from '@/components/layout'
@@ -8,21 +8,17 @@ import { Button } from '@/components/ui/button'
 import { newUserPassword, usersPasswords } from '@/routes'
 import type { UsersPasswordsEdit } from '@/types/serializers'
 
-// /users/password/edit?reset_password_token=…, the link of the reset email. A new password that
-// does not save comes back with its errors, and a token that is wrong or expired says so with a
-// link to ask for another; a reset signs the user in and leaves with a full visit.
-export default function ResetPasswordPage({
-  resetPasswordToken,
-  passwordMinLength,
-  passwordMaxLength,
-}: UsersPasswordsEdit) {
+// The reset token is in the session, not in the URL or the props (Users::PasswordsController).
+export default function ResetPasswordPage({ passwordMinLength, passwordMaxLength }: UsersPasswordsEdit) {
   const form = useForm({ password: '' })
-  const { errors } = form
-  const tokenErrors = (errors as Record<string, string[] | undefined>).reset_password_token
+  // A submit without Inertia comes back by a redirect, so its errors are only in the page's props.
+  const pageErrors = usePage().props.errors
+  const errors = (form.hasErrors ? form.errors : pageErrors) as Record<string, string[] | undefined>
+  const tokenErrors = errors.reset_password_token
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    form.transform((fields) => ({ user: { ...fields, reset_password_token: resetPasswordToken } }))
+    form.transform((fields) => ({ user: fields }))
     form.patch(usersPasswords.update().url, { onError: () => form.reset('password') })
   }
 

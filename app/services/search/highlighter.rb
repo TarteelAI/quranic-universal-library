@@ -14,16 +14,16 @@ module Search
       render(text, contained_ranges(text, query, exact))
     end
 
-    # The text cut into [part, matched] pairs, in order, for a page that draws the matches itself.
-    # `across` matches the passage the query covers, as highlight_contained does.
-    def segments(text, query, exact: false, across: false)
+    # The text cut into [part, matched] pairs. `across` marks the passage the query covers.
+    # Pass the query's Pattern to compile it once for a page of ayahs.
+    def segments(text, query, exact: false, across: false, pattern: nil)
       text = text.to_s
-      ranges = across ? contained_ranges(text, query, exact) : match_ranges(text, query, exact)
+      ranges = across ? contained_ranges(text, query, exact) : match_ranges(text, query, exact, pattern)
       split(text, ranges)
     end
 
-    def match_ranges(text, query, exact)
-      pattern = Pattern.new(query, exact: exact)
+    def match_ranges(text, query, exact, pattern = nil)
+      pattern ||= Pattern.new(query, exact: exact)
       return [] if pattern.blank?
 
       exact ? raw_ranges(text, pattern) : normalized_ranges(text, pattern)

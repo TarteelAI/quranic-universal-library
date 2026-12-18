@@ -1,27 +1,28 @@
 # frozen_string_literal: true
 
 module Site
-  # /search: the Quran text search. The query and its options are in the query string (`q`,
-  # `exact`, `across`, `script`, `page`); a query shorter than Search::QuranText::MIN_QUERY_LENGTH
-  # searches nothing.
   class SearchController < InertiaController
     def index
-      @query = params[:q].to_s.strip
+      @query = query_param
       @exact = params[:exact] == '1'
       @across = params[:across] == '1'
       @script = Search::DisplayScripts.find(params.fetch(:script, nil))
       @results = searched? ? results : nil
 
       render_inertia 'site/SearchPage', meta: page_meta(
-        title: searched? ? "#{@query} - Search the Quran - QUL" : 'Search the Quran - QUL',
+        title: searched? ? "#{@query.truncate(80)} - Search the Quran - QUL" : 'Search the Quran - QUL',
         description: 'Search the Quran text in every script QUL has, with or without diacritics, ' \
                      'by phrase, pattern, passage or ayah number.',
-        # Result pages are endless variations of one page.
+        # Each query would otherwise be its own indexed page.
         robots: searched? ? 'noindex, follow' : 'index, follow',
       )
     end
 
     private
+
+    def query_param
+      params[:q].to_s.strip[0, Search::QuranText::MAX_QUERY_LENGTH]
+    end
 
     def searched?
       @query.length >= Search::QuranText::MIN_QUERY_LENGTH

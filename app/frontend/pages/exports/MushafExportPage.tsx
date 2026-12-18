@@ -6,8 +6,6 @@ import { MushafFonts, MushafPage, MushafUnavailable } from '@/components/exports
 import { FileNameCopy, MushafControls, Pager } from '@/components/exports/mushaf-toolbar'
 import type { ExportsPagesMushaf } from '@/types/serializers'
 
-// /exports/mushaf: `per_page` pages of a mushaf one under another, to check its lines
-// (Exports::PagesController#mushaf). People get the line checks; the line scripts read the pages.
 export default function MushafExportPage(props: ExportsPagesMushaf) {
   const { pages } = props
   const toolbar = useToolbarVisible()
@@ -44,19 +42,22 @@ export default function MushafExportPage(props: ExportsPagesMushaf) {
           )}
         </>
       )}
-      <div
-        id="content"
-        className={['export-mushaf', props.cssClass, justified ? null : 'no-justify'].filter(Boolean).join(' ')}
-        data-file-name={props.fileName}
-      >
-        {pages.rendering === 'none' && <MushafUnavailable name={pages.mushaf.name} />}
-        {pages.pages.map((page) => (
-          <div key={page.number}>
-            <div className="page-label">Page {page.number}</div>
-            <MushafPage page={page} pages={pages} flaggedLines={flagged[page.number] ?? []} />
-          </div>
-        ))}
-      </div>
+      {pages.rendering === 'none' ? (
+        <MushafUnavailable name={pages.mushaf.name} />
+      ) : (
+        <div
+          id="content"
+          className={['export-mushaf', props.cssClass, justified ? null : 'no-justify'].filter(Boolean).join(' ')}
+          data-file-name={props.fileName}
+        >
+          {pages.pages.map((page) => (
+            <div key={page.number}>
+              <div className="page-label">Page {page.number}</div>
+              <MushafPage page={page} pages={pages} flaggedLines={flagged[page.number] ?? []} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

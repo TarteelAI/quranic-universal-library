@@ -22,11 +22,9 @@ import { QulIcon, ResourceIcon } from './icons'
 import { NavAnchor } from './nav'
 import { ZipDownload } from './zip-download'
 
-// The bundle tray, from the v8 design (ds/src/components/qul/chrome.tsx, BundleTray, and
-// ds/src/app/shell.tsx): a visitor collects resources from cards, kit pages and detail pages, and
-// the tray lists each file with its own download link. The links are the download route every
-// page uses, so the download rules and the counting are the same. "Download bundle" zips the
-// files the tray lists, in the browser (zip-download.tsx). The bundle is browser state (lib/bundle.ts).
+// The bundle tray: resources collected from cards, kit pages and detail pages, each file with the
+// usual download link (same rules and counting). "Download bundle" zips them in the browser
+// (zip-download.tsx); the bundle itself is browser state (lib/bundle.ts).
 
 // The file formats the page's answers point to (the guided setup's results), or none. With some,
 // the tray lists those files of a resource first-hand and folds the others behind one switch.

@@ -1,4 +1,3 @@
-// Props of the export pages (/exports/*) for their tests.
 import type {
   AyahsText,
   ExportsMushafPages,
@@ -139,7 +138,7 @@ export const mushafProps: ExportsPagesMushaf = {
   fileName: 'mushaf/2/1',
   cssClass: '',
   page: 1,
-  perPage: 100,
+  perPage: 50,
   pageCount: 7,
   outlineFont: null,
   pages: mushafPages,
@@ -160,6 +159,7 @@ export const indexProps: ExportsPagesIndex = {
     { id: 6, name: 'Indopak 16 lines', pagesCount: 548 },
   ],
   outlineFonts: ['qpc-dotted', 'qpc-outline'],
+  perPageMax: 50,
 }
 
 export const imagesProps: ExportsPagesImages = {

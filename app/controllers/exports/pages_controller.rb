@@ -1,26 +1,21 @@
 # frozen_string_literal: true
 
 module Exports
-  # The export pages (/exports/word, /exports/ayah, /exports/mushaf_page, /exports/mushaf): a word,
-  # an ayah or mushaf pages drawn alone in `#content`, whose `data-file-name` scripts/export.js
-  # names the picture after. Their query strings are the old pages' (Exports::Options). A person
-  # also gets a toolbar to change them; the browser scripts drive and print without it.
-  #
-  # The layout leaves out the theme and analytics: these pages are captured by scripts, and the
-  # picture must not depend on the visitor's theme.
-  #
-  # /exports is the index of these pages, a contribution tool in the site's own layout: a form for
-  # each that opens it. /exports/images saves them as pictures in the browser: it loads each page
-  # in a frame and draws `#content` onto a canvas, so the server only serves the pages.
+  # The export pages draw a word, an ayah or mushaf pages alone in `#content`, named by its
+  # `data-file-name`, for scripts/export.js and the image tool (/exports/images) to capture; their
+  # layout leaves out the theme and analytics so the picture never depends on the visitor.
   class PagesController < InertiaController
     KINDS = ['word', 'ayah', 'mushaf_page'].freeze
 
-    before_action(except: [:index, :images]) { @render_target = true }
+    before_action(except: [:index, :images]) do
+      @render_target = true
+      @bare = params[:bare] == '1'
+    end
 
     def index
       @word_scripts = WordText.scripts
       @ayah_scripts = Ayahs::Page::SCRIPTS
-      @mushafs = Mushaf.where(enabled: true).order(:id).pluck(:id, :name, :pages_count)
+      @mushafs = MushafPages.drawable_mushafs
       render_inertia 'exports/ExportsIndexPage', meta: page_meta(
         title: 'Export images - QUL',
         description: 'Draw a word, an ayah or a mushaf page alone in any Quran script, to capture as a picture, ' \
@@ -32,7 +27,7 @@ module Exports
       @kind = KINDS.include?(params[:kind]) ? params[:kind] : 'ayah'
       @word_scripts = WordText.scripts
       @ayah_scripts = Ayahs::Page::SCRIPTS
-      @mushafs = Mushaf.where(enabled: true).order(:id).pluck(:id, :name, :pages_count)
+      @mushafs = MushafPages.drawable_mushafs
       @surahs = Surahs.all
       render_inertia 'exports/ImageExportPage', meta: page_meta(
         title: 'Save Quran images - QUL',
@@ -70,23 +65,23 @@ module Exports
     def mushaf_page
       @mushaf = Mushaf.find(options.mushaf_id)
       @page_number = options.page_number
-      @pages = MushafPages.new(@mushaf, [@page_number], outline_font: options.outline_font)
+      raise ActiveRecord::RecordNotFound, 'No such page' if @page_number > @mushaf.pages_count.to_i
+
+      @pages = mushaf_pages([@page_number])
       @file_name = "mushaf/#{@mushaf.id}/#{@page_number}"
       render_export 'exports/MushafPageExportPage', "#{@mushaf.name}, page #{@page_number}"
     end
 
-    # Many pages at once, `per_page` at a time, to check a whole mushaf's lines.
     def mushaf
       @mushaf = Mushaf.find(options.mushaf_id)
       numbers = page_numbers
-      @pages = MushafPages.new(@mushaf, numbers, outline_font: options.outline_font)
-      @file_name = "mushaf/#{@mushaf.id}/#{options.page_number}"
+      @pages = mushaf_pages(numbers)
+      @file_name = "mushaf/#{@mushaf.id}/#{@page}"
       render_export 'exports/MushafExportPage', "#{@mushaf.name}, pages #{numbers.first} to #{numbers.last}"
     end
 
     private
 
-    # The mushaf pages of the chosen set of `per_page`.
     def page_numbers
       @per_page = options.per_page
       @page_count = [(@mushaf.pages_count.to_f / @per_page).ceil, 1].max
@@ -97,6 +92,10 @@ module Exports
 
     def options
       @options ||= Options.new(params)
+    end
+
+    def mushaf_pages(numbers)
+      MushafPages.new(@mushaf, numbers, outline_font: options.outline_font, choices: !@bare)
     end
 
     def render_export(page, title)

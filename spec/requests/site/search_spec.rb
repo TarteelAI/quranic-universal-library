@@ -2,7 +2,6 @@
 
 require 'clone_helper'
 
-# The Quran text search (/search, Site::SearchController).
 RSpec.describe 'Quran search (/search)', type: :request do
   let(:inertia_headers) { { 'X-Inertia' => 'true', 'X-Inertia-Version' => InertiaRails.configuration.version.to_s } }
 
@@ -59,5 +58,51 @@ RSpec.describe 'Quran search (/search)', type: :request do
     get '/search', params: { q: 'ا', script: 'nope' }, headers: inertia_headers
 
     expect(inertia.props).to include(query: 'ا', results: nil, script: 'text_qpc_hafs')
+  end
+  it 'answers a word gap with a huge or inverted bound instead of failing' do
+    get '/search', params: { q: 'الله {1000} الله' }, headers: inertia_headers
+    expect(response).to have_http_status(:ok)
+    expect(inertia.props[:results][:count]).to eq(0)
+
+    get '/search', params: { q: 'من {5,2} الله' }, headers: inertia_headers
+    expect(response).to have_http_status(:ok)
+    expect(inertia.props[:results][:count]).to be > 0
+  end
+
+  it 'shows nothing found for a pattern the database rejects' do
+    error = ActiveRecord::StatementInvalid.new('invalid regular expression')
+    allow(error).to receive(:cause).and_return(PG::InvalidRegularExpression.new)
+    allow_any_instance_of(Search::QuranText).to receive(:relation).and_raise(error)
+
+    get '/search', params: { q: 'من {2} الله' }, headers: inertia_headers
+
+    expect(response).to have_http_status(:ok)
+    expect(inertia.props[:results]).to include(count: 0, ayahs: [])
+  end
+
+  it 'cuts a very long query' do
+    get '/search', params: { q: 'ب' * 5000 }, headers: inertia_headers
+
+    expect(inertia.props[:query].length).to eq(Search::QuranText::MAX_QUERY_LENGTH)
+    expect(inertia.props[:results][:count]).to eq(0)
+  end
+
+  it 'reads only the columns it shows and skips the page query when nothing matched' do
+    queries = []
+    callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('"verses"') }
+
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      get '/search', params: { q: 'الرحمن الرحيم' }, headers: inertia_headers
+    end
+    page_query = queries.find { |sql| sql.include?('LIMIT') }
+    expect(page_query).not_to include('"verses".*')
+    expect(page_query).not_to include('text_qpc_hafs_tajweed')
+
+    queries.clear
+    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+      get '/search', params: { q: 'xyzxyz' }, headers: inertia_headers
+    end
+    expect(inertia.props[:results]).to include(count: 0, ayahs: [])
+    expect(queries.size).to eq(1)
   end
 end

@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
 module Content
-  # Route constraint for the new docs pages at /docs and /docs/:key. The old pages' help dialogs
-  # (ajax-modal) fetch /docs/:key with `fetch` (Accept */*) and read #title and #body out of the
-  # old page, and old code asks for /docs/:key as XHR to get the layout-free fragment. Those
-  # requests, and keys that only an ERB partial under app/views/docs serves (help dialog text),
-  # keep the old answer (CommunityController#docs). The new page answers page loads (Accept names
-  # text/html) and Inertia visits.
+  # Route constraint for /docs/:key. The old pages' help dialogs fetch it (Accept */*, or as XHR)
+  # and read #title and #body out of the old answer, and some keys exist only as ERB partials under
+  # app/views/docs. Those keep CommunityController#docs; page loads and Inertia visits get the new page.
   module DocsRequest
     PARTIALS = Rails.root.join('app', 'views', 'docs')
     KEY = /\A[a-z0-9_-]+\z/

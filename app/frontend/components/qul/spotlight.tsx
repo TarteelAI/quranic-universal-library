@@ -138,17 +138,16 @@ const tile = (icon: React.ReactNode) => (
   </span>
 )
 
-// Docs links are never pages here: the docs group finds the docs pages while they are new pages.
+// Docs links are left out of Pages and Tools: the Docs group finds them in the docs search index.
 const isDocs = (link: Pick<SiteNavLink, 'href'>) => /^\/docs(\/|$)/.test(link.href)
 
-// The detail page belongs to the catalog page group, as the catalog search link does.
-function resourceItem(result: CatalogSpotlightResult, inertia: boolean): Item {
+function resourceItem(result: CatalogSpotlightResult): Item {
   return {
     id: `resource:${result.id}`,
     label: result.name,
     detail: [result.typeLabel, result.language, result.formats.join(', ')].filter(Boolean).join(' · '),
     href: catalogResource({ type: result.type, slug: result.toParam }).url,
-    inertia,
+    inertia: true,
     icon: <ResourceIcon category={result.category} size="sm" />,
   }
 }
@@ -156,7 +155,6 @@ function resourceItem(result: CatalogSpotlightResult, inertia: boolean): Item {
 // The parts of a link a result is made from: a menu's overview link has only the first three.
 type NavLinkLike = Pick<SiteNavLink, 'label' | 'href' | 'inertia'> & Partial<SiteNavLink>
 
-// A docs page is always a new page.
 function docsItem(hit: DocsHit): Item {
   return {
     id: `docs:${hit.key}`,
@@ -279,17 +277,16 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
   const listId = React.useId()
   const listRef = React.useRef<HTMLUListElement>(null)
 
-  const toItem = (result: CatalogSpotlightResult) => resourceItem(result, nav.search.inertia)
   const quick = quickLinks(nav)
   const sections: Section[] = query
     ? [
-        { heading: 'Resources', items: (answer?.results ?? []).map(toItem) },
+        { heading: 'Resources', items: (answer?.results ?? []).map(resourceItem) },
         { heading: 'Docs', items: docsIndex ? searchDocs(docsIndex, query, NAV_LIMIT).map(docsItem) : [] },
         { heading: 'Pages', items: matchNav(navItems, query, 'Pages') },
         { heading: 'Tools', items: matchNav(navItems, query, 'Tools') },
       ]
     : [
-        { heading: 'Popular resources', items: popular.map(toItem) },
+        { heading: 'Popular resources', items: popular.map(resourceItem) },
         { heading: 'Quick links', items: quick },
       ]
   const visible = sections.filter((section) => section.items.length > 0)
@@ -298,7 +295,7 @@ function SpotlightPanel({ shortcut, onNavigate }: SpotlightPanelProps) {
         id: 'all',
         label: answer && !answer.failed ? `All ${answer.total} results for “${query}”` : `All results for “${query}”`,
         href: catalogResources.index({ query: { q: query } }).url,
-        inertia: nav.search.inertia,
+        inertia: true,
         icon: <SearchIcon className="size-4 shrink-0" />,
       }
     : null
@@ -447,11 +444,8 @@ export interface SpotlightProps {
 }
 
 /**
- * Search from any new page: the header's search button, or ⌘K / Ctrl K. On open it shows the
- * most popular resources and quick links; as the user types, catalog results from /spotlight,
- * docs pages from the docs search index, and the pages and
- * contribution tools of the site navigation. Enter opens the highlighted result, or the catalog
- * with every result. Closing returns focus to where it was.
+ * The header's search (⌘K / Ctrl K): popular resources and quick links until the user types, then
+ * resources, docs, pages and tools. Closing returns focus to where it was.
  */
 function Spotlight({ open, onOpenChange }: SpotlightProps) {
   const returnFocus = React.useRef<HTMLElement | null>(null)

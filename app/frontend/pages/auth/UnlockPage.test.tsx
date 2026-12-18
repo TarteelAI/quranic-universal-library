@@ -22,7 +22,7 @@ describe('auth/UnlockPage', () => {
     expect(data).toEqual({ user: { email: 'reader@example.test' } })
   })
 
-  it('says why a unlock link unlocked nothing', () => {
+  it('says why an unlock link unlocked nothing', () => {
     renderPage(UnlockPage, {
       props: { errors: { unlock: ['Unlock token is invalid'] } },
       url: '/users/unlock/new',

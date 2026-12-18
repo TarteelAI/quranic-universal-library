@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react'
 import { fireEvent, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ayahProps, mushafPageProps, mushafProps, wordProps } from '@/test/exports'
+import { ayahProps, mushafPageProps, mushafPages, mushafProps, wordProps } from '@/test/exports'
 import { hydratePage, renderPage } from '@/test/inertia'
 
 import AyahExportPage from './AyahExportPage'
@@ -79,5 +79,37 @@ describe('export pages', () => {
 
     fireEvent.click(screen.getByLabelText('Turn off justification'))
     expect(document.getElementById('content')?.classList.contains('no-justify')).toBe(true)
+  })
+
+  it('shows the size while the slider moves, and loads it on a key that moves it, not on Tab', () => {
+    vi.spyOn(router, 'get').mockImplementation(() => {})
+    renderPage(WordExportPage, { props: wordProps })
+
+    const slider = screen.getByLabelText(/^Size \(/) as HTMLInputElement
+    fireEvent.change(slider, { target: { value: '90' } })
+    expect(screen.getByLabelText('Size (90px)')).toBe(slider)
+    fireEvent.keyUp(slider, { key: 'Tab' })
+    expect(router.get).not.toHaveBeenCalled()
+    fireEvent.keyUp(slider, { key: 'ArrowRight' })
+    expect(visitedUrl().searchParams.get('font_size')).toBe('90')
+  })
+
+  it('lets a chosen colour win over the marker colours', () => {
+    renderPage(MushafPageExportPage, { props: { ...mushafPageProps, color: '#ff0000' } })
+    expect(document.getElementById('content')?.classList.contains('custom-color')).toBe(true)
+  })
+
+  it('draws no #content for a mushaf it cannot draw, or a page it does not have', () => {
+    renderPage(MushafPageExportPage, {
+      props: { ...mushafPageProps, pages: { ...mushafPages, rendering: 'none', pages: [] } },
+    })
+    expect(document.getElementById('content')).toBeNull()
+    screen.getByText(/cannot be exported here/)
+  })
+
+  it('draws no #content on the line checks for a mushaf it cannot draw', () => {
+    renderPage(MushafExportPage, { props: { ...mushafProps, pages: { ...mushafPages, rendering: 'none', pages: [] } } })
+    expect(document.getElementById('content')).toBeNull()
+    screen.getByText(/cannot be exported here/)
   })
 })

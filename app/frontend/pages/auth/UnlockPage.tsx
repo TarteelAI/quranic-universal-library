@@ -8,12 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usersUnlocks } from '@/routes'
 
-// /users/unlock/new. Devise answers every request the same way (paranoid mode): sign-in, with a
-// notice that the link was sent if the email has an account. An unlock link that unlocks nothing
-// comes here with the reason as the `unlock` error.
 export default function UnlockPage() {
   const form = useForm({ email: '' })
-  // The unlock link is a full page load, so its error is in the page's errors, not the form's.
+  // The link's error arrives by a full page load, so it is in the page's errors.
   const unlock = (usePage().props.errors as Record<string, string[] | undefined>).unlock
 
   const submit = (event: React.FormEvent) => {

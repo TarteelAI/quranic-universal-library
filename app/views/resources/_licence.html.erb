@@ -47,17 +47,17 @@
       <div class="licence-rich-text"><%= safe_html licence.terms_and_conditions %></div>
     <% end %>
 
-    <% if link.attribution_text.present? %>
-      <h2>Attribution</h2>
-      <p>Show this wherever you use the resource:</p>
-      <div class="docs-code">
-        <div class="docs-code-header">
-          <span>Attribution</span>
-          <button type="button" class="docs-copy-btn" data-action="docs-copy#copy">Copy</button>
-        </div>
-        <pre class="whitespace-pre-wrap"><code><%= link.attribution_text.strip %></code></pre>
+    <% credit_line = link.attribution_text.to_s.strip.presence || @resource.catalog_name %>
+    <h2>Attribution</h2>
+    <p>Show this wherever you use the resource:</p>
+    <div class="docs-code">
+      <div class="docs-code-header">
+        <span>Attribution</span>
+        <button type="button" class="docs-copy-btn" data-action="docs-copy#copy">Copy</button>
       </div>
-    <% end %>
+      <pre class="whitespace-pre-wrap"><code><%= credit_line %>
+For the full licence, see <%= @resource.licence_tab_url %></code></pre>
+    </div>
 
     <% author = @presenter.original_author %>
     <% source = @presenter.data_source %>

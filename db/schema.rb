@@ -863,6 +863,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   create_table "resource_licences", force: :cascade do |t|
     t.integer "resource_content_id", null: false
     t.bigint "licence_id", null: false
+    t.string "confidence", default: "unverified", null: false
+    t.boolean "published", default: false, null: false
     t.text "attribution"
     t.text "credits"
     t.text "special_thanks"

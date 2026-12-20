@@ -198,7 +198,7 @@ class ResourcePresenter < ApplicationPresenter
   end
 
   def resource_licence
-    resource.resource_content&.resource_licence
+    Catalog::ResourcePage.published_licence(resource)
   end
 
   def licence

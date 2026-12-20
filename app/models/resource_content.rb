@@ -79,6 +79,12 @@ class ResourceContent < QulQuranRecord
     where(id: ResourcePermission.where(permission_to_host: val).pluck(:resource_content_id))
   }
 
+  # The CMS's Licence filter
+  scope :licence_eq, lambda { |value|
+    ids, exclude = ResourceLicence.filter_ids(value)
+    exclude ? where.not(id: ids) : where(id: ids)
+  }
+
   scope :without_downloadable_resources, -> {
     where.not(id: DownloadableResource.pluck(:resource_content_id))
   }
@@ -119,11 +125,17 @@ class ResourceContent < QulQuranRecord
     %i[
     permission_to_host_eq
     permission_to_share_eq
+    licence_eq
     quran_enc_key_eq
     quran_enc_key_cont
     quran_enc_key_start
     quran_enc_key_end
   ]
+  end
+
+  # A licence id is a number: ransack would read "1" as true without this.
+  def self.ransackable_scopes_skip_sanitize_args
+    [:licence_eq]
   end
 
   belongs_to :author, optional: true

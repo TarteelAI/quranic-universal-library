@@ -501,7 +501,7 @@ above the `QUL_PAGE_GROUPS` constraints so they stay on regardless of page group
 - **CLI sign-in:** RFC 8252 PKCE `S256` loopback flow (`--manual` fallback) backed by CMS DB
   tables (`DECISIONS.md`), with token revocation on `/profile/edit`. Enqueues zero jobs/mail;
   `ApiClient` (`/api/v1`) is untouched.
-- **`cli/` (`@tarteelai/qul`):** standalone zero-dependency Node 24 ESM package outside root
+- **`cli/` (`@tarteel-ai/qul`):** standalone zero-dependency Node 24 ESM package outside root
   `package.json` and excluded from the Docker image (`.dockerignore`); tested via
   `node --test cli/test/*.test.mjs` (`bin/gate`, `qul-next.yml`). Follows download redirects
   manually to read `X-QUL-File-*` headers and strip `Authorization` off-origin (see `cli/README.md`

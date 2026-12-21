@@ -2,7 +2,7 @@
 
 > **Status: Catalog JSON and `qul` CLI are live today; `/api/v1` REST API is coming soon.**
 
-QUL is download-first: apps [download datasets](download-resources.md) once, verify their MD5, and ship or self-host them rather than calling QUL at runtime. Use the live Catalog JSON and `@tarteelai/qul` CLI below for scripts, CI and coding agents.
+QUL is download-first: apps [download datasets](download-resources.md) once, verify their MD5, and ship or self-host them rather than calling QUL at runtime. Use the live Catalog JSON and `@tarteel-ai/qul` CLI below for scripts, CI and coding agents.
 
 ## Catalog JSON
 
@@ -20,12 +20,12 @@ Every docs page is also served as raw Markdown at `/docs/{page}.md`, for example
 
 ## The qul CLI
 
-Install `@tarteelai/qul` globally or run it with `npx` (Node 24, zero dependencies; source in [`cli/`](https://github.com/TarteelAI/quranic-universal-library/tree/main/cli)):
+Install `@tarteel-ai/qul` globally or run it with `npx` (Node 24, zero dependencies; source in [`cli/`](https://github.com/TarteelAI/quranic-universal-library/tree/main/cli)):
 
 ```sh
-npm install -g @tarteelai/qul
+npm install -g @tarteel-ai/qul
 # or run without installing:
-npx @tarteelai/qul --help
+npx @tarteel-ai/qul --help
 ```
 
 Common commands:

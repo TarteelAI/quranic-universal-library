@@ -140,8 +140,8 @@ download specs (`bundle.spec.ts`, `resource-page.spec.ts`) passed 18/18. Changed
    `cli_authorization_codes` migrations (no backfill; rollback drops both tables) and PR stack
    `#1231`, then merge into `qul-next` (GitHub Actions builds the `linux/amd64` staging image;
    later promoted to `main`).
-2. **Publish `@tarteelai/qul` (`publish-cli`, release prerequisite):** publish `cli/` to npm as
-   `@tarteelai/qul` before advertising `npm install -g @tarteelai/qul` / `npx @tarteelai/qul`.
+2. **Publish `@tarteel-ai/qul` (`publish-cli`, release prerequisite):** publish `cli/` to npm as
+   `@tarteel-ai/qul` before advertising `npm install -g @tarteel-ai/qul` / `npx @tarteel-ai/qul`.
 3. **Cloudflare rules (`cloudflare-rules`):**
    - **Cache Rules** (Eligible for cache, Edge TTL `respect_origin`, Browser TTL respecting origin):
      `/llms.txt`, `/skill/SKILL.md`, `/docs/*.md`, `/api/catalog/*` (exclude query string from

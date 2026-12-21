@@ -1,13 +1,13 @@
-# @tarteelai/qul
+# @tarteel-ai/qul
 
 Command-line client for the [Quranic Universal Library (QUL)](https://qul.tarteel.ai): search the catalog, download datasets with integrity checks, and track versions in `qul.lock`. Requires Node.js 24+ and has zero runtime dependencies.
 
 ## Install
 
 ```bash
-npm install -g @tarteelai/qul
+npm install -g @tarteel-ai/qul
 # or run directly
-npx @tarteelai/qul --help
+npx @tarteel-ai/qul --help
 ```
 
 ## Commands

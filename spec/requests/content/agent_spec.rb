@@ -49,7 +49,7 @@ RSpec.describe 'Agent discovery (/llms.txt, /skill/SKILL.md)', type: :request do
       expect(response.body).to start_with("# Quranic Universal Library (QUL)\n\n> ")
       expect(response.body).to include('## Agent skill', '## Catalog JSON', '## Optional', 'do not call it from an app')
       expect(response.body).to include("#{origin}/skill/SKILL.md", "#{origin}/api/catalog/manifest.json",
-                                       "#{origin}/api/catalog/resources/{type}/{slug}.json", '@tarteelai/qul',)
+                                       "#{origin}/api/catalog/resources/{type}/{slug}.json", '@tarteel-ai/qul',)
       expect(response.body).not_to include('://localhost/')
 
       keys = DocsManifest.pages_in_order.map(&:slug) + Catalog::Taxonomy::GUIDES.values

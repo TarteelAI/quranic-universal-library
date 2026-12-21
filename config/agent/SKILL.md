@@ -60,7 +60,7 @@ shape), offer it first.
 
 ## 4. Download
 
-Install `@tarteelai/qul` (`npm install -g @tarteelai/qul`) or run `npx @tarteelai/qul` (Node 24,
+Install `@tarteel-ai/qul` (`npm install -g @tarteel-ai/qul`) or run `npx @tarteel-ai/qul` (Node 24,
 zero dependencies). Most QUL downloads are ZIP archives (including some named `.bz2`, which
 `--extract` detects by file header); pass `--extract` with `qul add` (flags in **Commands** below)
 to download each resource and its `requires` into `<dir>/<slug>/` (default `qul/`), verify every

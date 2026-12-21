@@ -28,7 +28,7 @@
     {
       "id": "publish-cli",
       "when": "end",
-      "what": "Release prerequisite: publish @tarteelai/qul from cli/ to npm before advertising `npm install -g @tarteelai/qul` / `npx @tarteelai/qul` in /llms.txt, /skill/SKILL.md and /docs/api"
+      "what": "Release prerequisite: publish @tarteel-ai/qul from cli/ to npm before advertising `npm install -g @tarteel-ai/qul` / `npx @tarteel-ai/qul` in /llms.txt, /skill/SKILL.md and /docs/api"
     },
     {
       "id": "verify-remote-ip",
@@ -489,7 +489,7 @@
           "DECISIONS.md checked against the code (routes, RateLimits::STORE, CliToken ACTIVE_LIMIT 20, 5-minute auth code TTL, X-QUL-File-* headers, PublicApi.freshness, qul check changelog filter, ZIP Store/Deflate with path checks). docker/README.md (protected surface) was not touched."
         ],
         "concerns": [
-          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PR stack, then merge stack #1231 into qul-next; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in VALIDATION.md; (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: release prerequisite to publish @tarteelai/qul to npm; (5) verify-remote-ip: verify request.remote_ip behind Cloudflare on staging.",
+          "End-of-sprint owner steps: (1) merge-and-migrations: review the two CMS tables (cli_tokens, cli_authorization_codes; no backfill, rollback drops them) and the PR stack, then merge stack #1231 into qul-next; (2) cloudflare-rules: apply the Cache Rules and Rate Limiting Rules in VALIDATION.md; (3) download-mode-decision: decide whether and when to set QUL_DOWNLOAD_MODE=public in production (both modes validated); (4) publish-cli: release prerequisite to publish @tarteel-ai/qul to npm; (5) verify-remote-ip: verify request.remote_ip behind Cloudflare on staging.",
           "The linux/amd64 image for this sprint is first built by GitHub Actions after merge (see 003-12).",
           "Catalog::ResourcePage.md5 returns nil for a blank checksum, while Catalog::ResourcePage.download keeps '' for the non-null TypeScript prop."
         ]
@@ -524,7 +524,7 @@
       "id": "003-15",
       "chunk": "A/C/D/E/G",
       "title": "Server caching, auth, manifest & UI/docs fixes + spec deduplication",
-      "description": "Address post-sprint audit findings across server and UI layers: negotiated /docs/:key Markdown stays private with Vary: Accept; manifest.json uses 5-minute edge TTL (s-maxage=300) and includes licence; Catalog::PublicApi.freshness includes ResourceLicence; /llms.txt derives canonical origin from default_url_options (ignoring X-Forwarded-Host); SKILL.md and api.md document @tarteelai/qul install, accurate page_url/revocation and .bz2 note; AgentPrompt uses React.useId(); Account::CliTokenResource makes expires_on non-null and SettingsPage requires two-click revoke confirmation; docs_spec.rb RuboCop offenses fixed in Layer 7; redundant request, Vitest and Playwright specs trimmed.",
+      "description": "Address post-sprint audit findings across server and UI layers: negotiated /docs/:key Markdown stays private with Vary: Accept; manifest.json uses 5-minute edge TTL (s-maxage=300) and includes licence; Catalog::PublicApi.freshness includes ResourceLicence; /llms.txt derives canonical origin from default_url_options (ignoring X-Forwarded-Host); SKILL.md and api.md document @tarteel-ai/qul install, accurate page_url/revocation and .bz2 note; AgentPrompt uses React.useId(); Account::CliTokenResource makes expires_on non-null and SettingsPage requires two-click revoke confirmation; docs_spec.rb RuboCop offenses fixed in Layer 7; redundant request, Vitest and Playwright specs trimmed.",
       "deps": [
         "003-14"
       ],
@@ -547,8 +547,8 @@
     {
       "id": "003-16",
       "chunk": "F",
-      "title": "CLI hardening & @tarteelai/qul npm package readiness",
-      "description": "Harden the standalone CLI in cli/: fix `qul install` when edge manifest lags behind live blob, switch `zip.mjs` to two-pass entry-by-entry extraction with `./`, EOCD and ZIP64 handling, clean up stray state in `auth.mjs`, use stream `pipeline` and off-origin header stripping in `download.mjs`, and prepare `@tarteelai/qul` for npm publishing (README, LICENSE, package.json metadata, executable bin).",
+      "title": "CLI hardening & @tarteel-ai/qul npm package readiness",
+      "description": "Harden the standalone CLI in cli/: fix `qul install` when edge manifest lags behind live blob, switch `zip.mjs` to two-pass entry-by-entry extraction with `./`, EOCD and ZIP64 handling, clean up stray state in `auth.mjs`, use stream `pipeline` and off-origin header stripping in `download.mjs`, and prepare `@tarteel-ai/qul` for npm publishing (README, LICENSE, package.json metadata, executable bin).",
       "deps": [
         "003-08"
       ],
@@ -561,7 +561,7 @@
       "completedAt": "2026-12-14T18:10:00Z",
       "handoff": {
         "decisions": [
-          "Published package name is @tarteelai/qul (publishConfig public, LICENSE + README included in files, bin/qul.mjs executable).",
+          "Published package name is @tarteel-ai/qul (publishConfig public, LICENSE + README included in files, bin/qul.mjs executable).",
           "zip.mjs validates all central directory entries and caps in pass 1, then inflates and writes entry-by-entry in pass 2."
         ],
         "concerns": []

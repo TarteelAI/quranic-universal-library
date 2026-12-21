@@ -347,7 +347,7 @@ them is in [`AGENTS.md`](AGENTS.md).
 ### The `qul` CLI is a standalone zero-dependency Node 24 ESM package in `cli/`
 
 - **Decision:** The minimal `qul` CLI lives in `cli/` as a self-contained zero-dependency Node 24
-  ESM package (`@tarteelai/qul` in `cli/package.json`, tested with `node --test`), using a pure-JS
+  ESM package (`@tarteel-ai/qul` in `cli/package.json`, tested with `node --test`), using a pure-JS
   `node:zlib` ZIP extractor (`cli/src/zip.mjs`) and excluded from the Rails production image via
   `.dockerignore`.
 - **Why:** Keeps the CLI independent of the monolith's root `package.json` and Yarn 1 resolutions,

@@ -1,0 +1,46 @@
+name: "Wrong licence or attribution"
+description: "Report a resource whose licence, author or credit is wrong on QUL."
+labels: ["licence"]
+assignees:
+  - naveed-ahmad
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If you'd like to share additional information privately, please email us at [naveed.ahmad@tarteel.ai](mailto:naveed.ahmad@tarteel.ai).
+
+  - type: input
+    id: resource_name
+    attributes:
+      label: "Resource name"
+    validations:
+      required: true
+
+  - type: input
+    id: resource_link
+    attributes:
+      label: "Resource link"
+
+  - type: textarea
+    id: whats_wrong
+    attributes:
+      label: "What's wrong with the licence or attribution?"
+      description: "What QUL shows, and what it should show instead."
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: "Where the correct licence is stated"
+      description: "A link to the publisher's page, the book's copyright notice, or similar."
+
+  - type: dropdown
+    id: relation
+    attributes:
+      label: "Your relation to the resource"
+      options:
+        - "Author"
+        - "Publisher"
+        - "Representing the rights holder"
+        - "User"

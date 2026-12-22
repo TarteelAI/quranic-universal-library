@@ -35,7 +35,7 @@ module Content
 
         ## qul CLI
 
-        Install `npm install -g @tarteelai/qul` or run `npx @tarteelai/qul` (Node 24, zero deps). Run `qul --help` for `auth`, `search`, `add`, `install`, `check` and `update`.
+        Install `npm install -g @tarteel-ai/qul` or run `npx @tarteel-ai/qul` (Node 24, zero deps). Run `qul --help` for `auth`, `search`, `add`, `install`, `check` and `update`.
 
         ## Resource types
 

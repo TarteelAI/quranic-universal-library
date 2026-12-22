@@ -93,11 +93,12 @@ class MaintenanceMode
       path = flag_path
       return {} unless File.exist?(path)
 
-      stamp = [path, File.mtime(path).to_i, File.size(path)]
+      stamp = [path, File.mtime(path), File.size(path)]
       return @status if defined?(@status) && @status_stamp == stamp
 
+      parsed = parse(File.read(path))
       @status_stamp = stamp
-      @status = parse(File.read(path))
+      @status = parsed
     rescue SystemCallError
       {}
     end

@@ -4,6 +4,9 @@ module Audio
   class SegmentValidator
     TRAILING_GAP_THRESHOLD_MS = 1000
     AYAH_GAP_THRESHOLD_MS = 2000
+    # How far an ayah may end past the audio before it is reported. Many good
+    # recitations end the last ayah up to ~80 ms after the file (MP3 padding).
+    PAST_DURATION_TOLERANCE_MS = 250
 
     # Categories that are expected for many recitations and only add noise to
     # the export email and CMS modals. Many reciters pause well over 2s between
@@ -121,7 +124,8 @@ module Audio
     def ayah_past_duration_issues(segment)
       duration = segment.audio_duration_ms
       to = segment.timestamp_to
-      return [] if blank?(duration) || blank?(to) || !duration.positive? || to <= duration
+      return [] if blank?(duration) || blank?(to) || !duration.positive?
+      return [] if to - duration <= PAST_DURATION_TOLERANCE_MS
 
       from = segment.timestamp_from
       text =

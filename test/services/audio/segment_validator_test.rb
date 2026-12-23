@@ -299,6 +299,20 @@ class SegmentValidatorTest < Minitest::Test
     assert_equal '32:1 ends at 9000 which is 1000 ms past the audio duration (8000 ms).', issue[:text]
   end
 
+  # Recitation 6 (and 17 others of the 46 fully segmented ones) end the last
+  # ayah of surahs 1 and 112 up to 76 ms after the file, from the MP3's padding.
+  # That is not a timing error.
+  def test_a_few_ms_past_the_end_is_tolerated
+    tolerance = Audio::SegmentValidator::PAST_DURATION_TOLERANCE_MS
+    [76, tolerance].each do |over|
+      segments = [segment(verse: 1, from: 0, to: 8000 + over, audio_duration_ms: 8000)]
+      assert_empty validate(segments).select { |issue| issue[:category] == 'ayah_past_duration' }, "#{over} ms over"
+    end
+
+    segments = [segment(verse: 1, from: 0, to: 8000 + tolerance + 1, audio_duration_ms: 8000)]
+    assert_equal ['ayah_past_duration'], categories(validate(segments)).uniq & ['ayah_past_duration']
+  end
+
   def test_ayah_ending_at_or_before_audio_duration_is_fine
     segments = [
       segment(verse: 1, from: 0, to: 4000, audio_duration_ms: 5000),

@@ -309,27 +309,11 @@ ActiveAdmin.register ResourceContent do
   member_action :export_draft_translations, method: 'get' do
     authorize! :export, resource
 
-    data = resource.export_draft_translations
+    data = Draft::TranslationTransfer.export(resource)
 
     send_data JSON.generate(data, state: JsonNoEscapeHtmlState.new),
               filename: "draft-translations-#{resource.id}.json",
               type: 'application/json'
-  end
-
-  member_action :import_draft_translations, method: 'post' do
-    authorize! :manage, resource
-
-    file = params.dig(:resource_content, :draft_file)
-
-    if file.blank?
-      flash[:error] = 'Please select a draft translations JSON file to import.'
-      return redirect_to [:cms, resource]
-    end
-
-    stats = resource.import_draft_translations(file.read)
-
-    redirect_to [:cms, resource],
-                notice: "Draft translations imported: #{stats[:created]} created, #{stats[:updated]} updated, #{stats[:skipped]} skipped."
   end
 
   index do

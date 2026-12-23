@@ -16,18 +16,50 @@ require_relative '../../../app/presenters/v1/api_presenter'
 require_relative '../../../app/presenters/v1/audio/segment_presenter'
 
 class AyahSegmentsTest < Minitest::Test
+  # Behaves like an ActiveRecord::Relation for what the presenter and the view
+  # use: loading runs the query once, and `empty?` before loading runs its own.
+  class FakeRelation
+    attr_reader :queries
+
+    def initialize(rows)
+      @rows = rows
+      @queries = 0
+    end
+
+    def load
+      unless @loaded
+        @queries += 1
+        @loaded = true
+      end
+      self
+    end
+
+    def empty?
+      @queries += 1 unless @loaded
+      @rows.empty?
+    end
+
+    def each(&block)
+      load
+      @rows.each(&block)
+    end
+
+    def to_a
+      load
+      @rows.dup
+    end
+  end
+
   # Stands in for V1::SegmentFinder, which needs the database.
   class FakeFinder
-    attr_reader :calls
+    attr_reader :relation
 
-    def initialize(segments)
-      @segments = segments
-      @calls = 0
+    def initialize(rows)
+      @relation = FakeRelation.new(rows)
     end
 
     def ayah_segments(**)
-      @calls += 1
-      @segments
+      @relation
     end
 
     def pagination; end
@@ -42,6 +74,7 @@ class AyahSegmentsTest < Minitest::Test
     presenter.instance_variable_set(:@params, { recitation_id: recitation, surah: chapter })
     presenter.instance_variable_set(:@lookahead, NoLookahead.new)
     finder = FakeFinder.new(segments)
+    presenter.instance_variable_set(:@fake_finder, finder)
     presenter.define_singleton_method(:finder) { finder }
     presenter.define_singleton_method(:ayah_audio_files?) do
       checks << [recitation_id, chapter_id]
@@ -60,11 +93,18 @@ class AyahSegmentsTest < Minitest::Test
     assert_equal 'No ayah audio files found for recitation 999999 and chapter 1.', error.message
   end
 
+  # The view goes through the segments once more, so the check must not cost
+  # a query of its own: one query loads the page, as before.
   def test_segments_are_returned_without_an_extra_query
     checks = []
     segments = [:segment_1_1, :segment_1_2]
+    presenter = presenter_for(recitation: '1', segments: segments, checks: checks)
 
-    assert_equal segments, presenter_for(recitation: '1', segments: segments, checks: checks).ayah_segments
+    result = presenter.ayah_segments
+    result.each { |_| }
+
+    assert_equal segments, result.to_a
+    assert_equal 1, presenter.instance_variable_get(:@fake_finder).relation.queries
     assert_empty checks
   end
 
@@ -73,7 +113,7 @@ class AyahSegmentsTest < Minitest::Test
   def test_an_empty_page_of_a_known_recitation_is_fine
     checks = []
 
-    assert_equal [], presenter_for(recitation: '1', audio_files: true, checks: checks).ayah_segments
+    assert_equal [], presenter_for(recitation: '1', audio_files: true, checks: checks).ayah_segments.to_a
     assert_equal [['1', 1]], checks
   end
 

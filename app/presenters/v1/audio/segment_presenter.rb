@@ -23,7 +23,7 @@ module V1
         @pagination = finder.pagination
         # Like surah_segments, answer 404 when the recitation has no audio for this
         # chapter. This used to answer 200 with no segments and a total_count.
-        missing_ayah_audio if segments.empty? && !ayah_audio_files?
+        missing_ayah_audio if segments.load.empty? && !ayah_audio_files?
         segments
       end
 

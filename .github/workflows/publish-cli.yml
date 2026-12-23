@@ -1,6 +1,6 @@
 name: Publish QUL CLI
 
-# Publishes cli/ (@tarteelai/qul) to npm via OIDC Trusted Publishing (no NPM_TOKEN secret).
+# Publishes cli/ (@tarteel-ai/qul) to npm via OIDC Trusted Publishing (no NPM_TOKEN secret).
 # Requires the `npm-publish` GitHub Environment (protected branch + required reviewers)
 # and a matching Trusted Publisher configured on npmjs.com.
 on:

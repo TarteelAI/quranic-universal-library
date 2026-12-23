@@ -84,6 +84,14 @@ ActiveAdmin.register Draft::Translation do
     end
   end
 
+  # Which ayahs the translation's pending drafts miss, change or leave the same, for the popup
+  collection_action :validate, method: 'get' do
+    resource_content = ResourceContent.translations.find(params[:resource_content_id])
+    authorize! :read, resource_content
+    @validation = Draft::TranslationValidation.new(resource_content)
+    render partial: 'admin/validate_draft_translations'
+  end
+
   collection_action :import_file, method: 'post' do
     authorize! :manage, Draft::Translation
     file = params[:draft_file]
@@ -302,6 +310,9 @@ ActiveAdmin.register Draft::Translation do
 
           div class: 'flex my-2 justify-between gap-2 flex-wrap' do
             span(link_to 'Filter', "/cms/draft_translations?q%5Bresource_content_id_eq%5D=#{resource_content.id}", class: 'btn btn-info btn-sm')
+            validate_url = validate_cms_draft_translations_path(resource_content_id: resource_content.id)
+            span(link_to('Validate', validate_url, class: 'btn btn-success btn-sm',
+                                                   data: { controller: 'ajax-modal', url: validate_url, css_class: 'modal-lg' }))
 
             issue_count = AdminTodo.where(resource_content_id: resource_content.id).count
 

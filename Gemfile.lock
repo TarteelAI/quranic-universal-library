@@ -288,7 +288,7 @@ GEM
       net-pop
       net-smtp
     marcel (1.2.1)
-    mechanize (2.14.2)
+    mechanize (2.14.4)
       addressable (~> 2.8)
       base64
       domain_name (~> 0.5, >= 0.5.20190701)
@@ -378,9 +378,6 @@ GEM
     pry (0.14.1)
       coderay (~> 1.1)
       method_source (~> 1.0)
-    psych (5.2.6)
-      date
-      stringio
     public_suffix (6.0.2)
     puma (8.1.2)
       nio4r (~> 2.0)
@@ -435,9 +432,14 @@ GEM
       activerecord (>= 7.2)
       activesupport (>= 7.2)
       i18n
-    rdoc (6.15.0)
+    rbs (4.4.0)
+      logger
+      prism (>= 1.6.0)
+      tsort
+    rdoc (8.2.0)
       erb
-      psych (>= 4.0.0)
+      prism (>= 1.6.0)
+      rbs (>= 4.0.0)
       tsort
     redcarpet (3.5.1)
     redis (4.7.0)
@@ -565,7 +567,6 @@ GEM
       railties (>= 6.0.0)
     streamio-ffmpeg (3.0.2)
       multi_json (~> 1.8)
-    stringio (3.1.7)
     strscan (3.0.9)
     tailwindcss-rails (2.7.5)
       railties (>= 7.0.0)

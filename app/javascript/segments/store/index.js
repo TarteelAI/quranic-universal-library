@@ -175,6 +175,8 @@ const store = createStore({
       audioSrc: null,
       fromFile: false,
       quranicAudioUrl: null,
+      publishedAudioUrl: null,
+      localAudio: null,
       alert: null,
       currentTimestamp: 0,
       currentAyahTimeFrom: 0,
@@ -1246,6 +1248,8 @@ const store = createStore({
 
         if (audioType != 'ayah') {
           state.quranicAudioUrl = res.fileUrl;
+          state.publishedAudioUrl = res.publishedUrl || res.fileUrl;
+          state.localAudio = res.localAudio || null;
         }
 
         this.commit("CHANGE_AYAH", {

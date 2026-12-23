@@ -55,6 +55,8 @@ ActiveAdmin.register Licence do
         link_to 'Add resources', '#_',
                 class: 'button',
                 data: { controller: 'ajax-modal', css_class: 'modal-lg', url: add_resources_cms_licence_path(licence) }
+        text_node ' '
+        link_to 'Publish or unpublish', cms_resource_licences_path(q: { licence_id_eq: licence.id }), class: 'button'
       end
 
       para 'Each resource can add its own credit line, credits, special thanks, source and notes. ' \
@@ -69,6 +71,7 @@ ActiveAdmin.register Licence do
         end
         column :type, &:sub_type
         column :language, &:language_name
+        column('Shown on QUL') { |content| links[content.id].published? ? 'Yes' : 'No' }
         column 'Own details' do |content|
           ResourceLicence::DETAILS.select { |field| links[content.id][field].present? }
             .map { |field| ResourceLicence.human_attribute_name(field) }.join(', ')

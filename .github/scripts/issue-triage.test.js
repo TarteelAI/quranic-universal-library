@@ -3,9 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { RESOURCE_LABELS, PROOFREADING_TOOLS, parseForm, plan, renderComment, run } = require('./issue-triage');
+const { RESOURCE_LABELS, licenceTabLink, SUGGEST_FIX_COMMENTS, parseForm, plan, renderComment, run } = require('./issue-triage');
 
 const TEMPLATES = path.join(__dirname, '..', 'ISSUE_TEMPLATE');
+const QUESTION = 'Your licence question';
+const WRONG = "What's wrong with the licence or attribution?";
 
 // Builds an issue body the way GitHub renders a submitted form.
 function form(answers) {
@@ -38,8 +40,8 @@ test('parseForm handles empty and non-form bodies', () => {
 test('content issue in a translation gets resource, priority and the suggest-fix comment', () => {
   const result = plan({ labels: ['content-issue'], body: form({ 'Resource type': 'Translation' }) });
   assert.deepEqual(result.addLabels, ['resource: translation', 'priority: medium']);
-  assert.equal(result.comment.key, 'suggest-fix');
-  assert.match(result.comment.vars.tools, /translation_proofreadings/);
+  assert.equal(result.comment.key, 'suggest-fix-translation');
+  assert.match(renderComment(result.comment), /\(https:\/\/qul\.tarteel\.ai\/translations\)/);
 });
 
 test('content issue in the Quran script or a mushaf layout is high priority, with no comment', () => {
@@ -55,10 +57,28 @@ test('content issue in a recitation gets no priority', () => {
   assert.deepEqual(result.addLabels, ['resource: recitation']);
 });
 
-test('word-by-word content issue links both word tools', () => {
-  const { comment } = plan({ labels: ['content-issue'], body: form({ 'Resource type': 'Word-by-word' }) });
-  assert.match(comment.vars.tools, /word_translations/);
-  assert.match(comment.vars.tools, /word_transliteration_proofreadings/);
+test('each fixable type gets its own reply', () => {
+  for (const [type, key] of Object.entries(SUGGEST_FIX_COMMENTS)) {
+    const { comment } = plan({ labels: ['content-issue'], body: form({ 'Resource type': type }) });
+    assert.equal(comment.key, key, type);
+  }
+  const text = renderComment({ key: 'suggest-fix-word-by-word', vars: {} });
+  assert.match(text, /\/word_translations\)/);
+  assert.match(text, /\/word_transliterations\)/);
+});
+
+// The replies once linked tools that didn't exist. Every QUL link in a reply
+// must start with a path config/routes.rb declares.
+test('QUL links in the replies point at real routes', () => {
+  const routes = fs.readFileSync(path.join(__dirname, '..', '..', 'config', 'routes.rb'), 'utf8');
+  const dir = path.join(__dirname, '..', 'issue-comments');
+  for (const file of fs.readdirSync(dir)) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const [, first] of text.matchAll(/https:\/\/qul\.tarteel\.ai\/([a-z_]+)/g)) {
+      const declared = new RegExp(`resources? :${first}\\b|['"]/?${first}['"/]`).test(routes);
+      assert.ok(declared, `${file}: /${first}`);
+    }
+  }
 });
 
 test('resource request gets a resource label but no priority', () => {
@@ -109,9 +129,44 @@ test('documentation type picks the right docs label', () => {
   );
 });
 
-test('licence issue gets the licence comment', () => {
+test('wrong-licence issue gets its comment and stays open', () => {
+  const result = plan({ labels: ['licence'], body: form({ 'Resource name': 'X', [WRONG]: 'Says MIT, is CC BY-NC' }) });
+  assert.equal(result.comment.key, 'licence-wrong');
+  assert.equal(result.close, false);
+});
+
+test('licence issue from neither form gets no comment', () => {
   const result = plan({ labels: ['licence'], body: form({ 'Request type': 'Grant permission for a resource' }) });
-  assert.equal(result.comment.key, 'licence-request');
+  assert.equal(result.comment, null);
+  assert.equal(result.close, false);
+});
+
+test('only the wrong-licence reply gives an email address', () => {
+  for (const key of [...Object.values(SUGGEST_FIX_COMMENTS), 'licence-unknown', 'licence-answered', 'licence-wrong']) {
+    const text = renderComment({ key, vars: { tools: '', link: '' } });
+    assert.equal(/@/.test(text), key === 'licence-wrong', key);
+  }
+});
+
+test('licence question is answered with the Licence tab and closed', () => {
+  const result = plan({
+    labels: ['licence'],
+    body: form({
+      [QUESTION]: 'Can I use this in my app?',
+      'Resource link': 'https://qul.tarteel.ai/resources/translation/94',
+    }),
+  });
+  assert.equal(result.comment.key, 'licence-answered');
+  assert.equal(result.close, true);
+  assert.match(renderComment(result.comment), /\(https:\/\/qul\.tarteel\.ai\/resources\/translation\/94\?tab=licence\)/);
+});
+
+test('licence tab link only trusts QUL resource pages', () => {
+  assert.match(licenceTabLink('https://qul.tarteel.ai/resources/tafsir/ibn-kathir/?tab=docs'),
+    /\(https:\/\/qul\.tarteel\.ai\/resources\/tafsir\/ibn-kathir\?tab=licence\)/);
+  for (const link of [null, 'https://evil.example/resources/a/b', 'https://qul.tarteel.ai/resources/a/b)[x](y']) {
+    assert.match(licenceTabLink(link), /\(https:\/\/qul\.tarteel\.ai\/resources\)$/, String(link));
+  }
 });
 
 test('labels already on the issue are not added again', () => {
@@ -132,7 +187,7 @@ test('unknown answers and text that looks like instructions are ignored', () => 
 });
 
 test('issue opened without a form gets nothing', () => {
-  assert.deepEqual(plan({ labels: [], body: 'The site is down' }), { addLabels: [], comment: null });
+  assert.deepEqual(plan({ labels: [], body: 'The site is down' }), { addLabels: [], comment: null, close: false });
 });
 
 test('every resource type in the forms has a label, and back', () => {
@@ -142,9 +197,9 @@ test('every resource type in the forms has a label, and back', () => {
   }
 });
 
-test('proofreading tools are only offered for resource types in the form', () => {
+test('fix replies are only offered for resource types in the form', () => {
   const options = dropdownOptions('content_issue.yml', 'resource_type');
-  for (const type of Object.keys(PROOFREADING_TOOLS)) assert.ok(options.includes(type), type);
+  for (const type of Object.keys(SUGGEST_FIX_COMMENTS)) assert.ok(options.includes(type), type);
 });
 
 test('field labels used by the script match the forms', () => {
@@ -154,6 +209,8 @@ test('field labels used by the script match the forms', () => {
     'bug_report.yml': ['Area'],
     'feature_request.yml': ['Category'],
     'documentation.yml': ['Documentation type'],
+    'licence_question.yml': [QUESTION, 'Resource link'],
+    'licence_wrong.yml': [WRONG],
   };
   for (const [file, labels] of Object.entries(fields)) {
     const text = fs.readFileSync(path.join(TEMPLATES, file), 'utf8');
@@ -162,8 +219,8 @@ test('field labels used by the script match the forms', () => {
 });
 
 test('every comment template renders with its marker', () => {
-  for (const key of ['suggest-fix', 'licence-unknown', 'licence-request']) {
-    const text = renderComment({ key, vars: { tools: '- tool' } });
+  for (const key of [...Object.values(SUGGEST_FIX_COMMENTS), 'licence-unknown', 'licence-answered', 'licence-wrong']) {
+    const text = renderComment({ key, vars: { tools: '- tool', link: 'the Licence tab' } });
     assert.ok(text.startsWith(`<!-- issue-triage:${key} -->`), key);
     assert.doesNotMatch(text, /\{\{/, key);
   }
@@ -171,13 +228,14 @@ test('every comment template renders with its marker', () => {
 
 // A fake of the bits of Octokit that run() uses.
 function fakeGitHub({ repoLabels, comments = [] }) {
-  const calls = { addLabels: [], createComment: [] };
+  const calls = { addLabels: [], createComment: [], update: [] };
   const rest = {
     issues: {
       listLabelsForRepo: () => {},
       listComments: () => {},
       addLabels: async (args) => calls.addLabels.push(args.labels),
       createComment: async (args) => calls.createComment.push(args.body),
+      update: async (args) => calls.update.push(args),
     },
   };
   const github = {
@@ -215,10 +273,23 @@ test('run skips labels the repo does not have', async () => {
 test('run does not post a comment twice', async () => {
   const { github, core, calls } = fakeGitHub({
     repoLabels: ['content-issue', 'resource: tafsir', 'priority: medium'],
-    comments: [{ body: '<!-- issue-triage:suggest-fix -->\nearlier' }],
+    comments: [{ body: '<!-- issue-triage:suggest-fix-tafsir -->\nearlier' }],
   });
   await run({ github, core, context: context(['content-issue'], form({ 'Resource type': 'Tafsir' })) });
   assert.equal(calls.createComment.length, 0);
+});
+
+test('run closes a licence question after answering it', async () => {
+  const { github, core, calls } = fakeGitHub({ repoLabels: ['licence'] });
+  await run({ github, core, context: context(['licence'], form({ [QUESTION]: 'Can I use it?' })) });
+  assert.equal(calls.createComment.length, 1);
+  assert.deepEqual(calls.update, [{ owner: 'o', repo: 'r', issue_number: 1, state: 'closed', state_reason: 'completed' }]);
+});
+
+test('run leaves other issues open', async () => {
+  const { github, core, calls } = fakeGitHub({ repoLabels: ['licence'] });
+  await run({ github, core, context: context(['licence'], form({ [WRONG]: 'Wrong author' })) });
+  assert.equal(calls.update.length, 0);
 });
 
 test('run fails loudly when the GitHub API fails', async () => {

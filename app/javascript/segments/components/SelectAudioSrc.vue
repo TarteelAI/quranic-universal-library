@@ -18,6 +18,17 @@
             placeholder="Audio url"
         />
         <div class="text-xs text-gray-500">Enter file URL</div>
+        <div v-if="localAudio" class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-gray-500">Source:</span>
+          <button type="button" @click="useSource(localAudio.url)"
+                  :class="['px-2 py-0.5 rounded border', audioSrc === localAudio.url ? 'bg-emerald-600 text-white border-emerald-600' : 'border-gray-300 hover:bg-gray-100']">
+            {{ localAudio.label }}
+          </button>
+          <button type="button" @click="useSource(publishedAudioUrl)"
+                  :class="['px-2 py-0.5 rounded border', audioSrc === publishedAudioUrl ? 'bg-cyan-600 text-white border-cyan-600' : 'border-gray-300 hover:bg-gray-100']">
+            Published file
+          </button>
+        </div>
         <div class="text-xs text-gray-500 break-all" v-if="audioSrc && !fromFile">
           Current: {{ audioSrc }}
         </div>
@@ -121,6 +132,11 @@ export default {
     this.audio = audio;
   },
   methods: {
+    useSource(url) {
+      if (!url) return;
+      this.audioUrlInput = url;
+      this.$store.commit("SET_AUDIO_SOURCE", {url: url, fromFile: false});
+    },
     loadAudio() {
       const inputFile = this.$refs.audioFile.files[0];
       const audioUrl = this.audioUrlInput;
@@ -176,6 +192,8 @@ export default {
   computed: {
     ...mapState([
       "quranicAudioUrl",
+      "publishedAudioUrl",
+      "localAudio",
       "audioSrc",
       "verseSegment",
       "currentVerseKey",

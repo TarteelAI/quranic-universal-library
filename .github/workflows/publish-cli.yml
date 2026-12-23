@@ -1,0 +1,64 @@
+name: Publish QUL CLI
+
+# Publishes cli/ (@tarteelai/qul) to npm via OIDC Trusted Publishing (no NPM_TOKEN secret).
+# Requires the `npm-publish` GitHub Environment (protected branch + required reviewers)
+# and a matching Trusted Publisher configured on npmjs.com.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: publish-qul-cli
+      cancel-in-progress: false
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Check npm supports OIDC trusted publishing
+        run: |
+          npm_version="$(npm --version)"
+          echo "npm $npm_version"
+          node -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            if (!ok) {
+              console.error(`npm >= 11.5.1 is required for OIDC trusted publishing (got ${process.argv[1]})`);
+              process.exit(1);
+            }
+          ' "$npm_version"
+
+      - name: Run CLI tests
+        run: npm test
+
+      - name: Inspect package contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm
+        run: npm publish --access public
+
+      - name: Write summary
+        run: |
+          pkg_name="$(node -p "require('./package.json').name")"
+          pkg_version="$(node -p "require('./package.json').version")"
+          {
+            echo "Published \`${pkg_name}@${pkg_version}\` from \`${GITHUB_SHA}\`."
+            echo ""
+            echo "https://www.npmjs.com/package/${pkg_name}/v/${pkg_version}"
+          } >> "$GITHUB_STEP_SUMMARY"

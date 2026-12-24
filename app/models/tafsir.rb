@@ -58,6 +58,9 @@ class Tafsir < QulQuranRecord
   belongs_to :chapter
   belongs_to :language
 
+  # the columns an override row (P6.5) copies from the shared row it overrides
+  OVERRIDE_COPIED_COLUMNS = %w[language_id language_name resource_name verse_key chapter_id verse_number juz_number hizb_number rub_el_hizb_number page_number ruku_number surah_ruku_number manzil_number group_verse_key_from group_verse_key_to group_verses_count group_tafsir_id start_verse_id end_verse_id].freeze
+
   # Works for a new tafsir too, to add tafsir for ayahs that have none.
   # Returns false and sets errors when the range or text is invalid.
   def save_suggestions(params, user)

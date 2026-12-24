@@ -19,7 +19,8 @@ class CliAuthorizationCode < ApplicationRecord
   validates :code_challenge_method, inclusion: { in: [CHALLENGE_METHOD], message: "must be #{CHALLENGE_METHOD}" }
   validate :redirect_uri_is_loopback, unless: :manual?
   validates :state, presence: true, length: { maximum: 255 }, unless: :manual?
-  validates :client_name, length: { maximum: 100 }
+  validates :client_name, length: { maximum: 100 },
+                          format: { without: /[[:cntrl:]]/, message: 'must not contain control characters' }
 
   scope :unused, -> { where(consumed_at: nil).where('expires_at > ?', Time.current) }
 

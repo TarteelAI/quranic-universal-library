@@ -182,6 +182,9 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       expect(response).to have_http_status(:bad_request)
       expect(response.headers).not_to have_key('Location')
 
+      allow_cli("#{manual_path}&client_name=qul%00")
+      expect(response).to have_http_status(:bad_request)
+
       get "/cli/authorize?#{{ redirect_uri: callback, state: 's', code_challenge: verifier }.to_query}"
       expect(response).to have_http_status(:bad_request)
       expect(inertia.props[:problems]).to include(include('code_challenge'), include('code_challenge_method'))

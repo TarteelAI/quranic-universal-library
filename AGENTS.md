@@ -499,7 +499,8 @@ above the `QUL_PAGE_GROUPS` constraints so they stay on regardless of page group
   download URL. `/docs/:key` preserves HTML Inertia pages and XHR/`*/*` help-dialog fragments.
   Tracked agent files live under `config/agent/` (root `/docs/` is gitignored).
 - **CLI sign-in:** RFC 8252 PKCE `S256` loopback flow (`--manual` fallback) backed by CMS DB
-  tables (`DECISIONS.md`), with token revocation on `/profile/edit`. Enqueues zero jobs/mail;
+  tables (`DECISIONS.md`), with token revocation on `/profile/edit`
+  and, for super admins, on the user's CMS page. Enqueues zero jobs/mail;
   `ApiClient` (`/api/v1`) is untouched.
 - **`cli/` (`@tarteel-ai/qul`):** standalone zero-dependency Node 24 ESM package outside root
   `package.json` and excluded from the Docker image (`.dockerignore`); tested via

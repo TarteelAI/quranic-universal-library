@@ -65,9 +65,14 @@ function IssuedCode({ code, ttlMinutes }: { code: string; ttlMinutes: number }) 
           It works once, for the next {ttlMinutes} minutes. You can close this page afterwards.
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 break-all rounded-lg bg-secondary px-3 py-2.5 font-mono text-sm">{code}</code>
-        <CopyButton text={() => code} />
+      <CardContent>
+        <div className="flex items-center gap-2">
+          <code className="min-w-0 flex-1 break-all rounded-lg bg-secondary px-3 py-2.5 font-mono text-sm">{code}</code>
+          <CopyButton text={() => code} />
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">
+          Never share this code with anyone. Anyone with this code can download files on your behalf.
+        </p>
       </CardContent>
     </Card>
   )

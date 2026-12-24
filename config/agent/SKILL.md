@@ -114,7 +114,7 @@ Written in the project root by the CLI; edit by hand only when downloading witho
 }
 ```
 
-`qul_base_url` pins the site (lock commands refuse a different `QUL_BASE_URL`); `md5` is null for a
+`qul_base_url` pins the site (for any other than https://qul.tarteel.ai, set `QUL_BASE_URL` to it); `md5` is null for a
 few older files (checked by `byte_size`); `local_path` stays stable across updates.
 
 ## 5. Write the integration code

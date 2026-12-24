@@ -38,7 +38,7 @@ export async function login(ctx, { manual = false } = {}) {
   const params = {
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    client_name: `qul CLI on ${hostname()}`.slice(0, 100),
+    client_name: `QUL CLI on ${hostname()}`.slice(0, 100),
   }
   const { code, redirectUri } = manual ? await manualCode(ctx, params) : await loopbackCode(ctx, params)
 
@@ -167,7 +167,7 @@ export async function status(ctx) {
   if (!response.ok) throw await responseError(response)
   const { user, token, download_mode } = await readJson(response)
   ctx.stdout.write(
-    `Signed in to ${ctx.baseUrl} as ${user.name} <${user.email}>\n` +
+    `Signed in to ${ctx.baseUrl} as ${user.name}\n` +
       `Token: ${token.prefix}… from ${auth.source}, expires ${token.expires_at.slice(0, 10)}\n` +
       `Download mode: ${download_mode}\n`,
   )

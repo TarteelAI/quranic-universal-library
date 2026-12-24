@@ -357,8 +357,8 @@ export const resourcePageProps: CatalogResourcesShow = {
   ],
   licence: null,
   attribution: {
-    line: null,
-    qul: 'Quranic Universal Library: https://qul.tarteel.ai/resources/tafsir/tafsir-ibn-kathir?tab=licence',
+    line: 'Tafsir Ibn Kathir',
+    qul: 'For the full licence, see https://qul.tarteel.ai/resources/tafsir/tafsir-ibn-kathir?tab=licence',
   },
   source: { label: 'Quran.com', href: 'https://quran.com' },
   release: { version: '1703808000', updatedOn: '29 December 2023' },
@@ -408,4 +408,5 @@ export const licenceTerms: NonNullable<CatalogResourcesShow['licence']> = {
   credits: ['<p>Font development: KFGQPC</p>'],
   specialThanks: ['<p>Dar Al-Maarifah</p>'],
   contact: { label: 'hello@qul.tarteel', href: 'mailto:hello@qul.tarteel' },
+  confidence: 'published',
 }

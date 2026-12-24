@@ -4,6 +4,7 @@ module Cli
   # /cli/authorize consent page for `qul auth login` (loopback callback or manual mode).
   # Signs out-of-session visitors in first, validates PKCE/callback params, and issues or denies a code.
   class AuthorizationsController < InertiaController
+    before_action :no_store
     before_action :require_sign_in
 
     rate_limit to: 10, within: 1.minute, only: :create, store: RateLimits::STORE,
@@ -26,9 +27,13 @@ module Cli
 
     private
 
-    # Sign-in is an old page, so an Inertia request leaves the app with a full visit.
+    # Sign-in is an old page, so an Inertia request leaves the app with a full visit. The way back is
+    # kept in the session, not in the sign-in URL: it names the user's computer.
     def require_sign_in
-      inertia_location new_user_session_path(user_return_to: request.fullpath) unless user_signed_in?
+      return if user_signed_in?
+
+      store_location_for(:user, request.fullpath)
+      inertia_location new_user_session_path
     end
 
     def authorization

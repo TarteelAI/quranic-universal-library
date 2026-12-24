@@ -46,6 +46,72 @@ ActiveAdmin.register Draft::Translation do
     end
   end
 
+  action_item :import_file, only: :index, if: -> { can?(:manage, Draft::Translation) } do
+    link_to 'Import draft translations', import_file_form_cms_draft_translations_path,
+            data: { controller: 'ajax-modal', url: import_file_form_cms_draft_translations_path, css_class: 'modal-lg' }
+  end
+
+  # The form of a draft translations import (Draft::TranslationTransfer): the file, and the
+  # resource to make the drafts in, an existing one or a new one
+  collection_action :import_file_form, method: 'get' do
+    authorize! :manage, Draft::Translation
+
+    @selected_resource_id = params[:resource_content_id].presence&.to_i
+    render partial: 'admin/import_draft_translations'
+  end
+
+  controller do
+    private
+
+    # The translation an import file goes into: a new one made from the form, or the one chosen
+    def draft_import_resource
+      if params[:target] == 'new'
+        authorize! :create, ResourceContent
+        return Draft::TranslationTransfer.create_resource(
+          name: params[:name],
+          language: Language.find_by(id: params[:language_id]),
+          author_name: params[:author_name],
+          description: params[:description],
+          licence: Licence.find_by(id: params[:licence_id]),
+        )
+      end
+
+      found = ResourceContent.translations.one_verse.find_by(id: params[:resource_content_id])
+      raise Draft::TranslationTransfer::Error, 'Please select the translation to import into.' unless found
+
+      authorize! :manage, found
+      found
+    end
+  end
+
+  # Which ayahs the translation's pending drafts miss, change or leave the same, for the popup
+  collection_action :validate, method: 'get' do
+    resource_content = ResourceContent.translations.find(params[:resource_content_id])
+    authorize! :read, resource_content
+    @validation = Draft::TranslationValidation.new(resource_content)
+    render partial: 'admin/validate_draft_translations'
+  end
+
+  collection_action :import_file, method: 'post' do
+    authorize! :manage, Draft::Translation
+    file = params[:draft_file]
+    raise Draft::TranslationTransfer::Error, 'Please select a draft translations JSON file.' if file.blank?
+
+    data = Draft::TranslationTransfer.parse(file.read)
+    resource = draft_import_resource
+    result = Draft::TranslationTransfer.new.import(data, resource)
+    notice = "Draft translations imported into #{resource.name} (#{resource.id}): #{result.created} created, " \
+             "#{result.updated} updated, #{result.skipped} skipped."
+    if (footnotes = result.footnote_resource)
+      notice += " Footnotes are on #{footnotes.name} (#{footnotes.id})."
+    end
+    redirect_to cms_draft_translations_path(q: { resource_content_id_eq: resource.id, imported_eq: false }),
+                notice: notice
+  rescue Draft::TranslationTransfer::Error => e
+    back = params[:resource_content_id].presence
+    redirect_to back ? cms_resource_content_path(back) : cms_draft_translations_path, alert: e.message
+  end
+
   member_action :import, method: 'put' do
     translation = resource.import!
 
@@ -244,6 +310,9 @@ ActiveAdmin.register Draft::Translation do
 
           div class: 'flex my-2 justify-between gap-2 flex-wrap' do
             span(link_to 'Filter', "/cms/draft_translations?q%5Bresource_content_id_eq%5D=#{resource_content.id}", class: 'btn btn-info btn-sm')
+            validate_url = validate_cms_draft_translations_path(resource_content_id: resource_content.id)
+            span(link_to('Validate', validate_url, class: 'btn btn-success btn-sm',
+                                                   data: { controller: 'ajax-modal', url: validate_url, css_class: 'modal-lg' }))
 
             issue_count = AdminTodo.where(resource_content_id: resource_content.id).count
 

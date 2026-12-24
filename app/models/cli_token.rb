@@ -1,13 +1,15 @@
 # frozen_string_literal: true
 
 # Personal access token for the qul CLI (`Authorization: Bearer <token>`). Stores only the SHA-256
-# digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user.
+# digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user. Works
+# only while the account is active. It is separate from the web password: changing that keeps it.
 class CliToken < ApplicationRecord
   PREFIX = 'qul_'
   SCOPES = ['read'].freeze
   ACTIVE_LIMIT = 20
   TTL = 1.year
   LAST_USED_THROTTLE = 5.minutes
+  KEEP_INACTIVE = 30.days
 
   belongs_to :user
 
@@ -19,6 +21,7 @@ class CliToken < ApplicationRecord
   def self.issue!(user:, name:)
     token = "#{PREFIX}#{SecureRandom.base58(40)}"
     record = user.with_lock do
+      delete_old(user)
       create!(user:, name:, token_digest: digest(token), token_prefix: token[0, PREFIX.length + 8],
               expires_at: TTL.from_now,)
     end
@@ -27,13 +30,15 @@ class CliToken < ApplicationRecord
 
   def self.authenticate(token)
     record = active.find_by(token_digest: digest(token))
-    return if record.nil? || record.user.access_locked?
-
-    if record.last_used_at.nil? || record.last_used_at < LAST_USED_THROTTLE.ago
-      record.update_column(:last_used_at, Time.current)
-    end
-    record
+    record.tap(&:record_use) if record&.user&.active_for_authentication?
   end
+
+  # Each new token clears the user's tokens that stopped working long ago, so no job has to.
+  def self.delete_old(user)
+    limit = KEEP_INACTIVE.ago
+    where(user:).and(where(revoked_at: ...limit).or(where(expires_at: ...limit))).delete_all
+  end
+  private_class_method :delete_old
 
   def self.digest(token)
     OpenSSL::Digest::SHA256.hexdigest(token)
@@ -43,6 +48,14 @@ class CliToken < ApplicationRecord
     SCOPES
   end
 
+  def status
+    if revoked_at
+      'revoked'
+    else
+      expires_at.future? ? 'active' : 'expired'
+    end
+  end
+
   # Revokes the token if it is still active; true when this call revoked it. One conditional UPDATE, so
   # of two concurrent revokes only one wins, and an expired token is left as it is.
   def revoke!
@@ -50,6 +63,10 @@ class CliToken < ApplicationRecord
     revoked = CliToken.active.where(id:).update_all(revoked_at: now, updated_at: now) == 1
     reload if revoked
     revoked
+  end
+
+  def record_use
+    update_column(:last_used_at, Time.current) if last_used_at.nil? || last_used_at < LAST_USED_THROTTLE.ago
   end
 
   private

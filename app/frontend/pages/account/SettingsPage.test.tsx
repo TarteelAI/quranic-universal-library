@@ -63,12 +63,23 @@ describe('account/SettingsPage', () => {
     const destroy = vi.spyOn(router, 'delete').mockImplementation(() => {})
     renderPage(SettingsPage, { props: settingsPageProps, shared, url: '/profile/edit' })
 
+    expect(screen.getByRole('link', { name: 'QUL CLI' }).getAttribute('href')).toBe(
+      'https://www.npmjs.com/package/@tarteel-ai/qul',
+    )
     const rows = within(screen.getByRole('list', { name: 'Active CLI tokens' })).getAllByRole('listitem')
     expect(rows).toHaveLength(2)
     expect(rows[0].textContent).toContain('qul CLI on laptop')
     expect(rows[0].textContent).toContain('qul_4fK9aQ2x…')
-    expect(rows[0].textContent).toContain('Created 2 December 2026, last used 3 December 2026, expires 2 December 2027')
-    expect(rows[1].textContent).toContain('Created 1 December 2026, never used, expires 1 December 2027')
+    const details = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('term')
+        .map((term) => [term.textContent, term.nextElementSibling?.textContent])
+    expect(details(rows[0])).toEqual([
+      ['Created', '2 December 2026'],
+      ['Last used', '3 December 2026'],
+      ['Expires', '2 December 2027'],
+    ])
+    expect(details(rows[1])).toContainEqual(['Last used', 'Never'])
 
     fireEvent.click(within(rows[1]).getByRole('button', { name: 'Revoke qul CLI on ci' }))
     expect(destroy).not.toHaveBeenCalled()

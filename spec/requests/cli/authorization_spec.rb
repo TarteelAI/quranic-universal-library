@@ -55,7 +55,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
     clear_enqueued_jobs
 
     get authorize_path
-    expect(response).to redirect_to("/users/sign_in?#{{ user_return_to: authorize_path }.to_query}")
+    expect(response).to redirect_to('/users/sign_in')
     follow_redirect!
     post '/users/sign_in', params: { user: { email: user.email, password: DownloadFiles::PASSWORD } }
     expect(response).to redirect_to(authorize_path)
@@ -83,10 +83,11 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
     api(:get, '/api/cli/me', token)
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body).to include(
-      'user' => { 'name' => 'Spec', 'email' => user.email },
+      'user' => { 'name' => 'Spec Account' },
       'token' => include('name' => 'qul on spec', 'prefix' => token[0, 12], 'scopes' => ['read']),
       'download_mode' => 'sign_in',
     )
+    expect(response.body).not_to include(user.email)
 
     api(:delete, '/api/cli/token', token)
     expect(response).to have_http_status(:no_content)
@@ -114,7 +115,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
   it 'redirects an unauthenticated POST /cli/authorize to sign-in without burning rate limit' do
     11.times do
       allow_cli
-      expect(response).to redirect_to("/users/sign_in?#{{ user_return_to: authorize_path }.to_query}")
+      expect(response).to redirect_to('/users/sign_in')
     end
 
     sign_in user
@@ -139,6 +140,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       allow_cli(manual_path, headers: inertia_headers)
       expect(response).to have_http_status(:ok)
       expect(inertia).to render_component('cli/AuthorizePage')
+      expect(response.headers['Cache-Control']).to include('no-store')
       code = inertia.props[:code]
       expect(code).to match(/\A[A-Za-z0-9_-]{43}\z/)
 
@@ -180,6 +182,9 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       post bad_callback, params: { decision: 'deny' }
       expect(response).to have_http_status(:bad_request)
       expect(response.headers).not_to have_key('Location')
+
+      allow_cli("#{manual_path}&client_name=qul%00")
+      expect(response).to have_http_status(:bad_request)
 
       get "/cli/authorize?#{{ redirect_uri: callback, state: 's', code_challenge: verifier }.to_query}"
       expect(response).to have_http_status(:bad_request)

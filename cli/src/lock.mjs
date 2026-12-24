@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isSecure } from './config.mjs'
 import { CliError } from './errors.mjs'
-import { writeAtomic } from './fs.mjs'
+import { isGitDirectory, writeAtomic } from './fs.mjs'
 
 export const LOCK_FILE = 'qul.lock'
 
@@ -31,9 +31,12 @@ function isOrigin(value) {
 }
 
 // A project-relative POSIX path that names a file below the project, on any OS: no drive letter,
-// backslash or NUL, and every segment a real name (no empty, . or .. segment).
+// backslash or NUL, and every segment a real name (no empty, . or .. segment) outside .git.
 function projectFile(path) {
-  return !/^[a-z]:|[\\\0]/i.test(path) && path.split('/').every((part) => part && part !== '.' && part !== '..')
+  return (
+    !/^[a-z]:|[\\\0]/i.test(path) &&
+    path.split('/').every((part) => part && part !== '.' && part !== '..' && !isGitDirectory(part))
+  )
 }
 
 export function validateLock(lock) {

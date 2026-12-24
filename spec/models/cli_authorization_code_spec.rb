@@ -61,6 +61,15 @@ RSpec.describe CliAuthorizationCode do
     end
   end
 
+  it 'takes a client_name of up to 100 characters with no control character, or none' do
+    expect(build_code(client_name: nil)).to be_valid
+    expect(build_code(client_name: 'qul CLI on Zaynab’s MacBook')).to be_valid
+    expect(build_code(client_name: 'a' * 101)).not_to be_valid
+    ["qul\0", "qul\nCLI", "qul\e[31m"].each do |name|
+      expect(errors_of(build_code(client_name: name))).to eq(['client_name must not contain control characters'])
+    end
+  end
+
   describe 'PKCE' do
     it 'takes only an S256 challenge' do
       expect(errors_of(build_code(code_challenge_method: 'plain'))).to eq(['code_challenge_method must be S256'])
@@ -91,6 +100,15 @@ RSpec.describe CliAuthorizationCode do
         expect(record.attributes.values.map(&:to_s)).not_to include(code)
       end
     end
+  end
+
+  it "clears the user's expired codes when it issues one" do
+    expired = build_code
+    travel_to(10.minutes.ago) { expired.issue! }
+    live = build_code.tap(&:issue!)
+    issued = build_code.tap(&:issue!)
+
+    expect(described_class.where(user:)).to contain_exactly(live, issued)
   end
 
   describe '.consume!' do

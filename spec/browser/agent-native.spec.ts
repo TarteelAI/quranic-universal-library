@@ -80,7 +80,7 @@ test.describe('qul auth login in the browser', () => {
 
     try {
       await page.goto(`/cli/authorize?${params}`)
-      await expect(page).toHaveURL(/\/users\/sign_in\?user_return_to=%2Fcli%2Fauthorize%3F/)
+      await expect(page).toHaveURL(/\/users\/sign_in$/)
       await signIn(page)
 
       await expect(page).toHaveURL(/\/cli\/authorize\?/)

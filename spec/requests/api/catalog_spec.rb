@@ -109,7 +109,7 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
       expect(response.parsed_body.dig('resources', resource.to_param, 'changelog').first).to include('id' => change.id)
 
       licence = Licence.create!(name: 'Spec CC0', title: 'Spec CC0')
-      ResourceLicence.create!(resource_content_id: resource.resource_content_id, licence:)
+      ResourceLicence.create!(resource_content_id: resource.resource_content_id, licence:, published: true)
       expect(etag_of(path)).not_to eq(changed)
       expect(response.parsed_body.dig('resources', resource.to_param, 'licence')).to eq('Spec CC0')
     end

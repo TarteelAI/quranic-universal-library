@@ -20,7 +20,8 @@ module Catalog
     # sanitized HTML), what the resource's own link adds to them (a note, credits, special thanks,
     # its source) and how to reach the copyright holder.
     LicenceTerms = Data.define(:name, :title, :short_name, :summary, :url, :allowed, :ask_first, :prohibited,
-                               :terms, :notes, :credits, :special_thanks, :copyright_holders, :contact,)
+                               :terms, :notes, :credits, :special_thanks, :copyright_holders, :contact,
+                               :confidence,)
     # A label with a link where there is one (an email address, a web page).
     Reference = Data.define(:label, :href)
     # How to credit the resource: the credit line of the resource's link or its licence, and the
@@ -99,8 +100,13 @@ module Catalog
 
     # The licence of a resource's content, or nil (the Licence tab and the bundle's zip README).
     def self.licence(resource)
-      licence = resource.resource_content&.resource_licence&.licence
+      licence = published_licence(resource)&.licence
       Licence.new(name: licence.badge_name, url: web_url(licence.url), summary: licence.summary.presence) if licence
+    end
+
+    def self.published_licence(resource)
+      link = resource.resource_content&.resource_licence
+      link if link&.published?
     end
 
     def files
@@ -183,9 +189,11 @@ module Catalog
       @licence = licence_terms
     end
 
+    # A short credit line ("<resource> by <author>", else the resource's name) and the licence tab,
+    # which holds the full terms and credits.
     def attribution
-      line = resource_licence&.attribution_text.to_s.strip.presence
-      Attribution.new(line:, qul: "Quranic Universal Library: #{resource.licence_tab_url}")
+      line = resource_licence&.attribution_text.to_s.strip.presence || resource.catalog_name
+      Attribution.new(line:, qul: "For the full licence, see #{resource.licence_tab_url}")
     end
 
     # Where the resource comes from, as its licence link names it. The content's data source is
@@ -229,7 +237,7 @@ module Catalog
     private
 
     def resource_licence
-      resource.resource_content&.resource_licence
+      self.class.published_licence(resource)
     end
 
     def licence_terms # rubocop:disable Metrics/AbcSize -- one prop per licence field
@@ -246,7 +254,7 @@ module Catalog
         notes: sanitize.call(link.notes), copyright_holders: sanitize.call(licence.copyright_holders),
         credits: [licence.credits, link.credits].filter_map(&sanitize),
         special_thanks: [licence.special_thanks, link.special_thanks].filter_map(&sanitize),
-        contact: contact(licence.contact),
+        contact: contact(licence.contact), confidence: link.confidence,
       )
     end
 

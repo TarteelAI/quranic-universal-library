@@ -73,6 +73,10 @@ test('invalid lockfiles are rejected with the field at fault', async (t) => {
     'c:x.zip',
     '\\x.zip',
     'a\0b',
+    '.git/config',
+    'qul/.GIT/config',
+    'qul/.git./config',
+    'git~1/config',
   ]) {
     assert.throws(
       () => validateLock({ ...base, resources: { a: { ...entry, local_path } } }),

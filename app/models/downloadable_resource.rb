@@ -36,6 +36,20 @@ class DownloadableResource < ApplicationRecord
 
   scope :published, -> { where published: true }
   scope :quran_script, -> { where resource_type: 'quran-script' }
+  # The CMS's Licence filter
+  scope :licence_eq, lambda { |value|
+    ids, exclude = ResourceLicence.filter_ids(value)
+    exclude ? where(resource_content_id: nil).or(where.not(resource_content_id: ids)) : where(resource_content_id: ids)
+  }
+
+  def self.ransackable_scopes(*)
+    [:licence_eq]
+  end
+
+  # A licence id is a number: ransack would read "1" as true without this.
+  def self.ransackable_scopes_skip_sanitize_args
+    [:licence_eq]
+  end
 
   RESOURCE_TYPES = [
     'quran-script',

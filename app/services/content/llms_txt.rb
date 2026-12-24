@@ -33,7 +33,7 @@ module Content
         - [Starter kits](#{api}/kits.json): curated resource sets by app type.
         - [Guided setup](#{api}/setup.json): setup questions mapped to formats and resource types.
 
-        ## qul CLI
+        ## QUL CLI
 
         Install `npm install -g @tarteel-ai/qul` or run `npx @tarteel-ai/qul` (Node 24, zero deps). Run `qul --help` for `auth`, `search`, `add`, `install`, `check` and `update`.
 

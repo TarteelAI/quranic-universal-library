@@ -6,7 +6,8 @@ module Api
     # credential: no session, cookie or CSRF token is read or written.
     # - POST /api/cli/token exchanges a code from /cli/authorize (CliAuthorizationCode) with its
     #   code_verifier and redirect_uri (none in manual mode) for a CliToken, answered this once.
-    # - GET /api/cli/me names the token's user, the token and the download mode (DownloadMode).
+    # - GET /api/cli/me gives the user's full name (never the email), the token and the download
+    #   mode (DownloadMode).
     # - DELETE /api/cli/token revokes the token it is sent with.
     # Errors are OAuth-style JSON ({ error, error_description }); an unknown, revoked or expired
     # token is a 401.
@@ -21,7 +22,7 @@ module Api
 
       def show
         render json: {
-          user: { name: @token.user.name, email: @token.user.email },
+          user: { name: @token.user.full_name },
           token: { name: @token.name, prefix: @token.token_prefix, scopes: CliToken::SCOPES,
                    created_at: @token.created_at.iso8601, expires_at: @token.expires_at.iso8601, },
           download_mode: DownloadMode.current,

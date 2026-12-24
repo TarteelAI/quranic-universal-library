@@ -5,7 +5,7 @@ ActiveAdmin.register ResourceContent do
     ActiveStorage::Current.url_options = {
       protocol: request.protocol,
       host: request.host,
-      port: request.port
+      port: request.port,
     }
   end
 
@@ -18,9 +18,10 @@ ActiveAdmin.register ResourceContent do
         language_name_cont: term,
         resource_id_eq: term,
         id_eq: term,
-        m: 'or'
+        m: 'or',
       ).result
-    end)
+    end,
+  )
 
   menu parent: 'Content', priority: 1
   actions :all, except: :destroy
@@ -41,7 +42,8 @@ ActiveAdmin.register ResourceContent do
   filter :quran_enc_key, as: :string
   filter :slug, as: :string
   filter :data_source, as: :searchable_select,
-         ajax: { resource: DataSource }
+                       ajax: { resource: DataSource }
+  filter :licence, as: :select, collection: -> { ResourceLicence.filter_options }
   filter :permission_to_host, as: :select, collection: lambda {
     ResourcePermission.permission_to_hosts.keys
   }
@@ -58,7 +60,7 @@ ActiveAdmin.register ResourceContent do
     ResourceContent.collection_for_sub_type
   }
   filter :language, as: :searchable_select,
-         ajax: { resource: Language }
+                    ajax: { resource: Language }
   filter :created_at
   filter :updated_at
 
@@ -75,7 +77,7 @@ ActiveAdmin.register ResourceContent do
             class: 'text-danger',
             data: {
               controller: 'ajax-modal',
-              url: confirm_delete_cms_resource_content_path(resource)
+              url: confirm_delete_cms_resource_content_path(resource),
             }
   end
 
@@ -83,7 +85,7 @@ ActiveAdmin.register ResourceContent do
     if resource.syncable?
       type = resource.tafsir? ? 'tafsir' : 'translation'
       link_to "Import Draft #{type}", import_draft_cms_resource_content_path(resource), method: :put,
-              data: { confirm: "Are you sure to import #{type} for this resource from QuranEnc?" }
+                                                                                        data: { confirm: "Are you sure to import #{type} for this resource from QuranEnc?" }
     end
   end
 
@@ -95,7 +97,7 @@ ActiveAdmin.register ResourceContent do
     render partial: 'admin/confirm_delete_resource_content',
            locals: {
              resource: resource,
-             destroy_url: destroy_resource_content_cms_resource_content_path(resource)
+             destroy_url: destroy_resource_content_cms_resource_content_path(resource),
            }
   end
 
@@ -170,8 +172,10 @@ ActiveAdmin.register ResourceContent do
         .first
     end
 
-    @current_tafsir = covering.call(Tafsir) || Tafsir.where(resource_content_id: resource.id, verse_key: @verse_key).first
-    @draft_tafsir = covering.call(Draft::Tafsir) || Draft::Tafsir.where(resource_content_id: resource.id, verse_key: @verse_key).first
+    @current_tafsir = covering.call(Tafsir) || Tafsir.where(resource_content_id: resource.id,
+                                                            verse_key: @verse_key,).first
+    @draft_tafsir = covering.call(Draft::Tafsir) || Draft::Tafsir.where(resource_content_id: resource.id,
+                                                                        verse_key: @verse_key,).first
 
     render partial: 'admin/draft_tafsir_ayah_text', layout: false
   end
@@ -272,18 +276,19 @@ ActiveAdmin.register ResourceContent do
     authorize! :export, resource
 
     permitted = params
-                  .require(:resource_content)
-                  .permit(
-                    :export_file_name,
-                    :include_footnote,
-                    :export_format
-                  )
-                  .to_h
+      .require(:resource_content)
+      .permit(
+        :export_file_name,
+        :include_footnote,
+        :export_format,
+      )
+      .to_h
     export_type = permitted[:export_format].to_s.strip
     resource.touch # update version
 
     if export_type == 'sqlite'
-      ExportTranslationJob.perform_later(resource.id, permitted[:export_file_name], permitted[:include_footnote] == 'true', current_user.id)
+      ExportTranslationJob.perform_later(resource.id, permitted[:export_file_name],
+                                         permitted[:include_footnote] == 'true', current_user.id,)
     elsif export_type == 'raw_files'
       Export::RawTrafsirJob.perform_later(resource.id, permitted[:export_file_name], current_user.id)
     elsif ['json_nested_array', 'json_text_chunks'].include?(export_type)
@@ -293,37 +298,22 @@ ActiveAdmin.register ResourceContent do
         Export::TafsirJob.perform_later(resource.id, permitted[:export_file_name].to_s.strip, current_user.id)
       end
     else
-      flash[:error] = "Invalid export type"
+      flash[:error] = 'Invalid export type'
       return redirect_to [:cms, resource]
     end
 
-    redirect_to [:cms, resource], notice: "#{resource.name} will be exported and sent to you via email. You can also download the export from this page after few minutes."
+    redirect_to [:cms, resource],
+                notice: "#{resource.name} will be exported and sent to you via email. You can also download the export from this page after few minutes."
   end
 
   member_action :export_draft_translations, method: 'get' do
     authorize! :export, resource
 
-    data = resource.export_draft_translations
+    data = Draft::TranslationTransfer.export(resource)
 
     send_data JSON.generate(data, state: JsonNoEscapeHtmlState.new),
               filename: "draft-translations-#{resource.id}.json",
               type: 'application/json'
-  end
-
-  member_action :import_draft_translations, method: 'post' do
-    authorize! :manage, resource
-
-    file = params.dig(:resource_content, :draft_file)
-
-    if file.blank?
-      flash[:error] = 'Please select a draft translations JSON file to import.'
-      return redirect_to [:cms, resource]
-    end
-
-    stats = resource.import_draft_translations(file.read)
-
-    redirect_to [:cms, resource],
-                notice: "Draft translations imported: #{stats[:created]} created, #{stats[:updated]} updated, #{stats[:skipped]} skipped."
   end
 
   index do
@@ -369,7 +359,8 @@ ActiveAdmin.register ResourceContent do
       row :data_source
       row :mobile_translation_id
 
-      if can?(:download, :restricted_content) || permission.blank? || permission&.share_permission_is_granted? || permission&.share_permission_is_unknown?
+      if can?(:download,
+              :restricted_content,) || permission.blank? || permission&.share_permission_is_granted? || permission&.share_permission_is_unknown?
         row :sqlite_db do
           link_to 'Download', resource.sqlite_database.url if resource.sqlite_database.attacked?
         end
@@ -392,14 +383,18 @@ ActiveAdmin.register ResourceContent do
       if can? :read, Licence
         row :licence do
           link = resource.resource_licence
-          link_to link.licence.name, cms_licence_path(link.licence, example: resource.id, anchor: 'licence-preview') if link
+          if link
+            link_to link.licence.name,
+                    cms_licence_path(link.licence, example: resource.id, anchor: 'licence-preview')
+          end
         end
       end
 
       if can? :read, ResourcePermission
         row :resource_permission do
           if permission
-            link_to "Permission to host: #{permission.permission_to_host} <br> Permission to share: #{permission.permission_to_share}".html_safe, [:cms, permission]
+            link_to "Permission to host: #{permission.permission_to_host} <br> Permission to share: #{permission.permission_to_share}".html_safe,
+                    [:cms, permission]
           else
             link_to 'Add', new_cms_resource_permission_path(resource_content_id: resource.id)
           end
@@ -423,18 +418,21 @@ ActiveAdmin.register ResourceContent do
       row :draft_translations do
         if resource.has_draft_translation?
           if resource.tafsir?
-            link_to("View draft tafsirs (#{resource.draft_translations.size} records)", "/cms/draft_tafsirs?q%5Bresource_content_id_eq%5D=#{resource.id}")
+            link_to("View draft tafsirs (#{resource.draft_translations.size} records)",
+                    "/cms/draft_tafsirs?q%5Bresource_content_id_eq%5D=#{resource.id}",)
           elsif resource.chapter_info?
-            link_to("View draft surah info (#{resource.draft_translations.size} records)", "/cms/draft_surah_infos?q%5Bresource_content_id_eq%5D=#{resource.id}")
+            link_to("View draft surah info (#{resource.draft_translations.size} records)",
+                    "/cms/draft_surah_infos?q%5Bresource_content_id_eq%5D=#{resource.id}",)
           elsif resource.transliteration?
             path = resource.one_word? ? 'draft_word_transliterations' : 'draft_transliterations'
-            link_to("View draft transliterations (#{resource.draft_translations.size} records)", "/cms/#{path}?q%5Bresource_content_id_eq%5D=#{resource.id}")
+            link_to("View draft transliterations (#{resource.draft_translations.size} records)",
+                    "/cms/#{path}?q%5Bresource_content_id_eq%5D=#{resource.id}",)
+          elsif resource.one_word?
+            link_to("View draft translations (#{resource.draft_translations.size} records)",
+                    "/cms/draft_word_translations?q%5Bresource_content_id_eq%5D=#{resource.id}",)
           else
-            if resource.one_word?
-              link_to("View draft translations (#{resource.draft_translations.size} records)", "/cms/draft_word_translations?q%5Bresource_content_id_eq%5D=#{resource.id}")
-            else
-              link_to("View draft translations (#{resource.draft_translations.size} records)", "/cms/draft_translations?q%5Bresource_content_id_eq%5D=#{resource.id}")
-            end
+            link_to("View draft translations (#{resource.draft_translations.size} records)",
+                    "/cms/draft_translations?q%5Bresource_content_id_eq%5D=#{resource.id}",)
           end
         else
           'No draft translation imported.'
@@ -462,11 +460,12 @@ ActiveAdmin.register ResourceContent do
       end
     end
 
-    if (can? :create, ChangeLog)
+    if can? :create, ChangeLog
       panel "Change Logs (#{resource.change_logs.size})" do
         div do
           if can?(:create, ChangeLog)
-            text_node link_to('Add Change Log', new_cms_change_log_path(change_log: { resource_content_id: resource.id }), class: 'button')
+            text_node link_to('Add Change Log',
+                              new_cms_change_log_path(change_log: { resource_content_id: resource.id }), class: 'button',)
           end
         end
 
@@ -536,7 +535,7 @@ ActiveAdmin.register ResourceContent do
       :mobile_translation_id,
       :resource_info,
       :meta_data,
-      tag_ids: []
+      { tag_ids: [] },
     ]
   end
 
@@ -559,7 +558,7 @@ ActiveAdmin.register ResourceContent do
           tr do
             td file.id
             td file.blob.filename
-            td link_to 'View', file.url, target: '_blank'
+            td link_to 'View', file.url, target: '_blank', rel: 'noopener'
           end
         end
       end
@@ -578,18 +577,23 @@ ActiveAdmin.register ResourceContent do
         link_to 'Tafsir', "/cms/tafsirs?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.transliteration?
         if resource.one_word?
-          link_to 'WBW Transliterations', "/cms/word_transliterations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+          link_to 'WBW Transliterations',
+                  "/cms/word_transliterations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
         else
-          link_to 'Transliteration', "/cms/transliterations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+          link_to 'Transliteration',
+                  "/cms/transliterations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
         end
       elsif resource.root_detail?
-        link_to 'Root details', "/cms/root_details?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+        link_to 'Root details',
+                "/cms/root_details?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.chapter_info?
-        link_to 'Chapter info', "/cms/chapter_infos?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+        link_to 'Chapter info',
+                "/cms/chapter_infos?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.tokens?
         link_to 'Quran Text', "/cms/tokens?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.video?
-        link_to 'Media content', "/cms/media_contents?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+        link_to 'Media content',
+                "/cms/media_contents?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.foot_note?
         link_to 'Footnotes', "/cms/foot_notes?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       elsif resource.topic?
@@ -599,23 +603,29 @@ ActiveAdmin.register ResourceContent do
           link_to 'Surah recitations',
                   "/cms/audio_chapter_audio_files?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
         else
-          link_to 'Ayah recitations', "/cms/recitations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+          link_to 'Ayah recitations',
+                  "/cms/recitations?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
         end
       elsif resource.mushaf_layout?
         link_to 'Mushaf pages', "/cms/mushaf_pages?q%5Bmushaf_id_eq%5D=#{resource.get_mushaf_id}"
       elsif resource.uloom_content?
-        link_to 'UloomContents', "/cms/uloom_contents?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
+        link_to 'UloomContents',
+                "/cms/uloom_contents?q%5Bresource_content_id_eq%5D=#{resource.id}&order=id_desc&commit=Filter"
       end
     end
   end
 
-  sidebar 'Export data', only: :show, if: -> { can?(:export, resource) && (resource.translation? || resource.tafsir?) } do
+  sidebar 'Export data', only: :show, if: lambda {
+    can?(:export, resource) && (resource.translation? || resource.tafsir?)
+  } do
     div do
       render 'admin/export_options'
     end
   end
 
-  sidebar 'Draft translations', only: :show, if: -> { can?(:manage, resource) && resource.translation? && !resource.one_word? } do
+  sidebar 'Draft translations', only: :show, if: lambda {
+    can?(:manage, resource) && resource.translation? && !resource.one_word?
+  } do
     div do
       render 'admin/draft_translations_transfer'
     end

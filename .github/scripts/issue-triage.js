@@ -47,17 +47,23 @@ const DOCS_TYPE_LABELS = {
   'Developer docs (code, API, architecture)': 'code-documentation',
 };
 
-// Tools where any signed-in user can suggest a fix.
 const QUL = 'https://qul.tarteel.ai';
-const PROOFREADING_TOOLS = {
-  'Translation': [['Translation proofreading', `${QUL}/translation_proofreadings`]],
-  'Tafsir': [['Tafsir proofreading', `${QUL}/tafsir_proofreadings`]],
-  'Transliteration': [['Transliteration proofreading', `${QUL}/transliteration_proofreadings`]],
-  'Word-by-word': [
-    ['Word translations', `${QUL}/word_translations`],
-    ['Word transliteration proofreading', `${QUL}/word_transliteration_proofreadings`],
-  ],
+
+// Resource types with a QUL tool where any signed-in user can suggest a fix.
+// Each has its own reply with the steps and the tool's link.
+const SUGGEST_FIX_COMMENTS = {
+  'Translation': 'suggest-fix-translation',
+  'Tafsir': 'suggest-fix-tafsir',
+  'Transliteration': 'suggest-fix-transliteration',
+  'Word-by-word': 'suggest-fix-word-by-word',
 };
+
+// Both licence forms add the `licence` label; each has a field the other
+// doesn't, which tells them apart.
+const LICENCE_QUESTION_FIELD = 'Your licence question';
+// Only the wrong-licence reply gives an email address, for evidence people
+// can't post publicly.
+const LICENCE_WRONG_FIELD = "What's wrong with the licence or attribution?";
 
 const COMMENTS_DIR = path.join(__dirname, '..', 'issue-comments');
 
@@ -84,14 +90,15 @@ function plan({ labels, body }) {
   const answers = parseForm(body);
   const add = new Set();
   let comment = null;
+  let close = false;
 
   const resourceType = answers['Resource type'];
   if (RESOURCE_LABELS[resourceType]) add.add(RESOURCE_LABELS[resourceType]);
 
   if (existing.has('content-issue')) {
     if (CONTENT_ISSUE_PRIORITY[resourceType]) add.add(CONTENT_ISSUE_PRIORITY[resourceType]);
-    if (PROOFREADING_TOOLS[resourceType]) {
-      comment = { key: 'suggest-fix', vars: { tools: toolList(PROOFREADING_TOOLS[resourceType]) } };
+    if (SUGGEST_FIX_COMMENTS[resourceType]) {
+      comment = { key: SUGGEST_FIX_COMMENTS[resourceType], vars: {} };
     }
   }
 
@@ -99,8 +106,16 @@ function plan({ labels, body }) {
     comment = { key: 'licence-unknown', vars: {} };
   }
 
+  // Most resources now show their licence, source and terms on the Licence
+  // tab, so a question about using one is answered there and closed. A wrong
+  // licence needs a maintainer, so that issue stays open.
   if (existing.has('licence')) {
-    comment = { key: 'licence-request', vars: {} };
+    if (LICENCE_QUESTION_FIELD in answers) {
+      comment = { key: 'licence-answered', vars: { link: licenceTabLink(answers['Resource link']) } };
+      close = true;
+    } else if (LICENCE_WRONG_FIELD in answers) {
+      comment = { key: 'licence-wrong', vars: {} };
+    }
   }
 
   if (existing.has('bug') && BUG_AREA_LABELS[answers['Area']]) {
@@ -123,11 +138,18 @@ function plan({ labels, body }) {
   return {
     addLabels: [...add].filter((label) => !existing.has(label)),
     comment,
+    close,
   };
 }
 
-function toolList(tools) {
-  return tools.map(([name, url]) => `- [${name}](${url})`).join('\n');
+// Links the resource's own Licence tab when the issue names a QUL resource
+// page, otherwise the catalog. The link is rebuilt from the matched parts, so
+// nothing else from the issue ends up in the comment.
+function licenceTabLink(link) {
+  const match = /^https:\/\/qul\.tarteel\.ai\/resources\/([a-z0-9_-]+)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec((link || '').trim());
+  if (!match) return `the Licence tab of the resource on [QUL](${QUL}/resources)`;
+  const url = `${QUL}/resources/${match[1]}/${match[2]}?tab=licence`;
+  return `the [Licence tab](${url}) of the resource`;
 }
 
 function marker(key) {
@@ -181,13 +203,24 @@ async function run({ github, context, core }) {
       core.info(`Posted comment: ${result.comment.key}`);
     }
   }
+
+  if (result.close && issue.state !== 'closed') {
+    await github.rest.issues.update({
+      ...repo,
+      issue_number: issue.number,
+      state: 'closed',
+      state_reason: 'completed',
+    });
+    core.info('Closed the issue');
+  }
 }
 
 module.exports = {
   RESOURCE_LABELS,
-  PROOFREADING_TOOLS,
+  SUGGEST_FIX_COMMENTS,
   parseForm,
   plan,
+  licenceTabLink,
   renderComment,
   run,
 };

@@ -63,6 +63,7 @@ describe('cli/AuthorizePage', () => {
     expect(screen.getByText('Paste this code into your terminal')).toBeDefined()
     expect(screen.getByText(code)).toBeDefined()
     expect(screen.getByText(/for the next 5 minutes/)).toBeDefined()
+    expect(screen.getByText(/Never share this code with anyone/)).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Authorize' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }))

@@ -17,4 +17,6 @@ json.segments do
   end
 end
 
-json.fileUrl @audio_file.audio_url
+json.fileUrl(@local_audio ? @local_audio[:url] : @audio_file.audio_url)
+json.publishedUrl @audio_file.audio_url
+json.localAudio @local_audio

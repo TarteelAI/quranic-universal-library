@@ -51,8 +51,8 @@ node --test cli/test/*.test.mjs              # qul CLI (cli/): Node built-ins on
 
 What CI runs and what stays local:
 
-- `.github/workflows/qul-next.yml` runs on pushes to, and pull requests based on, `qul-next`,
-  `sprint/**` and `stack/**` (never `main`). It needs no database, `.env` or secret: the qul
+- `.github/workflows/frontend.yml` runs on pushes to `qul-next`, `sprint/**` and `stack/**`, and
+  on pull requests based on those, `main` and `release/**`. It needs no database, `.env` or secret: the qul
   CLI tests, install (`--frozen-lockfile --ignore-scripts`), `yarn typecheck` (which also
   compiles the committed generated types and routes), `yarn lint:frontend`,
   `yarn format:frontend`, `yarn test:frontend`, `vite build` and `vite build --ssr`.
@@ -332,8 +332,9 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   starts that download in a hidden frame and takes the parameter out of the URL; `public` sends
   the file without an account. An unknown value stops the boot. Request specs set it with
   `download_mode: 'public'`.
-- In both modes an unpublished file or resource is a 404, and a restricted resource is blocked
-  for everyone but admins.
+- In `sign_in` mode an anonymous visitor is sent to sign-in whatever the file. After that, in both
+  modes, an unpublished file or resource is a 404, and so is a restricted resource for everyone but
+  admins signed in on the site; a CLI token never downloads one.
 - Counting: a signed-in download increments the user's row (`user_downloads`) and
   `download_count`; an anonymous one adds 1 to `anonymous_download_count`. Nothing about an
   anonymous visitor is read or stored, and its response sets no cookie, so the counts are counts
@@ -350,7 +351,9 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   without a version column or exporter change (`DECISIONS.md`).
 - **Rate limits.** `Catalog::DownloadsController`, `/cli/authorize` and `/api/cli/token` use Rails
   `rate_limit` backed by `RateLimits::STORE` (`Rails.cache`/Memcached in production, `MemoryStore`
-  in dev/test where `Rails.cache` is `null_store`).
+  in dev/test where `Rails.cache` is `null_store`). Downloads are limited per user when signed in
+  (session or token), else per address (`QUL_DOWNLOAD_RATE_LIMIT`, 60 a minute); the 429 carries
+  `Retry-After`, which the zip download waits out.
 
 ### Conventions for a new page (example: `/resources/:type`)
 
@@ -499,11 +502,12 @@ above the `QUL_PAGE_GROUPS` constraints so they stay on regardless of page group
   download URL. `/docs/:key` preserves HTML Inertia pages and XHR/`*/*` help-dialog fragments.
   Tracked agent files live under `config/agent/` (root `/docs/` is gitignored).
 - **CLI sign-in:** RFC 8252 PKCE `S256` loopback flow (`--manual` fallback) backed by CMS DB
-  tables (`DECISIONS.md`), with token revocation on `/profile/edit`. Enqueues zero jobs/mail;
+  tables (`DECISIONS.md`), with token revocation on `/profile/edit`
+  and, for super admins, on the user's CMS page. Enqueues zero jobs/mail;
   `ApiClient` (`/api/v1`) is untouched.
 - **`cli/` (`@tarteel-ai/qul`):** standalone zero-dependency Node 24 ESM package outside root
   `package.json` and excluded from the Docker image (`.dockerignore`); tested via
-  `node --test cli/test/*.test.mjs` (`bin/gate`, `qul-next.yml`). Follows download redirects
+  `node --test cli/test/*.test.mjs` (`bin/gate`, `frontend.yml`). Follows download redirects
   manually to read `X-QUL-File-*` headers and strip `Authorization` off-origin (see `cli/README.md`
   for CLI flags and env vars).
 

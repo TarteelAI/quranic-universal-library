@@ -1,13 +1,13 @@
-name: Frontend (qul-next)
+name: Frontend
 
 # The part of bin/gate that needs no database. RSpec, the Typelizer drift check and the
 # Playwright tests need the snapshot and stay local (AGENTS.md, "Quality gate").
-# Never add main here: deploy.yml deploys every push to main.
+# It only runs checks and deploys nothing: staging.yml and deploy.yml do that.
 on:
   push:
     branches: [qul-next, 'sprint/**', 'stack/**']
   pull_request:
-    branches: [qul-next, 'sprint/**', 'stack/**']
+    branches: [main, qul-next, 'release/**', 'sprint/**', 'stack/**']
 
 permissions:
   contents: read

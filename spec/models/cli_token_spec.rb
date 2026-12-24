@@ -36,6 +36,19 @@ RSpec.describe CliToken do
     end
   end
 
+  it "clears the user's tokens that stopped working over 30 days ago when it issues one" do
+    old = travel_to(31.days.ago) { described_class.issue!(user:, name: 'revoked').first.tap(&:revoke!) }
+    expired = travel_to(14.months.ago) { described_class.issue!(user:, name: 'expired').first }
+    recent = described_class.issue!(user:, name: 'recent').first.tap(&:revoke!)
+    someone_elses = travel_to(14.months.ago) { described_class.issue!(user: create_account, name: 'other').first }
+
+    issued = described_class.issue!(user:, name: 'new').first
+
+    expect(described_class.where(user:)).to contain_exactly(recent, issued)
+    expect(described_class.exists?(old.id) || described_class.exists?(expired.id)).to be(false)
+    expect(described_class.exists?(someone_elses.id)).to be(true)
+  end
+
   describe '#revoke!' do
     let(:record) { described_class.issue!(user:, name: 'qul').first }
 
@@ -102,11 +115,25 @@ RSpec.describe CliToken do
       expect(record.reload.last_used_at).to be_nil
     end
 
+    it 'rejects the token of a user who cannot sign in' do
+      user.update_columns(confirmed_at: nil)
+
+      expect(described_class.authenticate(token)).to be_nil
+    end
+
     it 'rejects an unknown token, its digest and its prefix' do
       expect(described_class.authenticate("#{token}x")).to be_nil
       expect(described_class.authenticate(record.token_digest)).to be_nil
       expect(described_class.authenticate(record.token_prefix)).to be_nil
       expect(described_class.authenticate('')).to be_nil
     end
+  end
+
+  it 'keeps working after a password change' do
+    token = described_class.issue!(user:, name: 'qul').last
+
+    user.reset_password('another-password', 'another-password')
+
+    expect(described_class.authenticate(token)).to be_present
   end
 end

@@ -130,7 +130,7 @@ them is in [`AGENTS.md`](AGENTS.md).
 
 ### The branch has its own database-free CI
 
-- **Decision:** `.github/workflows/qul-next.yml` runs typecheck, lint, format, Vitest and both
+- **Decision:** `.github/workflows/frontend.yml` runs typecheck, lint, format, Vitest and both
   Vite builds on `qul-next`, `sprint/**` and `stack/**`. Request specs and browser tests stay
   local.
 - **Why:** CI has no database and the specs need the snapshot clones.

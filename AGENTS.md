@@ -51,8 +51,8 @@ node --test cli/test/*.test.mjs              # qul CLI (cli/): Node built-ins on
 
 What CI runs and what stays local:
 
-- `.github/workflows/qul-next.yml` runs on pushes to, and pull requests based on, `qul-next`,
-  `sprint/**` and `stack/**` (never `main`). It needs no database, `.env` or secret: the qul
+- `.github/workflows/frontend.yml` runs on pushes to `qul-next`, `sprint/**` and `stack/**`, and
+  on pull requests based on those, `main` and `release/**`. It needs no database, `.env` or secret: the qul
   CLI tests, install (`--frozen-lockfile --ignore-scripts`), `yarn typecheck` (which also
   compiles the committed generated types and routes), `yarn lint:frontend`,
   `yarn format:frontend`, `yarn test:frontend`, `vite build` and `vite build --ssr`.
@@ -507,7 +507,7 @@ above the `QUL_PAGE_GROUPS` constraints so they stay on regardless of page group
   `ApiClient` (`/api/v1`) is untouched.
 - **`cli/` (`@tarteel-ai/qul`):** standalone zero-dependency Node 24 ESM package outside root
   `package.json` and excluded from the Docker image (`.dockerignore`); tested via
-  `node --test cli/test/*.test.mjs` (`bin/gate`, `qul-next.yml`). Follows download redirects
+  `node --test cli/test/*.test.mjs` (`bin/gate`, `frontend.yml`). Follows download redirects
   manually to read `X-QUL-File-*` headers and strip `Authorization` off-origin (see `cli/README.md`
   for CLI flags and env vars).
 

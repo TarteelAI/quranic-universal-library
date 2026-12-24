@@ -167,7 +167,7 @@ export async function status(ctx) {
   if (!response.ok) throw await responseError(response)
   const { user, token, download_mode } = await readJson(response)
   ctx.stdout.write(
-    `Signed in to ${ctx.baseUrl} as ${user.name} <${user.email}>\n` +
+    `Signed in to ${ctx.baseUrl} as ${user.name}\n` +
       `Token: ${token.prefix}… from ${auth.source}, expires ${token.expires_at.slice(0, 10)}\n` +
       `Download mode: ${download_mode}\n`,
   )

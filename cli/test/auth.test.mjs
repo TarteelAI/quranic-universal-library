@@ -115,7 +115,7 @@ test('auth login --manual fails cleanly when stdin ends before a code', async (t
 })
 
 test('auth status uses QUL_TOKEN over the stored token', async (t) => {
-  const { qul, env } = await setup(t, { users: { qul_fromenv: { name: 'Env User', email: 'e@example.com' } } })
+  const { qul, env } = await setup(t, { users: { qul_fromenv: { name: 'Env User' } } })
   assert.equal((await runCli(['auth', 'status'], { env })).code, 1, 'nothing stored yet')
   await runCli(['auth', 'login'], { env, openUrl: browser })
 
@@ -123,12 +123,12 @@ test('auth status uses QUL_TOKEN over the stored token', async (t) => {
   assert.equal(stored.code, 0, stored.stderr)
   assert.match(
     stored.stdout,
-    /as Test User <test@example\.com>\nToken: qul_issued1… from credentials file, expires 2027-12-04\nDownload mode: sign_in/,
+    /as Test User\nToken: qul_issued1… from credentials file, expires 2027-12-04\nDownload mode: sign_in/,
   )
 
   const fromEnv = await runCli(['auth', 'status'], { env: { ...env, QUL_TOKEN: 'qul_fromenv' } })
   assert.equal(fromEnv.code, 0, fromEnv.stderr)
-  assert.match(fromEnv.stdout, /as Env User <e@example\.com>/)
+  assert.match(fromEnv.stdout, /as Env User\n/)
   assert.match(fromEnv.stdout, /from QUL_TOKEN/)
   assert.equal(qul.requests.at(-1).headers.authorization, 'Bearer qul_fromenv')
 })

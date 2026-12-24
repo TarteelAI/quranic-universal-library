@@ -78,7 +78,7 @@ export async function fakeQul(t, { routes = {}, handle, users = {}, downloadMode
           })
         }
         const token = `qul_issued${++qul.issued}`
-        qul.tokens.set(token, { name: 'Test User', email: 'test@example.com' })
+        qul.tokens.set(token, { name: 'Test User' })
         return json(response, 201, {
           access_token: token,
           token_type: 'Bearer',

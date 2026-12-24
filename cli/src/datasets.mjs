@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path'
-import { baseUrl, resolveToken } from './config.mjs'
+import { resolveToken } from './config.mjs'
 import { checkDestination, download, fileBlob, matchesBlob, sameBlob } from './download.mjs'
 import { CliError } from './errors.mjs'
 import { getJson } from './http.mjs'
@@ -20,19 +20,13 @@ function megabytes(bytes) {
   return `${(bytes / 1e6).toFixed(bytes < 1e5 ? 2 : 1)} MB`
 }
 
-// A lockfile is tied to the site it was written against; QUL_BASE_URL may only repeat it.
-function forLock(ctx, lock) {
-  if (!lock || lock.qul_base_url === ctx.baseUrl) return ctx
-  if (ctx.env.QUL_BASE_URL) {
-    throw new CliError(`${LOCK_FILE} was written against ${lock.qul_base_url}, but QUL_BASE_URL is ${ctx.baseUrl}.`)
-  }
-  // A cloned lockfile must not carry QUL_TOKEN to its site unless the user names that site too.
-  if (ctx.env.QUL_TOKEN) {
-    throw new CliError(
-      `${LOCK_FILE} was written against ${lock.qul_base_url}. QUL_TOKEN is only sent there with QUL_BASE_URL=${lock.qul_base_url} set.`,
-    )
-  }
-  return { ...ctx, baseUrl: baseUrl({ QUL_BASE_URL: lock.qul_base_url }) }
+// A lockfile is tied to the site it was written against, which must be the one qul is using.
+function checkSite(ctx, lock) {
+  if (!lock || lock.qul_base_url === ctx.baseUrl) return
+  // A cloned lockfile does not choose the site: the user names any site but the default one.
+  throw new CliError(
+    `${LOCK_FILE} was written against ${lock.qul_base_url}, not ${ctx.baseUrl}. If you trust that site, set QUL_BASE_URL=${lock.qul_base_url}.`,
+  )
 }
 
 async function requireLock(ctx) {
@@ -43,10 +37,10 @@ async function requireLock(ctx) {
 
 async function loadLocked(ctx, slugs = []) {
   const lock = await requireLock(ctx)
-  ctx = forLock(ctx, lock)
+  checkSite(ctx, lock)
   const unknown = slugs.filter((slug) => !Object.hasOwn(lock.resources, slug))
   if (unknown.length) throw new CliError(`Not in ${LOCK_FILE}: ${unknown.join(', ')}. Add them with \`qul add\`.`)
-  return { ctx, lock, resources: await manifest(ctx) }
+  return { lock, resources: await manifest(ctx) }
 }
 
 async function manifest(ctx) {
@@ -172,7 +166,7 @@ async function planAdd(ctx, lock, resources, names, { kit, format, dir }) {
 export async function add(ctx, names, { kit = false, format, dir = 'qul', extract: unpack = false, yes = false }) {
   if (names.length === 0) throw new CliError('Name at least one resource slug or starter kit.', { exitCode: 2 })
   const existing = await readLock(ctx.cwd)
-  ctx = forLock(ctx, existing)
+  checkSite(ctx, existing)
   const lock = existing ?? { version: 1, qul_base_url: ctx.baseUrl, resources: {} }
   const resources = await manifest(ctx)
   const { slugs, plan } = await planAdd(ctx, lock, resources, names, { kit, format, dir })
@@ -218,9 +212,7 @@ export async function add(ctx, names, { kit = false, format, dir = 'qul', extrac
 }
 
 export async function install(ctx, { force = false }) {
-  const loaded = await loadLocked(ctx)
-  ctx = loaded.ctx
-  const { lock, resources } = loaded
+  const { lock, resources } = await loadLocked(ctx)
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
   const moved = []
   let restored = 0
@@ -294,9 +286,7 @@ function compare(slug, entry, resources) {
 // Returns 1 under --exit-code when something is updated, restricted or removed, like
 // `git diff --exit-code`.
 export async function check(ctx, { json = false, 'exit-code': exitCode = false }) {
-  const loaded = await loadLocked(ctx)
-  ctx = loaded.ctx
-  const { lock, resources } = loaded
+  const { lock, resources } = await loadLocked(ctx)
   const report = Object.keys(lock.resources)
     .sort()
     .map((slug) => compare(slug, lock.resources[slug], resources))
@@ -336,9 +326,7 @@ export async function check(ctx, { json = false, 'exit-code': exitCode = false }
 }
 
 export async function update(ctx, slugs) {
-  const loaded = await loadLocked(ctx, slugs)
-  ctx = loaded.ctx
-  const { lock, resources } = loaded
+  const { lock, resources } = await loadLocked(ctx, slugs)
   const auth = await resolveToken(ctx.env, ctx.baseUrl)
   let updated = 0
   for (const slug of slugs.length ? slugs : Object.keys(lock.resources).sort()) {

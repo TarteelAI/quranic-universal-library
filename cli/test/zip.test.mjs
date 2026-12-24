@@ -46,6 +46,15 @@ for (const name of ['../evil.txt', 'data/../../evil.txt', '/etc/evil.txt', '..\\
   })
 }
 
+test('rejects an entry in a .git directory and writes nothing', async (t) => {
+  const dir = await tempDir(t)
+  for (const name of ['.git/config', 'data/.Git/hooks/x']) {
+    await assert.rejects(extractZip(zip([{ name, data: 'x' }]), join(dir, 'out')), /points into a \.git directory/)
+  }
+  assert.equal(await extractZip(zip([{ name: '.gitignore', data: 'x' }]), join(dir, 'ok')), 1)
+  assert.deepEqual(await readdir(dir), ['ok'])
+})
+
 test('rejects symbolic links, unsupported methods and corrupt data', async (t) => {
   const dir = await tempDir(t)
   await assert.rejects(

@@ -2,6 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
+// A path segment that names Git's own directory, also as Windows and macOS spell it (`.GIT`,
+// `.git.`, `git~1`). Nothing qul writes may land there.
+export function isGitDirectory(segment) {
+  return /^(\.git|git~1)[ .]*(:|$)/i.test(segment)
+}
+
 export async function lstatOrNull(path) {
   try {
     return await lstat(path)

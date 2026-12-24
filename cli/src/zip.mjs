@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { crc32, inflateRawSync } from 'node:zlib'
 import { CliError } from './errors.mjs'
-import { lstatOrNull, makeDirectories } from './fs.mjs'
+import { isGitDirectory, lstatOrNull, makeDirectories } from './fs.mjs'
 
 const EOCD = 0x06054b50
 const CENTRAL = 0x02014b50
@@ -43,6 +43,7 @@ function safePath(root, name, directory) {
   if (path.includes('\0') || path.startsWith('/') || /^[a-z]:/i.test(path) || path.split('/').includes('..')) {
     fail(`entry "${name}" points outside the destination`)
   }
+  if (path.split('/').some(isGitDirectory)) fail(`entry "${name}" points into a .git directory`)
   const target = resolve(root, path)
   if (target !== root && !target.startsWith(root + sep)) fail(`entry "${name}" points outside the destination`)
   if (target === root && !directory) fail(`entry "${name}" points outside the destination`)

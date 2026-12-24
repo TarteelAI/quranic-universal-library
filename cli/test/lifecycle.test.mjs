@@ -171,34 +171,25 @@ test('update verifies MD5, reconciles a stale manifest and only touches the slug
   assert.equal((await lock()).resources.c.md5, md5('c v1'), 'qul.lock keeps the verified blob')
 })
 
-test('a lockfile pins its site: QUL_BASE_URL may not point elsewhere', async (t) => {
-  const { cwd, catalog } = await added(t)
-  const other = await runCli(['check'], { cwd, env: { QUL_BASE_URL: 'http://localhost:9' } })
-  assert.equal(other.code, 1)
-  assert.match(
-    other.stderr,
-    /qul\.lock was written against http:\/\/127\.0\.0\.1:\d+, but QUL_BASE_URL is http:\/\/localhost:9\./,
-  )
-  const unset = await runCli(['check'], { cwd, env: {} })
-  assert.equal(unset.code, 0, unset.stderr)
-  assert.ok(catalog.qul.requests.at(-1).path === '/api/catalog/manifest.json')
-  assert.match((await runCli(['install'], { cwd: await tempDir(t) })).stderr, /No qul\.lock in .+ Add datasets/)
-})
-
-test('QUL_TOKEN never follows a lockfile to another site unless QUL_BASE_URL names it', async (t) => {
+test('a lockfile written against another site is refused until QUL_BASE_URL names that site', async (t) => {
   const { cwd, catalog } = await added(t)
   const requests = catalog.qul.requests.length
   for (const command of ['install', 'check', 'update']) {
-    const result = await runCli([command], { cwd, env: { QUL_TOKEN: 'qul_secret' } })
-    assert.equal(result.code, 1)
-    assert.match(
-      result.stderr,
-      /qul\.lock was written against http:\/\/127\.0\.0\.1:\d+\. QUL_TOKEN is only sent there with QUL_BASE_URL=http:\/\/127\.0\.0\.1:\d+ set\./,
-    )
+    for (const env of [{}, { QUL_TOKEN: 'qul_secret' }, { QUL_BASE_URL: 'http://localhost:9' }]) {
+      const result = await runCli([command], { cwd, env })
+      assert.equal(result.code, 1)
+      assert.match(
+        result.stderr,
+        /qul\.lock was written against http:\/\/127\.0\.0\.1:\d+, not \S+\. If you trust that site, set QUL_BASE_URL=http:\/\/127\.0\.0\.1:\d+\./,
+      )
+    }
   }
+  assert.equal((await runCli(['add', 'a'], { cwd, env: {} })).code, 1)
   assert.equal(catalog.qul.requests.length, requests, 'nothing was sent to the lockfile site')
+
   const named = await runCli(['check'], { cwd, env: { QUL_TOKEN: 'qul_secret', QUL_BASE_URL: catalog.origin } })
   assert.equal(named.code, 0, named.stderr)
+  assert.match((await runCli(['install'], { cwd: await tempDir(t) })).stderr, /No qul\.lock in .+ Add datasets/)
 })
 
 test('check and update report removed and restricted resources, and keep their locked copies', async (t) => {

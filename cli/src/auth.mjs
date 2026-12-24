@@ -38,7 +38,7 @@ export async function login(ctx, { manual = false } = {}) {
   const params = {
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    client_name: `qul CLI on ${hostname()}`.slice(0, 100),
+    client_name: `QUL CLI on ${hostname()}`.slice(0, 100),
   }
   const { code, redirectUri } = manual ? await manualCode(ctx, params) : await loopbackCode(ctx, params)
 

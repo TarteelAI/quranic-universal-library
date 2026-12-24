@@ -42,7 +42,7 @@ export function AgentPrompt({ task, command }: { task: string; command?: string 
       <p className="text-xs text-muted-foreground">
         The skill guides your agent from your repository to a verified download.{' '}
         <a href={`${docsPage({ key: 'api' }).url}#the-qul-cli`} className="underline underline-offset-2">
-          Get the qul CLI
+          Get the QUL CLI
         </a>
       </p>
     </section>

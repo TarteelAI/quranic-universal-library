@@ -249,40 +249,55 @@ function CliTokenRow({ token }: { token: AccountCliToken }) {
       onStart: () => setState('revoking'),
       onFinish: () => setState('idle'),
     })
-  const dates = [
-    `Created ${token.createdOn}`,
-    token.lastUsedOn ? `last used ${token.lastUsedOn}` : 'never used',
-    `expires ${token.expiresOn}`,
+  const details = [
+    { label: 'Created', value: token.createdOn },
+    { label: 'Last used', value: token.lastUsedOn ?? 'Never' },
+    { label: 'Expires', value: token.expiresOn },
   ]
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 flex-col gap-1">
-        <span className="font-medium break-words">{token.name}</span>
-        <span className="text-sm text-muted-foreground">
-          <code className="font-mono text-xs">{token.prefix}…</code> · {dates.join(', ')}
-        </span>
-      </div>
-      {state !== 'idle' ? (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={revoke}
-            disabled={state === 'revoking'}
-            aria-label={`Confirm revoke ${token.name}`}
-          >
-            Confirm revoke
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setState('idle')} disabled={state === 'revoking'}>
-            Cancel
-          </Button>
+    <li className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <span className="max-w-full font-medium break-words">{token.name}</span>
+          <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+            {token.prefix}…
+          </code>
         </div>
-      ) : (
-        <Button variant="outline" size="sm" onClick={() => setState('confirming')} aria-label={`Revoke ${token.name}`}>
-          Revoke
-        </Button>
-      )}
+        {state !== 'idle' ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={revoke}
+              disabled={state === 'revoking'}
+              aria-label={`Confirm revoke ${token.name}`}
+            >
+              Confirm revoke
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setState('idle')} disabled={state === 'revoking'}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setState('confirming')}
+            aria-label={`Revoke ${token.name}`}
+          >
+            Revoke
+          </Button>
+        )}
+      </div>
+      <dl className="flex flex-col gap-1.5 text-sm sm:flex-row sm:gap-12">
+        {details.map(({ label, value }) => (
+          <div key={label} className="flex gap-3 sm:flex-col sm:gap-0.5">
+            <dt className="w-20 text-muted-foreground sm:w-auto">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </li>
   )
 }
@@ -293,6 +308,18 @@ function CliTokens({ tokens }: { tokens: AccountCliToken[] }) {
     <Card>
       <CardHeader>
         <CardTitle>CLI tokens</CardTitle>
+        <CardDescription>
+          Used by the{' '}
+          <a
+            href="https://www.npmjs.com/package/@tarteel-ai/qul"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            QUL CLI
+          </a>{' '}
+          to access QUL resources from your terminal.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {tokens.length > 0 ? (

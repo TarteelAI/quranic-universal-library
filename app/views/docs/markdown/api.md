@@ -18,7 +18,7 @@ Public, read-only, cached at the edge and readable from any origin. Paths in the
 
 Every docs page is also served as raw Markdown at `/docs/{page}.md`, for example [`/docs/tutorials.md`](/docs/tutorials.md).
 
-## The qul CLI
+## The QUL CLI
 
 Install `@tarteel-ai/qul` globally or run it with `npx` (Node 24, zero dependencies; source in [`cli/`](https://github.com/TarteelAI/quranic-universal-library/tree/main/cli)):
 

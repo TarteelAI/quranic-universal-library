@@ -79,7 +79,7 @@ categories:
 
   - slug: api
     title: API
-    description: Download QUL data from code and coding agents with the catalog JSON, the qul CLI and the agent skill. A REST API is in design.
+    description: Download QUL data from code and coding agents with the catalog JSON, the QUL CLI and the agent skill. A REST API is in design.
     icon: api
     accent: amber
     pages:

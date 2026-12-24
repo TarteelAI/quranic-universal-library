@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Personal access token for the qul CLI (`Authorization: Bearer <token>`). Stores only the SHA-256
-# digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user.
+# digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user. Works
+# only while the user could sign in, and a password change revokes it (User#revoke_cli_access).
 class CliToken < ApplicationRecord
   PREFIX = 'qul_'
   SCOPES = ['read'].freeze
@@ -27,12 +28,13 @@ class CliToken < ApplicationRecord
 
   def self.authenticate(token)
     record = active.find_by(token_digest: digest(token))
-    return if record.nil? || record.user.access_locked?
+    record.tap(&:record_use) if record&.user&.active_for_authentication?
+  end
 
-    if record.last_used_at.nil? || record.last_used_at < LAST_USED_THROTTLE.ago
-      record.update_column(:last_used_at, Time.current)
-    end
-    record
+  # Revokes the user's active tokens and returns how many there were.
+  def self.revoke_user_tokens!(user)
+    now = Time.current
+    active.where(user:).update_all(revoked_at: now, updated_at: now)
   end
 
   def self.digest(token)
@@ -50,6 +52,11 @@ class CliToken < ApplicationRecord
     revoked = CliToken.active.where(id:).update_all(revoked_at: now, updated_at: now) == 1
     reload if revoked
     revoked
+  end
+
+  # Saves when the token was last used, at most once per LAST_USED_THROTTLE.
+  def record_use
+    update_column(:last_used_at, Time.current) if last_used_at.nil? || last_used_at < LAST_USED_THROTTLE.ago
   end
 
   private

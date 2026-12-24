@@ -21,6 +21,8 @@ class CliAuthorizationCode < ApplicationRecord
   validates :state, presence: true, length: { maximum: 255 }, unless: :manual?
   validates :client_name, length: { maximum: 100 }
 
+  scope :unused, -> { where(consumed_at: nil).where('expires_at > ?', Time.current) }
+
   def self.loopback_uri?(uri)
     port = uri[LOOPBACK_URI, 1]
     port.present? && port.to_i <= 65_535
@@ -31,18 +33,16 @@ class CliAuthorizationCode < ApplicationRecord
     attribute.to_s
   end
 
-  # Atomically consumes an unused, unexpired code for an unlocked user; returns it only if verifier
+  # Atomically consumes an unused, unexpired code for a user who can sign in; returns it only if verifier
   # and redirect_uri match.
   def self.consume!(code, code_verifier:, redirect_uri:)
     record = find_by(code_digest: CliToken.digest(code))
     return unless record
 
-    now = Time.current
-    unused = where(id: record.id, consumed_at: nil).where('expires_at > ?', now)
-    return unless unused.update_all(consumed_at: now) == 1
+    return unless unused.where(id: record.id).update_all(consumed_at: Time.current) == 1
 
     record if record.redirect_uri == redirect_uri && record.verifier_matches?(code_verifier) &&
-              !record.user.access_locked?
+              record.user.active_for_authentication?
   end
 
   def manual?

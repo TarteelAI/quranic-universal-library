@@ -58,6 +58,7 @@ class User < ApplicationRecord
   has_many :user_downloads, dependent: :delete_all
 
   after_create :send_welcome_email
+  after_update :revoke_cli_access, if: :saved_change_to_encrypted_password?
 
   enum :role, {
     normal_user: 0,
@@ -95,6 +96,12 @@ class User < ApplicationRecord
     UserMailer.thank_you(
       user: self
     ).deliver_later
+  end
+
+  # Signs every qul CLI out: its tokens, and sign-in codes not exchanged yet.
+  def revoke_cli_access
+    CliAuthorizationCode.unused.where(user: self).update_all(consumed_at: Time.current)
+    CliToken.revoke_user_tokens!(self)
   end
 
   def self.ransackable_attributes(auth_object = nil)

@@ -9,6 +9,20 @@ on:
     branches: [main, qul-next, 'sprint/**', 'stack/**']
   pull_request:
     branches: [main, qul-next, 'release/**', 'sprint/**', 'stack/**']
+    # Everything the steps below read. A pull request that touches none of it cannot change their result.
+    paths:
+      - 'app/frontend/**'
+      - 'app/javascript/**'
+      - 'spec/browser/**'
+      - 'cli/**'
+      - 'config/vite.json'
+      - '*.config.*'
+      - '.prettier*'
+      - '.gitignore' # Prettier skips what it lists
+      - '.node-version'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/workflows/frontend.yml'
 
 permissions:
   contents: read

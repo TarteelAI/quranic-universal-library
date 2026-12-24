@@ -351,7 +351,9 @@ storage URL, so a download link is a plain `<a>`, never an Inertia visit.
   without a version column or exporter change (`DECISIONS.md`).
 - **Rate limits.** `Catalog::DownloadsController`, `/cli/authorize` and `/api/cli/token` use Rails
   `rate_limit` backed by `RateLimits::STORE` (`Rails.cache`/Memcached in production, `MemoryStore`
-  in dev/test where `Rails.cache` is `null_store`).
+  in dev/test where `Rails.cache` is `null_store`). Downloads are limited per user when signed in
+  (session or token), else per address (`QUL_DOWNLOAD_RATE_LIMIT`, 60 a minute); the 429 carries
+  `Retry-After`, which the zip download waits out.
 
 ### Conventions for a new page (example: `/resources/:type`)
 

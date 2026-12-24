@@ -39,8 +39,10 @@ module Previews
     when 'quran-script' then Script
     when 'recitation' then Recitation
     when 'translation', 'tafsir', 'transliteration' then Text
+    # Records has no sample of a riwayah text or the numbering map yet, and answers its
+    # no-preview state for them.
     when 'surah-info', 'ayah-theme', 'ayah-topics', 'similar-ayah', 'mutashabihat', 'morphology',
-         'quran-metadata' then Records
+         'quran-metadata', 'riwayah-text', 'ayah-numbering' then Records
     end
   end
 

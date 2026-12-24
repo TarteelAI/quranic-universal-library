@@ -44,7 +44,7 @@ RSpec.describe Catalog::ResourceCardResource do
       'recitation' => 'recitation', 'mushaf-layout' => 'layout', 'quran-script' => 'script', 'font' => 'font',
       'translation' => 'text', 'transliteration' => 'text', 'tafsir' => 'text', 'surah-info' => nil,
       'morphology' => nil, 'mutashabihat' => nil, 'similar-ayah' => nil, 'ayah-topics' => nil,
-      'ayah-theme' => nil, 'quran-metadata' => nil,
+      'ayah-theme' => nil, 'quran-metadata' => nil, 'riwayah-text' => nil, 'ayah-numbering' => nil,
     )
   end
 end

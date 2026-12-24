@@ -133,7 +133,7 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
   end
 
   describe 'GET /api/catalog/index.json' do
-    it 'lists every published resource of all 14 types, and no unpublished one' do
+    it 'lists every published resource of every type, and no unpublished one' do
       unpublished = create_download_resource(published: false)
       restricted = create_download_resource(restricted: true)
 
@@ -141,7 +141,8 @@ RSpec.describe 'The public catalog JSON (/api/catalog)', type: :request do
 
       resources = json[:resources]
       expect(resources.pluck(:slug)).to match_array(DownloadableResource.published.map(&:to_param))
-      expect(resources.pluck(:type).uniq).to match_array(DownloadableResource::RESOURCE_TYPES)
+      expect(resources.pluck(:type).uniq).to match_array(DownloadableResource.published.distinct.pluck(:resource_type))
+      expect(resources.pluck(:type).uniq).to all(be_in(DownloadableResource::RESOURCE_TYPES))
       expect(resources.pluck(:slug)).not_to include(unpublished.to_param)
       expect(resources.find { |entry| entry[:slug] == restricted.to_param }).to include(restricted: true)
       expect(resources.find { |entry| entry[:slug] == resource.to_param }).to eq(

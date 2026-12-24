@@ -114,7 +114,7 @@ module Account
 
     def person
       Person.new(
-        name: [user.first_name, user.last_name].compact_blank.join(' ').presence || user.name,
+        name: user.full_name,
         initials: user.initials, email: user.email, member_since: user.created_at.strftime('%B %Y'),
         about: about_html,
       )

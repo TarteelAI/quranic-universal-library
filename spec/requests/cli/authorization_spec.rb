@@ -83,10 +83,11 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
     api(:get, '/api/cli/me', token)
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body).to include(
-      'user' => { 'name' => 'Spec', 'email' => user.email },
+      'user' => { 'name' => 'Spec Account' },
       'token' => include('name' => 'qul on spec', 'prefix' => token[0, 12], 'scopes' => ['read']),
       'download_mode' => 'sign_in',
     )
+    expect(response.body).not_to include(user.email)
 
     api(:delete, '/api/cli/token', token)
     expect(response).to have_http_status(:no_content)

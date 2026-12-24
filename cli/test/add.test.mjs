@@ -126,7 +126,7 @@ test('add uses the token in sign_in mode and strips it on the cross-origin stora
   same.sameOrigin = true
   const { catalog, qul, lock } = await project(t, {
     downloadMode: 'sign_in',
-    users: { qul_valid: { name: 'A', email: 'a@example.com' } },
+    users: { qul_valid: { name: 'A' } },
     resources: [
       { slug: 'a', type: 'tafsir', files: [file('aaa')] },
       { slug: 'b', type: 'tafsir', files: [same] },

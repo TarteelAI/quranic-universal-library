@@ -37,6 +37,9 @@ config/master.key
 config/credentials/*.key
 *.pem
 
+# the qul CLI (a separate Node package, not part of the Rails app)
+cli
+
 # planning files
 .agents
 sprints

@@ -1,4 +1,4 @@
-import { useForm, usePage } from '@inertiajs/react'
+import { router, useForm, usePage } from '@inertiajs/react'
 import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import * as React from 'react'
 
@@ -18,8 +18,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/overlays'
-import { accountProfiles, profile } from '@/routes'
-import type { AccountProfilesEdit } from '@/types/serializers'
+import { accountCliToken, accountProfiles, profile } from '@/routes'
+import type { AccountCliToken, AccountProfilesEdit } from '@/types/serializers'
 
 /** A labelled field with its hint and its errors, which the control names as its description. */
 function Field({
@@ -240,6 +240,102 @@ function SignInForm({ email, emailStatus, unconfirmedEmail }: AccountProfilesEdi
   )
 }
 
+/** One active token: what the user knows it by, its dates and a two-step Revoke action. */
+function CliTokenRow({ token }: { token: AccountCliToken }) {
+  const [state, setState] = React.useState<'idle' | 'confirming' | 'revoking'>('idle')
+  const revoke = () =>
+    router.delete(accountCliToken(token.id).url, {
+      preserveScroll: true,
+      onStart: () => setState('revoking'),
+      onFinish: () => setState('idle'),
+    })
+  const details = [
+    { label: 'Created', value: token.createdOn },
+    { label: 'Last used', value: token.lastUsedOn ?? 'Never' },
+    { label: 'Expires', value: token.expiresOn },
+  ]
+
+  return (
+    <li className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <span className="max-w-full font-medium break-words">{token.name}</span>
+          <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+            {token.prefix}…
+          </code>
+        </div>
+        {state !== 'idle' ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={revoke}
+              disabled={state === 'revoking'}
+              aria-label={`Confirm revoke ${token.name}`}
+            >
+              Confirm revoke
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setState('idle')} disabled={state === 'revoking'}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setState('confirming')}
+            aria-label={`Revoke ${token.name}`}
+          >
+            Revoke
+          </Button>
+        )}
+      </div>
+      <dl className="flex flex-col gap-1.5 text-sm sm:flex-row sm:gap-12">
+        {details.map(({ label, value }) => (
+          <div key={label} className="flex gap-3 sm:flex-col sm:gap-0.5">
+            <dt className="w-20 text-muted-foreground sm:w-auto">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  )
+}
+
+// The qul CLI's tokens (`qul auth login`): each one signs a CLI in until it expires or is revoked.
+function CliTokens({ tokens }: { tokens: AccountCliToken[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>CLI tokens</CardTitle>
+        <CardDescription>
+          Used by the{' '}
+          <a
+            href="https://www.npmjs.com/package/@tarteel-ai/qul"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            QUL CLI
+          </a>{' '}
+          to access QUL resources from your terminal.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {tokens.length > 0 ? (
+          <ul aria-label="Active CLI tokens" className="flex flex-col divide-y">
+            {tokens.map((token) => (
+              <CliTokenRow key={token.id} token={token} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No active CLI tokens.</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 // DELETE /profile removes the account once the email typed here matches it. The server checks
 // the email again; on success it signs the user out and leaves with a full visit to the home page.
 function DeleteAccount({ email }: AccountProfilesEdit) {
@@ -311,9 +407,9 @@ function DeleteAccount({ email }: AccountProfilesEdit) {
   )
 }
 
-// /profile/edit: the account settings, as two forms that save on their own. The profile form
-// changes the name and the "about me" text; the other changes what the user signs in with. Below
-// them, a user who is not staff can delete the account.
+// /profile/edit: the account settings, as two forms that save on their own, the CLI tokens, and
+// (for non-staff users) account deletion. The profile form changes the name and the "about me"
+// text; the other changes what the user signs in with.
 export default function SettingsPage(props: AccountProfilesEdit) {
   const { nav } = usePage().props
 
@@ -328,6 +424,7 @@ export default function SettingsPage(props: AccountProfilesEdit) {
         <div className="mt-8 flex flex-col gap-6">
           <ProfileForm {...props} />
           <SignInForm {...props} />
+          <CliTokens tokens={props.cliTokens} />
           {props.canDelete && <DeleteAccount {...props} />}
         </div>
       </Container>

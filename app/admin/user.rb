@@ -19,17 +19,15 @@ ActiveAdmin.register User do
         first_name_cont: term,
         last_name_cont: term,
         email_cont: term,
-        m: 'or'
+        m: 'or',
       ).result
-    end
+    end,
   )
 
   permit_params do
-    permitted = %i[email first_name last_name password]
+    permitted = [:email, :first_name, :last_name, :password]
 
-    if current_user.super_admin?
-      permitted += %i[approved confirmed_at locked_at role]
-    end
+    permitted += [:approved, :confirmed_at, :locked_at, :role] if current_user.super_admin?
 
     permitted
   end
@@ -47,6 +45,13 @@ ActiveAdmin.register User do
   member_action :impersonate, method: 'put' do
     authorize! :impersonate, User
     warden.set_user(resource, { scope: :user, run_callbacks: false })
+  end
+
+  member_action :revoke_cli_token, method: :put do
+    authorize! :manage, CliToken
+    revoked = CliToken.where(user: resource).find(params[:token_id]).revoke!
+
+    redirect_to [:cms, resource], notice: revoked ? 'Revoked the CLI token' : 'That CLI token was not active'
   end
 
   index do
@@ -82,6 +87,22 @@ ActiveAdmin.register User do
         row :role
       end
     end
+
+    if can?(:manage, CliToken)
+      panel 'CLI tokens' do
+        table_for CliToken.where(user: resource).order(created_at: :desc), id: 'cli_tokens' do
+          column('Status') { |token| status_tag token.status, class: token.status == 'active' ? 'yes' : 'no' }
+          column :created_at
+          column('Last used at') { |token| token.last_used_at ? l(token.last_used_at, format: :long) : 'Never' }
+          column '' do |token|
+            if token.status == 'active'
+              link_to 'Revoke', revoke_cli_token_cms_user_path(resource, token_id: token.id),
+                      method: :put, data: { confirm: 'Revoke this CLI token?' }
+            end
+          end
+        end
+      end
+    end
   end
 
   form data: { turbo: false } do |f|
@@ -97,14 +118,14 @@ ActiveAdmin.register User do
       if f.object.new_record? || editing_self || current_user.super_admin?
         f.input :password, required: f.object.new_record?, input_html: {
           data: {
-            controller: 'toggle-password'
-          }
+            controller: 'toggle-password',
+          },
         }
       end
 
       if editing_self
         f.input :current_password, as: :password, required: false,
-                hint: 'Required to change your email or password'
+                                   hint: 'Required to change your email or password'
       end
 
       if current_user.super_admin?

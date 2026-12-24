@@ -77,6 +77,10 @@ class User < ApplicationRecord
     short_name.to_s.humanize
   end
 
+  def full_name
+    [first_name, last_name].compact_blank.join(' ')
+  end
+
   def humanize_name
     "#{name}(#{email})"
   end

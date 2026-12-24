@@ -16,5 +16,6 @@ describe('start/SetupPage on the server', () => {
 
     expect(body).toContain('Where will it run?')
     expect(body).toContain('Step 2 of 5')
+    expect(body).toContain('Use with an AI agent')
   })
 })

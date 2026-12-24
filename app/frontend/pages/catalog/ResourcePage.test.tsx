@@ -80,10 +80,29 @@ describe('catalog/ResourcePage', () => {
     expect(screen.getByText('View only')).toBeDefined()
   })
 
-  it('says so when the resource has no files', () => {
+  it('offers a coding agent the skill prompt and the qul add command for the resource', () => {
+    renderPage(ResourcePage, { props, url })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).getByRole('link', { name: '/skill/SKILL.md' }).getAttribute('href')).toBe('/skill/SKILL.md')
+    expect(within(agent).getByText('qul add tafsir-ibn-kathir')).toBeDefined()
+  })
+
+  it('points no agent or CLI at a restricted resource', () => {
+    renderPage(ResourcePage, {
+      props: { ...props, canDownload: true, restriction: 'Ask the publisher first.' },
+      url,
+    })
+
+    expect(screen.queryByRole('region', { name: 'Use with an AI agent' })).toBeNull()
+    expect(screen.queryByText(/qul add/)).toBeNull()
+  })
+
+  it('says so when the resource has no files, and points no agent or CLI at it', () => {
     renderPage(ResourcePage, { props: { ...props, files: [] }, url })
 
     expect(screen.getByText('This resource has no files to download yet.')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Use with an AI agent' })).toBeNull()
   })
 
   it('lists what it works with, requires first', () => {

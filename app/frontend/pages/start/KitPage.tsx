@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react'
 import { ArrowRightIcon } from 'lucide-react'
 
 import { Container, SiteShell } from '@/components/layout'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { AddToBundle } from '@/components/qul/bundle'
 import { CopyButton } from '@/components/qul/copy-button'
 import { QulIcon } from '@/components/qul/icons'
@@ -34,7 +35,9 @@ export default function KitPage({
   catalogPages,
   downloadMode,
 }: StartKitsShow) {
-  const { url, props } = usePage()
+  // React keeps a `key` prop for itself, so the kit's key is read from the page props.
+  const { url, props } = usePage<StartKitsShow>()
+  const kitKey = props.key
   const ids = items.map((item) => item.resource.id)
   const signInHref =
     downloadMode === 'sign_in' && !props.auth.user ? newUserSession({ query: { user_return_to: url } }).url : null
@@ -109,6 +112,10 @@ export default function KitPage({
           ))}
         </ol>
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
+          <AgentPrompt
+            task={`add the QUL starter kit ${title} (${kitKey}) to this project.`}
+            command={`qul add --kit ${kitKey}`}
+          />
           <div className="flex flex-col items-start gap-3 rounded-xl bg-card p-4 text-sm shadow-xs">
             <p className="font-medium">Not quite your app?</p>
             <p className="text-muted-foreground">

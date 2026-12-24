@@ -12,6 +12,29 @@ Rails.application.routes.draw do
     root to: 'site/home#show', as: :home_page
   end
   root to: 'landing#home'
+  # Agent-readable answers whatever QUL_PAGE_GROUPS says, above the pages and old routes for the same
+  # paths: the raw Markdown of a docs page at /docs/:key.md, and at /docs/:key for a request that asks
+  # for text/markdown and not for a page (Content::DocsMarkdown).
+  get '/docs/:key.md', to: 'content/docs_markdown#show', format: false
+  constraints(Content::DocsMarkdown) do
+    get '/docs/:key', to: 'content/docs_markdown#show', format: false
+  end
+  # The qul CLI's sign-in, whatever QUL_PAGE_GROUPS says: the consent page that gives the CLI a one-time
+  # code (Cli::AuthorizationsController) and the JSON token endpoints (Api::Cli::TokensController).
+  get '/cli/authorize', to: 'cli/authorizations#new', format: false, as: :cli_authorize
+  post '/cli/authorize', to: 'cli/authorizations#create', format: false
+  post '/api/cli/token', to: 'api/cli/tokens#create', format: false
+  delete '/api/cli/token', to: 'api/cli/tokens#destroy', format: false
+  get '/api/cli/me', to: 'api/cli/tokens#show', format: false
+  # The public catalog JSON for agents and the qul CLI, whatever QUL_PAGE_GROUPS says (Api::CatalogController).
+  get '/api/catalog/index.json', to: 'api/catalog#index', format: false
+  get '/api/catalog/resources/:type/:slug.json', to: 'api/catalog#resource', format: false
+  get '/api/catalog/kits.json', to: 'api/catalog#kits', format: false
+  get '/api/catalog/setup.json', to: 'api/catalog#setup', format: false
+  get '/api/catalog/manifest.json', to: 'api/catalog#manifest', format: false
+  # Discovery for coding agents, whatever QUL_PAGE_GROUPS says (Content::AgentController).
+  get '/llms.txt', to: 'content/agent#llms_txt', format: false
+  get '/skill/SKILL.md', to: 'content/agent#skill', format: false
   # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
   # page group is on, above the old routes below, and the docs search index (JSON) the new pages
   # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages
@@ -110,12 +133,13 @@ Rails.application.routes.draw do
   }
 
   # The new profile and account settings pages while the `account` page group is on, above the old
-  # routes for the same paths.
+  # routes for the same paths, and the settings page's revoke of a qul CLI token.
   constraints(PageGroups.constraint(:account)) do
     get '/profile', to: 'account/profiles#show', as: :account_profile, format: false
     get '/profile/edit', to: 'account/profiles#edit', as: :account_settings, format: false
     patch '/profile', to: 'account/profiles#update', format: false
     delete '/profile', to: 'account/profiles#destroy', format: false
+    delete '/profile/cli_tokens/:id', to: 'account/cli_tokens#destroy', as: :account_cli_token, format: false
   end
   resource :profile, only: [:show, :edit, :update, :destroy]
 

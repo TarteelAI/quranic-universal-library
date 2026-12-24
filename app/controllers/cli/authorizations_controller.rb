@@ -26,9 +26,13 @@ module Cli
 
     private
 
-    # Sign-in is an old page, so an Inertia request leaves the app with a full visit.
+    # Sign-in is an old page, so an Inertia request leaves the app with a full visit. The way back is
+    # kept in the session, not in the sign-in URL: it names the user's computer.
     def require_sign_in
-      inertia_location new_user_session_path(user_return_to: request.fullpath) unless user_signed_in?
+      return if user_signed_in?
+
+      store_location_for(:user, request.fullpath)
+      inertia_location new_user_session_path
     end
 
     def authorization

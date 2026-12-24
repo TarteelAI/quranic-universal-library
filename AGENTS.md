@@ -52,11 +52,11 @@ node --test cli/test/*.test.mjs              # qul CLI (cli/): Node built-ins on
 What CI runs and what stays local:
 
 - `.github/workflows/frontend.yml` runs on pushes to `main`, `qul-next`, `sprint/**` and
-  `stack/**`, and on pull requests based on those and `release/**`. It needs no database, `.env`
-  or secret: the qul CLI tests, install (`--frozen-lockfile --ignore-scripts`), `yarn typecheck`
-  (which also compiles the committed generated types and routes), `yarn lint:frontend`,
-  `yarn format:frontend`, `yarn test:frontend` (in three shards), `vite build` and
-  `vite build --ssr`.
+  `stack/**`, and on pull requests based on those and `release/**` that touch a file it reads (its
+  `paths` list). It needs no database, `.env` or secret: the qul CLI tests, install
+  (`--frozen-lockfile --ignore-scripts`), `yarn typecheck` (which also compiles the committed
+  generated types and routes), `yarn lint:frontend`, `yarn format:frontend`, `yarn test:frontend`
+  (in three shards), `vite build` and `vite build --ssr`.
 - `.github/workflows/tests.yml` runs the standalone `test/` suite on every pull request.
 - Local only, because they need the snapshot: `bin/rails typelizer:check` (some serializers
   read column types from the database), RSpec and `yarn test:browser`. Run `bin/gate` before

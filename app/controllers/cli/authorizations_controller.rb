@@ -4,6 +4,7 @@ module Cli
   # /cli/authorize consent page for `qul auth login` (loopback callback or manual mode).
   # Signs out-of-session visitors in first, validates PKCE/callback params, and issues or denies a code.
   class AuthorizationsController < InertiaController
+    before_action :no_store
     before_action :require_sign_in
 
     rate_limit to: 10, within: 1.minute, only: :create, store: RateLimits::STORE,

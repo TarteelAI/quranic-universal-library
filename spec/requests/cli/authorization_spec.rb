@@ -140,6 +140,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
       allow_cli(manual_path, headers: inertia_headers)
       expect(response).to have_http_status(:ok)
       expect(inertia).to render_component('cli/AuthorizePage')
+      expect(response.headers['Cache-Control']).to include('no-store')
       code = inertia.props[:code]
       expect(code).to match(/\A[A-Za-z0-9_-]{43}\z/)
 

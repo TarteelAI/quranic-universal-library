@@ -370,11 +370,32 @@ RSpec.describe 'File downloads', type: :request do
         get slug_path, headers: { 'Accept' => 'text/html' }
         expect(response).to have_http_status(:too_many_requests)
         expect(response.media_type).to eq('text/plain')
+        expect(response.headers['Retry-After']).to eq('60')
 
         get slug_path, headers: { 'X-QUL-Client' => 'qul' }
         expect(response).to have_http_status(:too_many_requests)
         expect(response.parsed_body).to include('error' => 'slow_down')
         expect(file.reload.total_download_count).to eq(0)
+      end
+
+      it 'limits a signed-in user on their own, by session or token, and unknown tokens by address' do
+        user = create_account
+        token = cli_token(user)
+        Catalog::DownloadsController::RATE_LIMIT.times { head slug_path, headers: bearer(token) }
+        head slug_path, headers: bearer(token)
+        expect(response).to have_http_status(:too_many_requests)
+
+        head slug_path
+        expect(response).to have_http_status(:found)
+        head slug_path, headers: bearer(cli_token)
+        expect(response).to have_http_status(:found)
+
+        Catalog::DownloadsController::RATE_LIMIT.times { head slug_path, headers: bearer('qul_unknown') }
+        expect(response).to have_http_status(:too_many_requests)
+
+        sign_in user
+        head slug_path
+        expect(response).to have_http_status(:too_many_requests)
       end
     end
   end

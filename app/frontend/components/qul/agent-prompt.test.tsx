@@ -16,7 +16,7 @@ describe('AgentPrompt', () => {
 
     const region = screen.getByRole('region', { name: 'Use with an AI agent' })
     expect(within(region).getByRole('link', { name: '/skill/SKILL.md' }).getAttribute('href')).toBe('/skill/SKILL.md')
-    expect(within(region).getByRole('link', { name: 'Get the qul CLI' }).getAttribute('href')).toBe(
+    expect(within(region).getByRole('link', { name: 'Get the QUL CLI' }).getAttribute('href')).toBe(
       '/docs/api#the-qul-cli',
     )
 

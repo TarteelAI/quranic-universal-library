@@ -4,12 +4,11 @@ module Catalog
   # File downloads on the slug URL (/resources/:type/:slug/download/:file_id) and legacy token URL
   # (/resources/:type/:token/download). Redirects to storage with X-QUL-File-* headers; GET counts
   # the download, HEAD does not. CLI requests (Bearer token, X-QUL-Client, or Accept: application/json)
-  # receive JSON for 401/403/429; anonymous and Bearer requests skip session write-back and XSRF.
+  # receive JSON for 401/429; anonymous and Bearer requests skip session write-back and XSRF.
   class DownloadsController < ApplicationController
     include ActiveStorage::SetCurrent
 
     RATE_LIMIT = Integer(ENV['QUL_DOWNLOAD_RATE_LIMIT'].presence || '60', 10)
-    raise ArgumentError, "QUL_DOWNLOAD_RATE_LIMIT must be positive, not #{RATE_LIMIT}" unless RATE_LIMIT.positive?
 
     # Case-insensitive scheme (RFC 9110); bare `Bearer` is still a Bearer request (401).
     BEARER = /\ABearer(?:\s|\z)/i
@@ -27,7 +26,7 @@ module Catalog
 
     def show
       resource = DownloadableResource.where(resource_type: params[:type]).find_by_slug_or_id!(params[:slug])
-      send_download resource.downloadable_files.find(params.expect(:file_id))
+      send_download resource.downloadable_files.find(params.expect(:file_id)), resource: resource
     end
 
     def token
@@ -36,16 +35,17 @@ module Catalog
 
     private
 
-    def send_download(file)
-      resource = file.downloadable_resource
-      raise ActiveRecord::RecordNotFound unless file.published? && resource.published? && file.file.attached?
-      unless ResourcePage.download_allowed?(resource, current_user)
-        return refuse(:forbidden, 'restricted', 'This resource is not available for download.')
-      end
-
+    def send_download(file, resource: nil)
+      resource ||= file.downloadable_resource
       return require_sign_in(resource, file) unless current_user || DownloadMode.public?
+      raise ActiveRecord::RecordNotFound unless downloadable?(resource, file)
 
       redirect_to_file file
+    end
+
+    def downloadable?(resource, file)
+      file.published? && resource.published? && file.file.attached? &&
+        ResourcePage.download_allowed?(resource, bearer_token? ? nil : current_user)
     end
 
     # A Bearer request is the token's user, never the session's.

@@ -27,15 +27,6 @@ jobs:
       - name: Run tests
         run: ruby -Itest -e 'Dir["test/**/*_test.rb"].sort.each { |f| require File.expand_path(f) }'
 
-  issue-triage:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-
+      # Node built-ins only, so the runner's own Node is enough.
       - name: Run issue triage tests
         run: node --test .github/scripts/issue-triage.test.js

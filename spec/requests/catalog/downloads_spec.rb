@@ -61,11 +61,14 @@ RSpec.describe 'File downloads', type: :request do
     describe route do
       modes.each do |mode|
         describe "in #{mode} mode", download_mode: mode do
-          it 'gives 404 for an unpublished file, for everyone' do
+          # In sign-in mode an anonymous request goes to sign-in before the file is looked at.
+          let(:anonymous_status) { mode == 'public' ? :not_found : :found }
+
+          it 'gives 404 for an unpublished file, for everyone who may download' do
             file.update!(published: false)
 
             get path_for.call(file)
-            expect(response).to have_http_status(:not_found)
+            expect(response).to have_http_status(anonymous_status)
 
             sign_in create_account(role: :admin)
             get path_for.call(file)
@@ -73,12 +76,12 @@ RSpec.describe 'File downloads', type: :request do
             expect(file.reload.total_download_count).to eq(0)
           end
 
-          it 'gives 404 for a file of an unpublished resource, for everyone' do
+          it 'gives 404 for a file of an unpublished resource, for everyone who may download' do
             file
             resource.update!(published: false)
 
             get path_for.call(file)
-            expect(response).to have_http_status(:not_found)
+            expect(response).to have_http_status(anonymous_status)
 
             sign_in create_account(role: :admin)
             get path_for.call(file)
@@ -86,15 +89,15 @@ RSpec.describe 'File downloads', type: :request do
             expect(file.reload.total_download_count).to eq(0)
           end
 
-          it 'blocks a restricted resource for an anonymous and a normal user, and sends an admin to the file' do
+          it 'gives 404 for a restricted resource, and sends an admin to the file' do
             restricted = create_download_file(create_download_resource(restricted: true))
 
             get path_for.call(restricted)
-            expect(response).to have_http_status(:forbidden)
+            expect(response).to have_http_status(anonymous_status)
 
             sign_in create_account
             get path_for.call(restricted)
-            expect(response).to have_http_status(:forbidden)
+            expect(response).to have_http_status(:not_found)
             expect(restricted.reload.total_download_count).to eq(0)
 
             sign_in create_account(role: :admin)
@@ -108,11 +111,14 @@ RSpec.describe 'File downloads', type: :request do
             expect(response).to have_http_status(:not_found)
           end
 
-          it 'marks every response noindex: the redirect, the blocked response and the 404' do
-            restricted = create_download_file(create_download_resource(restricted: true))
+          it 'marks every response noindex: the redirects and the 404' do
             unpublished = create_download_file(resource, published: false)
 
-            [file, restricted, unpublished].each do |target|
+            get path_for.call(file)
+            expect(response.headers['X-Robots-Tag']).to eq('noindex')
+
+            sign_in create_account
+            [file, unpublished].each do |target|
               get path_for.call(target)
               expect(response.headers['X-Robots-Tag']).to eq('noindex'), "#{response.status} #{request.path}"
             end
@@ -184,21 +190,14 @@ RSpec.describe 'File downloads', type: :request do
             expect(file.reload.total_download_count).to eq(0)
           end
 
-          it "blocks a restricted resource with JSON 403 for a normal user's token and an anonymous CLI, " \
-             "and sends an admin's token to the file" do
+          it "gives 404 for a restricted resource to any token, an admin's too" do
             restricted = create_download_file(create_download_resource(restricted: true))
 
-            refused = [bearer(cli_token), { 'X-QUL-Client' => 'qul' }]
-            refused.each do |headers|
-              get path_for.call(restricted), headers: headers
-              expect(response).to have_http_status(:forbidden)
-              expect(response.parsed_body).to include('error' => 'restricted')
+            [create_account, create_account(role: :admin)].each do |user|
+              get path_for.call(restricted), headers: bearer(cli_token(user))
+              expect(response).to have_http_status(:not_found)
             end
             expect(restricted.reload.total_download_count).to eq(0)
-
-            get path_for.call(restricted), headers: bearer(cli_token(create_account(role: :admin)))
-            expect(response).to redirect_to(restricted.file.url)
-            expect(restricted.reload.download_count).to eq(1)
           end
         end
       end

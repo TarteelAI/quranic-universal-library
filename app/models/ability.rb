@@ -8,6 +8,7 @@ class Ability
 
     can :read, :all
     can :read, ActiveAdmin::Page, name: 'Dashboard'
+
     cannot :read, User
     cannot :impersonate, User
     cannot :read, DownloadableResource

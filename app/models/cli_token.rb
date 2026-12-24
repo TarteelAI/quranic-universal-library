@@ -45,6 +45,14 @@ class CliToken < ApplicationRecord
     SCOPES
   end
 
+  def status
+    if revoked_at
+      'revoked'
+    else
+      expires_at.future? ? 'active' : 'expired'
+    end
+  end
+
   # Revokes the token if it is still active; true when this call revoked it. One conditional UPDATE, so
   # of two concurrent revokes only one wins, and an expired token is left as it is.
   def revoke!
@@ -54,7 +62,6 @@ class CliToken < ApplicationRecord
     revoked
   end
 
-  # Saves when the token was last used, at most once per LAST_USED_THROTTLE.
   def record_use
     update_column(:last_used_at, Time.current) if last_used_at.nil? || last_used_at < LAST_USED_THROTTLE.ago
   end

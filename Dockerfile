@@ -69,17 +69,28 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends curl build-essential autoconf automake ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
+# pg_dump. Cached like the packages above: a new 16.x arrives only when an earlier layer changes.
+RUN apt-get update && apt-get install -y --no-install-recommends wget \
+    && wget --quiet -O /etc/apt/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && rm -rf /var/lib/apt/lists/*
+
 # setup gems
 WORKDIR /tmp
 ADD Gemfile Gemfile
 ADD Gemfile.lock Gemfile.lock
 RUN bundle install && rm -rf "$(gem env gemdir)"/cache/*.gem
 
+# JS dependencies, before the code: only a package.json or yarn.lock change reinstalls them
+WORKDIR /home/app/qul
+COPY package.json yarn.lock ./
+RUN yarn install --frozen-lockfile && yarn cache clean
+
 # setup the app
-RUN mkdir /home/app/qul
 ADD . /home/app/qul/
 
-WORKDIR /home/app/qul
 RUN mkdir -p tmp
 RUN mkdir -p log && touch log/production.log
 RUN chown -R app log
@@ -88,20 +99,9 @@ RUN chown app Gemfile
 RUN chown app Gemfile.lock
 RUN mkdir -p /var/log/nginx/qul.tarteel.ai
 
-# install JS deps inside the image
-RUN yarn install --frozen-lockfile && yarn cache clean
-
 # precompile assets
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
-
-# pg_dump
-RUN apt-get update && apt-get install -y --no-install-recommends wget \
-    && wget --quiet -O /etc/apt/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-    && echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-16 \
-    && rm -rf /var/lib/apt/lists/*
 
 # Build-only and unused tools; the app runs without them.
 RUN apt-get remove -y python3-setuptools && \

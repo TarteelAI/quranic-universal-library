@@ -54,7 +54,9 @@ class CliAuthorizationCode < ApplicationRecord
     client_name || 'QUL CLI'
   end
 
+  # Clears the user's expired codes first, so they do not pile up.
   def issue!
+    self.class.where(user:, expires_at: ..Time.current).delete_all
     code = SecureRandom.urlsafe_base64(32)
     assign_attributes(code_digest: CliToken.digest(code), expires_at: TTL.from_now)
     save!

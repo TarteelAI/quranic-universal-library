@@ -129,25 +129,11 @@ RSpec.describe CliToken do
     end
   end
 
-  describe 'a password change' do
-    let!(:token) { described_class.issue!(user:, name: 'qul').last }
+  it 'keeps working after a password change' do
+    token = described_class.issue!(user:, name: 'qul').last
 
-    it "revokes the user's tokens and unused codes, and no one else's" do
-      other = described_class.issue!(user: create_account, name: 'qul').last
-      code = CliAuthorizationCode.new(user:, code_challenge: 'a' * 43, code_challenge_method: 'S256')
-      code.issue!
+    user.reset_password('another-password', 'another-password')
 
-      user.reset_password('another-password', 'another-password')
-
-      expect(described_class.authenticate(token)).to be_nil
-      expect(code.reload.consumed_at).to be_present
-      expect(described_class.authenticate(other)).to be_present
-    end
-
-    it 'is the only account change that revokes them' do
-      user.update!(first_name: 'Renamed')
-
-      expect(described_class.authenticate(token)).to be_present
-    end
+    expect(described_class.authenticate(token)).to be_present
   end
 end

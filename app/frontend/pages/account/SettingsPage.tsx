@@ -293,10 +293,6 @@ function CliTokens({ tokens }: { tokens: AccountCliToken[] }) {
     <Card>
       <CardHeader>
         <CardTitle>CLI tokens</CardTitle>
-        <CardDescription>
-          Each <code className="font-mono text-xs">qul auth login</code> adds a token that can download data. Revoke one
-          to sign that CLI out.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         {tokens.length > 0 ? (

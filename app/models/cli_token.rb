@@ -2,7 +2,7 @@
 
 # Personal access token for the qul CLI (`Authorization: Bearer <token>`). Stores only the SHA-256
 # digest and non-secret prefix; active until revoked or expired, capped at ACTIVE_LIMIT per user. Works
-# only while the user could sign in, and a password change revokes it (User#revoke_cli_access).
+# only while the account is active. It is separate from the web password: changing that keeps it.
 class CliToken < ApplicationRecord
   PREFIX = 'qul_'
   SCOPES = ['read'].freeze
@@ -39,12 +39,6 @@ class CliToken < ApplicationRecord
     where(user:).and(where(revoked_at: ...limit).or(where(expires_at: ...limit))).delete_all
   end
   private_class_method :delete_old
-
-  # Revokes the user's active tokens and returns how many there were.
-  def self.revoke_user_tokens!(user)
-    now = Time.current
-    active.where(user:).update_all(revoked_at: now, updated_at: now)
-  end
 
   def self.digest(token)
     OpenSSL::Digest::SHA256.hexdigest(token)

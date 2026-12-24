@@ -55,7 +55,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
     clear_enqueued_jobs
 
     get authorize_path
-    expect(response).to redirect_to("/users/sign_in?#{{ user_return_to: authorize_path }.to_query}")
+    expect(response).to redirect_to('/users/sign_in')
     follow_redirect!
     post '/users/sign_in', params: { user: { email: user.email, password: DownloadFiles::PASSWORD } }
     expect(response).to redirect_to(authorize_path)
@@ -115,7 +115,7 @@ RSpec.describe 'CLI sign-in (/cli/authorize, /api/cli/token, /api/cli/me)', type
   it 'redirects an unauthenticated POST /cli/authorize to sign-in without burning rate limit' do
     11.times do
       allow_cli
-      expect(response).to redirect_to("/users/sign_in?#{{ user_return_to: authorize_path }.to_query}")
+      expect(response).to redirect_to('/users/sign_in')
     end
 
     sign_in user

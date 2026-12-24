@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs the riwayah specs (the spec files that require qiraat_helper) on the qiraat test
+# database: the schema of db/quran_structure.sql with the fixture slice of spec/fixtures/qiraat.
+# The CMS database is the test clone (bin/snapshot-clones), as for every other spec.
+#
+#   bin/qiraat-spec                  every riwayah spec
+#   bin/qiraat-spec spec/qiraat      some of them (any rspec arguments)
+#   bin/qiraat-spec --prepare [...]  (re)create the qiraat test database first
+#
+# QUL_QIRAAT_TEST_DB_NAME names that database (default qul_quran_qiraat_test). It lives on the
+# server of the test clones (QUL_QURAN_CONTENT_TEST_DB_* in .env.test.local).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ "${1:-}" = "--prepare" ]; then
+  shift
+  bundle exec rake qiraat:test_db:prepare
+fi
+
+if [ $# -eq 0 ]; then
+  set -- $(git grep -l "^require 'qiraat_helper'" -- 'spec/*_spec.rb')
+fi
+
+QUL_QIRAAT_SPECS=1 exec bundle exec rspec "$@"

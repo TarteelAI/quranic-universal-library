@@ -9,6 +9,7 @@ class CliToken < ApplicationRecord
   ACTIVE_LIMIT = 20
   TTL = 1.year
   LAST_USED_THROTTLE = 5.minutes
+  KEEP_INACTIVE = 30.days
 
   belongs_to :user
 
@@ -20,6 +21,7 @@ class CliToken < ApplicationRecord
   def self.issue!(user:, name:)
     token = "#{PREFIX}#{SecureRandom.base58(40)}"
     record = user.with_lock do
+      delete_old(user)
       create!(user:, name:, token_digest: digest(token), token_prefix: token[0, PREFIX.length + 8],
               expires_at: TTL.from_now,)
     end
@@ -30,6 +32,13 @@ class CliToken < ApplicationRecord
     record = active.find_by(token_digest: digest(token))
     record.tap(&:record_use) if record&.user&.active_for_authentication?
   end
+
+  # Each new token clears the user's tokens that stopped working long ago, so no job has to.
+  def self.delete_old(user)
+    limit = KEEP_INACTIVE.ago
+    where(user:).and(where(revoked_at: ...limit).or(where(expires_at: ...limit))).delete_all
+  end
+  private_class_method :delete_old
 
   # Revokes the user's active tokens and returns how many there were.
   def self.revoke_user_tokens!(user)

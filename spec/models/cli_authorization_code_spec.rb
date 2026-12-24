@@ -102,6 +102,15 @@ RSpec.describe CliAuthorizationCode do
     end
   end
 
+  it "clears the user's expired codes when it issues one" do
+    expired = build_code
+    travel_to(10.minutes.ago) { expired.issue! }
+    live = build_code.tap(&:issue!)
+    issued = build_code.tap(&:issue!)
+
+    expect(described_class.where(user:)).to contain_exactly(live, issued)
+  end
+
   describe '.consume!' do
     let(:record) { build_code }
     let!(:code) { record.issue! }

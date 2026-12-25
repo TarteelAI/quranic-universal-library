@@ -5,7 +5,8 @@ name: Frontend
 # It only runs checks and deploys nothing: staging.yml and deploy.yml do that.
 on:
   push:
-    branches: [qul-next, 'sprint/**', 'stack/**']
+    # main fills the node_modules cache: pull requests can read main's, not each other's.
+    branches: [main, qul-next, 'sprint/**', 'stack/**']
   pull_request:
     branches: [main, qul-next, 'release/**', 'sprint/**', 'stack/**']
 
@@ -23,15 +24,29 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .node-version
-          cache: yarn
 
       # The qul CLI has no dependencies, so it runs before the install.
       - name: qul CLI tests
         run: node --test cli/test/*.test.mjs
 
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.node-version', 'package.json', 'yarn.lock') }}
+
       # Install scripts only download Cypress and Puppeteer browsers, which nothing here uses.
       - name: Install
+        if: steps.modules.outputs.cache-hit != 'true'
         run: yarn install --frozen-lockfile --ignore-scripts
+
+      # Pushes only: a copy saved by a pull request helps nobody else, and evicts the Docker
+      # layers of deploy.yml and staging.yml from the repo's 10 GB of cache.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && steps.modules.outputs.cache-hit != 'true'
+        with:
+          path: node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
 
       - name: TypeScript (also compiles the committed generated types and routes)
         run: yarn -s typecheck
@@ -42,11 +57,37 @@ jobs:
       - name: Prettier
         run: yarn -s format:frontend
 
-      - name: Vitest (component and SSR render tests)
-        run: yarn -s test:frontend
-
       - name: Vite client build
         run: yarn -s vite build
 
       - name: Vite SSR build
         run: yarn -s vite build --ssr
+
+  vitest:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+
+      # The frontend job saves this cache.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.node-version', 'package.json', 'yarn.lock') }}
+
+      - name: Install
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Vitest (component and SSR render tests)
+        run: yarn -s test:frontend --shard=${{ matrix.shard }}/3

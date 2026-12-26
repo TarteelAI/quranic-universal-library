@@ -141,6 +141,115 @@
     <%= link_to 'word-by-word Quran script', resource_path('quran-script') %>.
   </div>
 
+  <h2>SQLite format</h2>
+  <p>
+    The SQLite download holds the same data in two tables, with surah, ayah and word numbers as integers.
+  </p>
+
+  <h3><code>phrases</code></h3>
+  <p>One row for each shared phrase.</p>
+
+  <table>
+    <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Description</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td><code>id</code></td>
+      <td>INTEGER</td>
+      <td>Phrase id, the same as in the JSON files</td>
+    </tr>
+    <tr>
+      <td><code>source_surah</code></td>
+      <td>INTEGER</td>
+      <td>Surah of the ayah the phrase text is taken from</td>
+    </tr>
+    <tr>
+      <td><code>source_ayah</code></td>
+      <td>INTEGER</td>
+      <td>Ayah number the phrase text is taken from</td>
+    </tr>
+    <tr>
+      <td><code>source_word_from</code></td>
+      <td>INTEGER</td>
+      <td>First word of the phrase in the source ayah</td>
+    </tr>
+    <tr>
+      <td><code>source_word_to</code></td>
+      <td>INTEGER</td>
+      <td>Last word of the phrase in the source ayah</td>
+    </tr>
+    <tr>
+      <td><code>surahs_count</code></td>
+      <td>INTEGER</td>
+      <td>How many surahs the phrase appears in</td>
+    </tr>
+    <tr>
+      <td><code>ayahs_count</code></td>
+      <td>INTEGER</td>
+      <td>How many ayahs it appears in</td>
+    </tr>
+    <tr>
+      <td><code>occurrences</code></td>
+      <td>INTEGER</td>
+      <td>How many times it appears in total</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <h3><code>phrase_verses</code></h3>
+  <p>One row for each place a phrase appears. An ayah that contains the phrase twice has two rows.</p>
+
+  <table>
+    <thead>
+    <tr>
+      <th>Column</th>
+      <th>Type</th>
+      <th>Description</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td><code>phrase_id</code></td>
+      <td>INTEGER</td>
+      <td>The phrase, <code>phrases.id</code></td>
+    </tr>
+    <tr>
+      <td><code>surah</code></td>
+      <td>INTEGER</td>
+      <td>Surah number</td>
+    </tr>
+    <tr>
+      <td><code>ayah</code></td>
+      <td>INTEGER</td>
+      <td>Ayah number</td>
+    </tr>
+    <tr>
+      <td><code>word_from</code></td>
+      <td>INTEGER</td>
+      <td>First word of the phrase in this ayah</td>
+    </tr>
+    <tr>
+      <td><code>word_to</code></td>
+      <td>INTEGER</td>
+      <td>Last word of the phrase in this ayah</td>
+    </tr>
+    </tbody>
+  </table>
+
+  <p>To get the phrases in ayah <code>2:190</code>, with their word ranges:</p>
+
+  <div class="docs-code">
+    <div class="docs-code-header"><span>SQL</span></div>
+    <pre><code>SELECT phrase_id, word_from, word_to
+FROM phrase_verses
+WHERE surah = 2 AND ayah = 190;</code></pre>
+  </div>
+
   <h2>Highlighting phrases in an ayah</h2>
   <ol>
     <li>Look up the ayah in <code>phrase_verses.json</code> to get its phrase ids.</li>

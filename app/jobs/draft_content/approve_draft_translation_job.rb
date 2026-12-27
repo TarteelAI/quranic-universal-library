@@ -26,22 +26,27 @@ module DraftContent
       verse_ids = scope.distinct.pluck(:verse_id).compact
       verses = Verse.where(id: verse_ids).index_by(&:id)
       existing = Translation.where(resource_content_id: @resource.id, verse_id: verse_ids)
-                            .pluck(:verse_id, :id).to_h
+                            .pluck(:verse_id, :id, :text).to_h { |verse_id, id, text| [verse_id, [id, text]] }
 
       scope.find_in_batches(batch_size: BATCH_SIZE) do |batch|
         inserts = []
         updates = []
         imported_ids = []
         footnote_drafts = []
+        live_footnotes = footnotes ? live_footnote_texts(batch) : {}
 
         batch.each do |draft|
           verse = verses[draft.verse_id]
           next unless verse
 
-          row = translation_row(draft, verse)
+          id, live_text = existing[draft.verse_id]
           imported_ids << draft.id
+          # A draft that is exactly the live translation leaves the live row as it is
+          next if unchanged?(draft, live_text, live_footnotes, footnotes)
 
-          if (id = existing[draft.verse_id])
+          row = translation_row(draft, verse)
+
+          if id
             updates << row.merge(id: id)
           else
             inserts << row
@@ -57,6 +62,20 @@ module DraftContent
 
         draft_class.where(id: imported_ids).update_all(imported: true) if imported_ids.any?
       end
+    end
+
+    def unchanged?(draft, live_text, live_footnotes, footnotes)
+      if footnotes
+        Draft::TranslationApproval.unchanged?(draft, live_text, live_footnotes)
+      else
+        Draft::TranslationApproval.same_text?(draft.draft_text, live_text)
+      end
+    end
+
+    # { id => text } of the live footnotes this batch's draft footnotes update
+    def live_footnote_texts(batch)
+      ids = batch.flat_map { |draft| draft.foot_notes.map(&:foot_note_id) }.compact
+      ids.any? ? FootNote.where(id: ids).pluck(:id, :text).to_h : {}
     end
 
     def translation_row(draft, verse)
@@ -95,6 +114,15 @@ module DraftContent
 
         text = translation.text
         draft.foot_notes.each do |draft_footnote|
+          # A draft footnote that names a live footnote of this ayah updates it, as approving
+          # one draft does (Draft::Translation#import!); the text already links it by that id
+          live = draft_footnote.foot_note_id &&
+                 FootNote.find_by(id: draft_footnote.foot_note_id, translation_id: translation.id)
+          if live
+            live.update_column(:text, draft_footnote.draft_text) if live.text != draft_footnote.draft_text
+            next
+          end
+
           footnote = FootNote.create!(
             text: draft_footnote.draft_text,
             translation: translation,
@@ -105,7 +133,10 @@ module DraftContent
           text = text.sub(/foot_note=(['"]?)#{draft_footnote.id}\1/, "foot_note=#{footnote.id}")
         end
 
-        translation.update_column(:text, text.strip)
+        removed_ids = Array(draft.meta_value('removed-foot-note-ids')).map(&:to_i)
+        FootNote.where(id: removed_ids, translation_id: translation.id).delete_all if removed_ids.any?
+
+        translation.update_column(:text, text.strip) if text.strip != translation.text
       end
     end
   end

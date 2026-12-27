@@ -75,4 +75,19 @@ RSpec.describe DraftContent::ApproveDraftTranslationJob do
     expect(footnote.reload.text).to eq('new note')
     expect(translation.reload.text).to eq(text)
   end
+
+  it 'deletes a live footnote the draft no longer has' do
+    translation = live.first
+    plain = translation.text
+    footnote = FootNote.create!(translation: translation, text: 'old note', language_id: resource.language_id,
+                                language_name: 'x', resource_content_id: resource.id,)
+    translation.update_columns(text: %(#{plain} <sup foot_note="#{footnote.id}">1</sup>))
+    draft = draft_for(translation, plain)
+    draft.update_columns(meta_data: { 'removed-foot-note-ids' => [footnote.id] })
+
+    described_class.perform_now(resource.id)
+
+    expect(FootNote.where(id: footnote.id)).to be_empty
+    expect(translation.reload.text).to eq(plain)
+  end
 end

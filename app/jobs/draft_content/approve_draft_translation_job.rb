@@ -52,7 +52,7 @@ module DraftContent
             inserts << row
           end
 
-          footnote_drafts << draft if footnotes && draft.foot_notes.present?
+          footnote_drafts << draft if footnotes && footnote_changes?(draft)
         end
 
         Translation.insert_all(inserts) if inserts.any?
@@ -62,6 +62,11 @@ module DraftContent
 
         draft_class.where(id: imported_ids).update_all(imported: true) if imported_ids.any?
       end
+    end
+
+    # The draft adds or updates footnotes, or drops live ones
+    def footnote_changes?(draft)
+      draft.foot_notes.present? || Array(draft.meta_value('removed-foot-note-ids')).any?
     end
 
     def unchanged?(draft, live_text, live_footnotes, footnotes)
@@ -109,7 +114,7 @@ module DraftContent
         translation = translations[draft.verse_id]
         next unless translation
 
-        footnote_resource_id = draft.foot_notes.first.resource_content_id ||
+        footnote_resource_id = draft.foot_notes.first&.resource_content_id ||
                                @resource.meta_value('related-footnote-resource-id')
 
         text = translation.text

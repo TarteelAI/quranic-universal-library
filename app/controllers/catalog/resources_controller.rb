@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Catalog
-  # Catalog search at /resources, and the detail page of each published resource at /resources/:type/:slug.
-  #
   # Catalog search: the query string holds the filters (Catalog::SearchFilters); values it does
   # not know are ignored.
   #

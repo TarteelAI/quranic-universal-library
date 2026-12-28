@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 module Site
-  # Props of the ayah page (Site::AyahsController#show, Ayahs::Page). The ayah, its neighbours
-  # and the surah list are always sent; each tab's prop is filled only while that tab is open
-  # (null otherwise), so a tab switch or a change of choice reloads that one prop.
   class AyahsShowResource < ApplicationResource
     CHOICE = '{ id: number; name: string; language: string | null }'
     SELECTION = "selected: number[]; choices: Array<#{CHOICE}>".freeze
@@ -16,7 +13,7 @@ module Site
     typelize ayah: '{ key: string; number: number; surah: number; surahName: string; ' \
                    'surahTranslatedName: string | null; versesCount: number; text: string; ' \
                    'previousKey: string | null; nextKey: string | null }'
-    attribute(:ayah) { |props| AyahsShowResource.camel(props[:summary].to_h) }
+    attribute(:ayah) { |props| AyahsShowResource.camel(props[:summary].call.to_h) }
 
     one :font, source: proc { self[:page].font }, resource: FontFilesResource
 
@@ -89,11 +86,12 @@ module Site
 
     typelize recitation: "{ #{SELECTION}; audio: { granularity: 'ayah' | 'surah'; url: string; " \
                          "from: number | null; to: number | null; " \
-                         "words: Array<{ position: number; from: number; to: number }> } | null } | null"
+                         "words: Array<{ position: number; from: number; to: number }>; " \
+                         "ayahWords: Array<{ position: number; text: string }> } | null } | null"
     attribute(:recitation) do |props|
       AyahsShowResource.for_tab(props, 'recitation') do |page|
         selection, audio = page.recitation
-        AyahsShowResource.choices(selection).merge(audio: audio&.to_h&.merge(words: audio.words.map(&:to_h)))
+        AyahsShowResource.choices(selection).merge(audio: audio && AyahsShowResource.audio(audio))
       end
     end
 
@@ -105,6 +103,11 @@ module Site
 
       def choices(selection)
         { selected: selection.selected, choices: selection.choices.map(&:to_h) }
+      end
+
+      def audio(audio)
+        { granularity: audio.granularity, url: audio.url, from: audio.from, to: audio.to,
+          words: audio.words.map(&:to_h), ayahWords: audio.ayah_words.map(&:to_h), }
       end
 
       def camel(hash)

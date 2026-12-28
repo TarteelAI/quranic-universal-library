@@ -6,10 +6,17 @@ import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/input'
 import type { AyahsText } from '@/types/serializers'
 
-import { ExportStyles, ExportToolbar, QuranText, ToolbarField, useToolbarVisible, visitExport } from './export-shell'
+import {
+  ExportStyles,
+  ExportToolbar,
+  QuranText,
+  SLIDER_KEYS,
+  ToolbarField,
+  useToolbarVisible,
+  visitExport,
+} from './export-shell'
 
 export type TextExportProps = {
-  // `word` or `ayah`: the query key and the content class.
   kind: 'word' | 'ayah'
   title: string
   keyLabel: string
@@ -18,7 +25,6 @@ export type TextExportProps = {
   nextKey: string | null
   fileName: string
   fontSize: number
-  // The text colour (null: black), the widest the text may be and the space around it, in px.
   color: string | null
   maxWidth: number
   padding: number
@@ -28,9 +34,6 @@ export type TextExportProps = {
   text: AyahsText
 }
 
-// A word or an ayah alone in `#content`, the size, colour, width and padding the query string
-// asks for, with a toolbar for people: another key, the one before or after, the script and the
-// size.
 export function TextExport(props: TextExportProps) {
   const toolbar = useToolbarVisible()
   return (
@@ -39,7 +42,9 @@ export function TextExport(props: TextExportProps) {
       {toolbar && <TextToolbar {...props} />}
       <div
         id="content"
-        className={['export-text', `export-${props.kind}`, props.cssClass].filter(Boolean).join(' ')}
+        className={['export-text', `export-${props.kind}`, props.color && 'custom-color', props.cssClass]
+          .filter(Boolean)
+          .join(' ')}
         data-file-name={props.fileName}
         dir="rtl"
         lang="ar"
@@ -110,20 +115,36 @@ function TextToolbar(props: TextExportProps) {
           ))}
         </Select>
       </ToolbarField>
-      <ToolbarField id="export-size" label={`Size (${props.fontSize}px)`}>
-        <input
-          id="export-size"
-          type="range"
-          min={8}
-          max={200}
-          defaultValue={props.fontSize}
-          key={props.fontSize}
-          className="w-32"
-          onPointerUp={(event) => visitExport({ font_size: event.currentTarget.value })}
-          onKeyUp={(event) => visitExport({ font_size: event.currentTarget.value })}
-        />
-      </ToolbarField>
+      <SizeSlider value={props.fontSize} />
       <CopyButton text={() => props.fileName} label="Copy file name" />
     </ExportToolbar>
+  )
+}
+
+// The label follows the thumb; the page reloads once the pointer or key lets go.
+function SizeSlider({ value }: { value: number }) {
+  const [shown, setShown] = useState(value)
+  const [synced, setSynced] = useState(value)
+  if (synced !== value) {
+    setSynced(value)
+    setShown(value)
+  }
+  const commit = (input: HTMLInputElement) => {
+    if (Number(input.value) !== value) visitExport({ font_size: input.value })
+  }
+  return (
+    <ToolbarField id="export-size" label={`Size (${shown}px)`}>
+      <input
+        id="export-size"
+        type="range"
+        min={8}
+        max={200}
+        value={shown}
+        className="w-32"
+        onChange={(event) => setShown(Number(event.target.value))}
+        onPointerUp={(event) => commit(event.currentTarget)}
+        onKeyUp={(event) => SLIDER_KEYS.has(event.key) && commit(event.currentTarget)}
+      />
+    </ToolbarField>
   )
 }

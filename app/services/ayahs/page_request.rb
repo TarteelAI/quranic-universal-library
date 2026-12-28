@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
 module Ayahs
-  # Route constraint for the ayah page at /ayah/:key (Site::AyahsController). The old tool pages
-  # open /ayah/:key in a dialog (ajax-modal), with `fetch` (Accept */* or the Turbo Stream type),
-  # and the dialog's own links load into a Turbo Frame. Those requests keep the old answer
-  # (AyahController); the page answers page loads (Accept names text/html) and Inertia visits.
+  # Route constraint for /ayah/:key: page loads and Inertia visits get the new page. The tool
+  # pages' ayah dialog (fetch, XHR, Turbo Frame and Turbo Stream requests) keeps AyahController.
   module PageRequest
     def self.matches?(request)
       return true if request.headers['X-Inertia'].present?

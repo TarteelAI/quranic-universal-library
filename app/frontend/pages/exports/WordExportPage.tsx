@@ -1,7 +1,6 @@
 import { TextExport } from '@/components/exports/text-export'
 import type { ExportsPagesWord } from '@/types/serializers'
 
-// /exports/word: one word in one script, for scripts/export.js (Exports::PagesController#word).
 export default function WordExportPage(props: ExportsPagesWord) {
   return (
     <TextExport

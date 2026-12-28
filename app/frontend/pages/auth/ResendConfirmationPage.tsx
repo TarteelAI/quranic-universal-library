@@ -8,12 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usersConfirmations } from '@/routes'
 
-// /users/confirmation/new. Devise answers every request the same way (paranoid mode): sign-in,
-// with a notice that the link was sent if the email has an account. A confirmation link that
-// confirms nothing comes here with the reason as the `confirmation` error.
 export default function ResendConfirmationPage() {
   const form = useForm({ email: '' })
-  // The confirmation link is a full page load, so its error is in the page's errors, not the form's.
+  // The link's error arrives by a full page load, so it is in the page's errors.
   const confirmation = (usePage().props.errors as Record<string, string[] | undefined>).confirmation
 
   const submit = (event: React.FormEvent) => {

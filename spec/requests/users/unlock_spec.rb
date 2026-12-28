@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Unlock instructions (/users/unlock/new) and the unlock link (/users/unlock?unlock_token=…):
-# Users::UnlocksController.
 RSpec.describe 'Account unlock (/users/unlock)', type: :request do
   include DownloadFiles
 

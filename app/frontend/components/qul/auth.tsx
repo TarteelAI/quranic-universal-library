@@ -8,11 +8,6 @@ import { newUserConfirmation, newUserPassword, newUserRegistration, newUserSessi
 
 type AuthPage = 'sign-in' | 'sign-up' | 'password' | 'confirmation' | 'unlock'
 
-/**
- * The frame of the account pages (sign-in, sign-up and the Devise help pages): a narrow card
- * under a heading, with the Sign in / Create account switch on the two main pages and the help
- * links below.
- */
 export function AuthCard({
   page,
   title,
@@ -39,7 +34,6 @@ export function AuthCard({
   )
 }
 
-/** Sign in / Create account, as two Inertia links styled as a segmented control. */
 export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
   const items = [
     { key: 'sign-in', label: 'Sign in', href: newUserSession().url },
@@ -66,7 +60,6 @@ export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
 
 const HELP_LINK = 'font-medium text-foreground underline-offset-4 hover:underline'
 
-/** The links for a visitor stuck at sign-in, without the one to the current page. */
 export function AuthHelp({ page }: { page: AuthPage }) {
   const links = [
     page !== 'sign-in' &&

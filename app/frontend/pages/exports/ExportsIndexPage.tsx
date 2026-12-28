@@ -14,10 +14,14 @@ const OUTLINE_FONT_LABELS: Record<string, string> = { 'qpc-dotted': 'Dotted', 'q
 type Script = { value: string; label: string }
 type Mushaf = ExportsPagesIndex['mushafs'][number]
 
-// /exports: a contribution tool that opens the export pages. Each form is a plain GET form, so
-// the export page loads in full in its own bare layout, with the query string scripts/export.js
-// sends.
-export default function ExportsIndexPage({ wordScripts, ayahScripts, mushafs, outlineFonts }: ExportsPagesIndex) {
+// Plain GET forms: each export page loads in full in its own layout, with the query string scripts/export.js sends.
+export default function ExportsIndexPage({
+  wordScripts,
+  ayahScripts,
+  mushafs,
+  outlineFonts,
+  perPageMax,
+}: ExportsPagesIndex) {
   return (
     <SiteShell>
       <Container className="pt-12 pb-2">
@@ -121,8 +125,8 @@ export default function ExportsIndexPage({ wordScripts, ayahScripts, mushafs, ou
                 name="per_page"
                 type="number"
                 min={1}
-                max={1000}
-                defaultValue={100}
+                max={perPageMax}
+                defaultValue={perPageMax}
                 required
               />
             </Field>

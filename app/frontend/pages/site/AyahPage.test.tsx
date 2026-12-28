@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { renderPage } from '@/test/inertia'
@@ -172,6 +172,10 @@ describe('site/AyahPage', () => {
           from: 6000,
           to: 12000,
           words: [{ position: 1, from: 6000, to: 7000 }],
+          ayahWords: [
+            { position: 1, text: 'ٱلۡحَمۡدُ' },
+            { position: 2, text: 'لِلَّهِ' },
+          ],
         },
       },
     }
@@ -179,6 +183,88 @@ describe('site/AyahPage', () => {
 
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'ٱلۡحَمۡدُ' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'لِلَّهِ' })).toBeNull()
+    expect(screen.getByText('لِلَّهِ')).toBeTruthy()
     expect(screen.getByText('From the surah file')).toBeTruthy()
+  })
+
+  it('pairs times with words by position, not by splitting the ayah text', () => {
+    // The ayah text has a token that is no word row; the buttons follow the word rows.
+    const props: SiteAyahsShow = {
+      ...base,
+      ayah: { ...base.ayah, text: '۞ يَسۡـَٔلُونَكَ عَنِ' },
+      tab: 'recitation',
+      recitation: {
+        selected: [7],
+        choices: [{ id: 7, name: 'Mishari', language: null }],
+        audio: {
+          granularity: 'ayah',
+          url: 'https://audio.example.test/002189.mp3',
+          from: null,
+          to: null,
+          words: [{ position: 2, from: 900, to: 1500 }],
+          ayahWords: [
+            { position: 1, text: 'يَسۡـَٔلُونَكَ' },
+            { position: 2, text: 'عَنِ' },
+          ],
+        },
+      },
+    }
+    renderPage(AyahPage, { props, url: '/ayah/2:189?tab=recitation' })
+
+    expect(screen.getByRole('button', { name: 'عَنِ' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'يَسۡـَٔلُونَكَ' })).toBeNull()
+    expect(screen.queryByText('۞')).toBeNull()
+  })
+
+  it('sets the start again once the audio has its metadata', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const props: SiteAyahsShow = {
+      ...base,
+      tab: 'recitation',
+      recitation: {
+        selected: [7],
+        choices: [{ id: 7, name: 'Mishari', language: null }],
+        audio: {
+          granularity: 'surah',
+          url: 'https://audio.example.test/001.mp3',
+          from: 6000,
+          to: 12000,
+          words: [],
+          ayahWords: [{ position: 1, text: 'ٱلۡحَمۡدُ' }],
+        },
+      },
+    }
+    const { container } = renderPage(AyahPage, { props, url: '/ayah/1:2?tab=recitation' })
+    const media = container.querySelector('audio')!
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    media.currentTime = 0
+    fireEvent(media, new Event('loadedmetadata'))
+    expect(media.currentTime).toBe(6)
+  })
+
+  it('shows Copy again when the script changes after a copy', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    })
+    renderPage(AyahPage, { props: base, url: '/ayah/1:2' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
+
+    await act(async () => {
+      router.replace({
+        preserveState: true,
+        props: (props) => ({
+          ...props,
+          script: 'text_uthmani',
+          text: { ...props.text!, script: 'text_uthmani', text: 'ٱلْحَمْدُ' },
+        }),
+      })
+    })
+    expect(await screen.findByText('ٱلْحَمْدُ')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy()
   })
 })

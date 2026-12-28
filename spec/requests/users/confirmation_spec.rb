@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Resend confirmation (/users/confirmation/new) and the confirmation link
-# (/users/confirmation?confirmation_token=…): Users::ConfirmationsController.
 RSpec.describe 'Account confirmation (/users/confirmation)', type: :request do
   include DownloadFiles
 

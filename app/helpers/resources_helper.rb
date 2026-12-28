@@ -5,7 +5,6 @@ module ResourcesHelper
     url.match?(%r{\Ahttps?://}) ? link_to(text, url, target: '_blank', rel: 'noopener', **) : text
   end
 
-  # Contact for licence permission requests: an email address or a link.
   def licence_contact_link(contact)
     contact = contact.strip
     if contact.match?(URI::MailTo::EMAIL_REGEXP)

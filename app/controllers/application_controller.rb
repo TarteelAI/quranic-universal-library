@@ -40,9 +40,8 @@ class ApplicationController < ActionController::Base
     @presenter = ApplicationPresenter.new(self)
   end
 
-  # The contributor tools load some forms into a modal (ajax-modal), which reads the #title and
-  # #body of the answer. An anonymous visitor gets a sign-in prompt shaped for it, since the
-  # sign-in page itself is an Inertia page the modal cannot show.
+  # The ajax-modal reads #title and #body from the answer and cannot show the Inertia sign-in page,
+  # so an anonymous visitor gets a sign-in prompt shaped for the modal.
   def authenticate_user_logged_in
     return if user_signed_in?
     return authenticate_user! unless params.key?(:modal)
@@ -52,7 +51,7 @@ class ApplicationController < ActionController::Base
 
   def sign_in_modal_return_path
     referer = URI.parse(request.referer.to_s)
-    referer.host == request.host ? referer.request_uri : nil
+    referer.is_a?(URI::HTTP) && referer.host == request.host ? referer.request_uri : nil
   rescue URI::InvalidURIError
     nil
   end

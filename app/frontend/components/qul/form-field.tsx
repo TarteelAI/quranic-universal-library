@@ -9,7 +9,6 @@ export interface FieldControl {
   'aria-describedby'?: string
 }
 
-/** A labelled field with its hint and its errors, which the control names as its description. */
 export function Field({
   id,
   label,
@@ -48,7 +47,6 @@ export function Field({
   )
 }
 
-/** A password field with a button that shows what was typed. */
 export function PasswordInput(props: Omit<React.ComponentProps<typeof Input>, 'type'>) {
   const [shown, setShown] = React.useState(false)
   return (

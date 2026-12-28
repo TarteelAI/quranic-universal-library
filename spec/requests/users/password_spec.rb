@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Forgot password (/users/password/new) and the reset form (/users/password/edit):
-# Users::PasswordsController renders the Inertia pages, Devise sends the link and resets.
 RSpec.describe 'Password reset (/users/password)', type: :request do
   include DownloadFiles
 
@@ -39,11 +37,20 @@ RSpec.describe 'Password reset (/users/password)', type: :request do
     expect(flash[:notice]).to include(notice)
   end
 
-  it 'renders the reset form with the token of the link' do
-    SsrServer.with_ssr { get '/users/password/edit', params: { reset_password_token: 'the-token' } }
+  # The token of the email link moves to the session; the URL, the props and the redirects never hold it.
+  def open_link(token)
+    get '/users/password/edit', params: { reset_password_token: token }
+    expect(response).to redirect_to('/users/password/edit')
+  end
+
+  it 'moves the token of the link to the session and renders the reset form without it' do
+    open_link('the-token')
+    SsrServer.with_ssr { get '/users/password/edit' }
 
     expect(inertia).to render_component('auth/ResetPasswordPage')
-    expect(inertia.props).to include(resetPasswordToken: 'the-token', passwordMinLength: Devise.password_length.min)
+    expect(inertia.props).to include(passwordMinLength: Devise.password_length.min)
+    expect(inertia.props).not_to have_key(:resetPasswordToken)
+    expect(response.body).not_to include('the-token')
     expect(response.parsed_body.at('#app[data-server-rendered="true"] h1').text).to eq('Choose a new password')
   end
 
@@ -51,32 +58,46 @@ RSpec.describe 'Password reset (/users/password)', type: :request do
     get '/users/password/edit'
 
     expect(response).to redirect_to('/users/sign_in')
+    expect(flash[:alert]).to be_present
   end
 
-  it 'saves the new password, signs the user in and leaves with a full visit' do
-    reset(user.send_reset_password_instructions)
+  it 'saves the new password, signs the user in, forgets the token and leaves with a full visit' do
+    open_link(user.send_reset_password_instructions)
+    patch '/users/password', params: { user: { password: new_password } }, headers: xhr_headers
 
     expect(response).to have_http_status(:conflict)
     expect(response.headers['X-Inertia-Location']).to be_present
     expect(user.reload.valid_password?(new_password)).to be(true)
+    expect(session[:reset_password_token]).to be_nil
     get '/profile'
     expect(response).to have_http_status(:ok)
   end
 
-  it 'sends a password that does not save back to the form with the token and the error' do
-    token = user.send_reset_password_instructions
-    reset(token, password: 'short')
+  it 'still accepts the token in the form, from a tab opened before it moved to the session' do
+    reset(user.send_reset_password_instructions)
 
-    expect(response).to redirect_to("/users/password/edit?reset_password_token=#{token}")
-    get '/users/password/edit', params: { reset_password_token: token }, headers: inertia_headers
+    expect(response).to have_http_status(:conflict)
+    expect(user.reload.valid_password?(new_password)).to be(true)
+  end
+
+  it 'sends a password that does not save back to the form with the error and no token in the URL' do
+    token = user.send_reset_password_instructions
+    open_link(token)
+    patch '/users/password', params: { user: { password: 'short' } }, headers: xhr_headers
+
+    expect(response).to redirect_to('/users/password/edit')
+    get '/users/password/edit', headers: inertia_headers
     expect(inertia.props[:errors]).to include('password' => [include('Password is too short')])
+    expect(response.body).not_to include(token)
     expect(user.reload.valid_password?(DownloadFiles::PASSWORD)).to be(true)
   end
 
   it 'says when the token is wrong' do
-    reset('not-a-token', headers: {})
+    open_link('not-a-token')
+    patch '/users/password', params: { user: { password: new_password } }
 
-    get '/users/password/edit', params: { reset_password_token: 'not-a-token' }, headers: inertia_headers
+    expect(response).to redirect_to('/users/password/edit')
+    get '/users/password/edit', headers: inertia_headers
     expect(inertia.props[:errors]).to include('reset_password_token' => ['Reset password token is invalid'])
   end
 end

@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 module Site
-  # /ayah/:key as a page (Ayahs::PageRequest): the ayah and one tab of what QUL holds about it
-  # (Ayahs::Page). The open tab and its choices are in the query string; each tab's prop is
-  # filled only while that tab is open, so a tab switch is a partial reload of that prop.
   class AyahsController < InertiaController
     PARAMS = [:tab, :script, :translations, :tafsirs, :word_translation, :transliteration, :reciter].freeze
 
@@ -12,14 +9,23 @@ module Site
       raise ActiveRecord::RecordNotFound, 'No such ayah' unless verse
 
       @page = Ayahs::Page.new(verse, params.permit(*PARAMS))
-      summary = @page.summary
-      @summary = summary
+      # Called only when the `ayah` prop is asked for, so a tab's partial reload skips its queries.
+      @summary = lazy { @page.summary }
+      key = verse.verse_key
+      surah_name = @page.chapter.name_simple
       render_inertia 'site/AyahPage', meta: page_meta(
-        title: "Surah #{summary.surah_name} #{summary.key} - QUL",
-        description: "Ayah #{summary.key} of Surah #{summary.surah_name}: its text in every script, translations, " \
+        title: "Surah #{surah_name} #{key} - QUL",
+        description: "Ayah #{key} of Surah #{surah_name}: its text in every script, translations, " \
                      "tafsirs, word by word translation, theme, transliteration, topics and recitations.",
-        path: "/ayah/#{summary.key}",
+        path: "/ayah/#{key}",
       )
+    end
+
+    private
+
+    def lazy
+      value = nil
+      -> { value ||= yield }
     end
   end
 end

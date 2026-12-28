@@ -30,7 +30,6 @@ const LABELS: Record<Tab, string> = {
   recitation: 'Recitation',
 }
 
-// The prop each tab reads: the Ayah tab's is `text`.
 const PROP: Record<Tab, keyof SiteAyahsShow> = {
   ayah: 'text',
   translations: 'translations',
@@ -44,19 +43,18 @@ const PROP: Record<Tab, keyof SiteAyahsShow> = {
 
 const MAX = { translations: 10, tafsirs: 5 }
 
-// The query string of the current URL; parsed without `window`, so it works on the server.
+// Parsed without `window`, so it works on the server.
 function queryOf(url: string): Record<string, string> {
   return Object.fromEntries(new URL(url, 'http://localhost').searchParams)
 }
 
 function ayahUrl(key: string, query: Record<string, string>): string {
   const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== ''))
-  // The colon stays readable: /ayah/2:255, as the old links and the canonical URL write it.
+  // Built by hand so the colon stays unescaped (/ayah/2:255), as in the canonical URL.
   const search = params.toString()
   return `/ayah/${key}${search ? `?${search}` : ''}`
 }
 
-// Choices in groups by language, for a native <select>.
 function ChoiceOptions({ choices, exclude = [] }: { choices: Choice[]; exclude?: number[] }) {
   const groups = new Map<string, Choice[]>()
   for (const choice of choices) {
@@ -75,15 +73,12 @@ function ChoiceOptions({ choices, exclude = [] }: { choices: Choice[]; exclude?:
   ))
 }
 
-// /ayah/:key: one ayah and a tab of what QUL holds about it. The tab and its choices are in the
-// URL; switching tab or choice reloads only that tab's prop, and the tab shows a skeleton while
-// its first answer is on the way.
 export default function AyahPage(props: SiteAyahsShow) {
   const { tab, tabs, ayah, font, surahs } = props
   const { url } = usePage()
   const query = queryOf(url)
 
-  // The tab follows a click at once; the props catch up when the reload answers.
+  // Switches on click; the props catch up when the partial reload answers.
   const [active, setActive] = React.useState<Tab>(tab)
   const [syncedTab, setSyncedTab] = React.useState(tab)
   if (syncedTab !== tab) {
@@ -175,7 +170,6 @@ function NeighbourLink({
   )
 }
 
-// Go to another ayah by surah and number.
 function Jump({
   ayah,
   surahs,
@@ -261,7 +255,7 @@ function TabBody({ active, props, visit }: { active: Tab; props: SiteAyahsShow; 
       return props.topics ? <TopicsTab data={props.topics} /> : loading
     case 'recitation':
       return props.recitation ? (
-        <RecitationTab data={props.recitation} ayah={props.ayah} font={props.font.family} visit={visit} />
+        <RecitationTab data={props.recitation} font={props.font.family} visit={visit} />
       ) : (
         loading
       )
@@ -291,18 +285,19 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = React.useState(false)
+  // Remembers what was copied, so another script or ayah shows "Copy" again.
+  const [copied, setCopied] = React.useState<string | null>(null)
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => setCopied(true))
+        void navigator.clipboard?.writeText(text).then(() => setCopied(text))
       }}
     >
       <CopyIcon />
-      {copied ? 'Copied' : 'Copy'}
+      {copied === text ? 'Copied' : 'Copy'}
     </Button>
   )
 }
@@ -371,7 +366,6 @@ function TextTab({ props, visit }: { props: SiteAyahsShow; visit: Visit }) {
   )
 }
 
-// Several choices: chips for the chosen ones and a select to add another.
 function MultiChoice({
   id,
   label,
@@ -643,12 +637,10 @@ function TopicsTab({ data }: { data: NonNullable<SiteAyahsShow['topics']> }) {
 
 function RecitationTab({
   data,
-  ayah,
   font,
   visit,
 }: {
   data: NonNullable<SiteAyahsShow['recitation']>
-  ayah: SiteAyahsShow['ayah']
   font: string
   visit: Visit
 }) {
@@ -662,7 +654,7 @@ function RecitationTab({
         onChange={(id) => visit('recitation', { reciter: id })}
       />
       {data.audio ? (
-        <AyahPlayer key={data.audio.url + data.audio.from} audio={data.audio} text={ayah.text} font={font} />
+        <AyahPlayer key={data.audio.url + data.audio.from} audio={data.audio} font={font} />
       ) : (
         <Empty>This reciter has no audio for this ayah.</Empty>
       )}
@@ -672,9 +664,7 @@ function RecitationTab({
 
 type Audio = NonNullable<NonNullable<SiteAyahsShow['recitation']>['audio']>
 
-// The ayah's audio: a surah file is played from the ayah's start and stops at its end. The word
-// being recited is highlighted where the recitation has word times, and a word plays from its start.
-function AyahPlayer({ audio, text, font }: { audio: Audio; text: string; font: string }) {
+function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
   const { audio: element, events, started, play, pause, playing, ms } = usePlayer([audio.url])
   const start = audio.from ?? 0
   const end = audio.to
@@ -683,14 +673,28 @@ function AyahPlayer({ audio, text, font }: { audio: Audio; text: string; font: s
     if (playing && end !== null && ms >= end) pause()
   }, [playing, ms, end, pause])
 
-  // The QPC Hafs text: words split at spaces, the last part being the ayah's number.
-  const words = text.split(' ')
+  // A word plays from its first time; a word the reciter repeats is highlighted each time.
+  const firstTimes = React.useMemo(() => {
+    const times = new Map<number, number>()
+    for (const word of audio.words) if (!times.has(word.position)) times.set(word.position, word.from)
+    return times
+  }, [audio.words])
   const current = audio.words.find((word) => word.from <= ms && ms < word.to)?.position ?? null
   const elapsed = Math.max(ms - start, 0)
 
+  // With preload="none" the file has no metadata yet on the first play, and some browsers drop a
+  // position set before it loads: set it again once it has.
+  const playAt = (at: number) => {
+    play(0, at)
+    const media = element.current
+    if (media && media.readyState < HTMLMediaElement.HAVE_METADATA) {
+      media.addEventListener('loadedmetadata', () => (media.currentTime = at / 1000), { once: true })
+    }
+  }
+
   const toggle = () => {
     if (playing) pause()
-    else play(0, !started || (end !== null && ms >= end) || ms < start ? start : ms)
+    else playAt(!started || (end !== null && ms >= end) || ms < start ? start : ms)
   }
 
   return (
@@ -707,23 +711,23 @@ function AyahPlayer({ audio, text, font }: { audio: Audio; text: string; font: s
         <Badge variant="outline">{audio.granularity === 'surah' ? 'From the surah file' : 'Ayah file'}</Badge>
       </div>
       <p dir="rtl" lang="ar" className="text-right text-3xl leading-[2.2]" style={{ fontFamily: `'${font}'` }}>
-        {words.map((word, index) => {
-          const timing = audio.words.find((item) => item.position === index + 1)
+        {audio.ayahWords.map((word) => {
+          const from = firstTimes.get(word.position)
           return (
-            <React.Fragment key={index}>
-              {timing ? (
+            <React.Fragment key={word.position}>
+              {from !== undefined ? (
                 <button
                   type="button"
                   className={cn(
                     'rounded-md px-0.5 transition-colors hover:bg-muted',
-                    current === index + 1 && 'bg-warning-subtle',
+                    current === word.position && 'bg-warning-subtle',
                   )}
-                  onClick={() => play(0, timing.from)}
+                  onClick={() => playAt(from)}
                 >
-                  {word}
+                  {word.text}
                 </button>
               ) : (
-                <span>{word}</span>
+                <span>{word.text}</span>
               )}{' '}
             </React.Fragment>
           )

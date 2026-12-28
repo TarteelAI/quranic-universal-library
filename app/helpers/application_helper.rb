@@ -194,26 +194,6 @@ module ApplicationHelper
     render 'shared/pagination', pagy: pagy, nav_options: nav_options, extra_class: extra_class
   end
 
-  def change_log_resource_path(change_log)
-    resource = change_log.public_downloadable_resource
-    return if resource.blank?
-
-    catalog_resource_path(resource.resource_type, resource.id)
-  end
-
-  def change_log_resource_url(change_log)
-    resource = change_log.public_downloadable_resource
-    return if resource.blank?
-
-    catalog_resource_url(resource.resource_type, resource.id)
-  end
-
-  def change_log_resource_type(change_log)
-    resource = change_log.public_downloadable_resource
-    value = resource&.group_name || change_log.resource_type_slug
-    value.to_s.tr('_', ' ').tr('-', ' ').titleize
-  end
-
   def quran_scripts
     {
       text_qpc_hafs: "QPC Hafs",

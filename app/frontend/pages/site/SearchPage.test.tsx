@@ -70,6 +70,40 @@ describe('site/SearchPage', () => {
     expect(get.mock.calls[1][0]).toContain('script=text_uthmani')
   })
 
+  it('trims the query when an option change searches again', () => {
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    renderPage(SearchPage, { props: base, url: '/search' })
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' الله ' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /Exact match/ }))
+
+    expect(get.mock.calls[0][0]).toBe('/search?q=%D8%A7%D9%84%D9%84%D9%87&exact=1')
+  })
+
+  it('goes to the plain /search for an empty search', () => {
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    renderPage(SearchPage, { props: { ...base, query: 'الله', results }, url: '/search?q=الله' })
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(get.mock.calls[0][0]).toBe('/search')
+  })
+
+  it('keeps the results page when only the display script changes', () => {
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    renderPage(SearchPage, {
+      props: { ...base, query: 'الله', results: { ...results, page: 2 } },
+      url: '/search?q=الله&page=2',
+    })
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Script' }), { target: { value: 'text_uthmani' } })
+    expect(get.mock.calls[0][0]).toContain('script=text_uthmani&page=2')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Exact match/ }))
+    expect(get.mock.calls[1][0]).not.toContain('page=')
+  })
+
   it('marks the matched text and links each ayah and the next page', () => {
     renderPage(SearchPage, { props: { ...base, query: 'الله', results }, url: '/search?q=الله' })
 

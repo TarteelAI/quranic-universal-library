@@ -113,7 +113,6 @@ module Catalog
       }.compact
     end
 
-    # Sign-in returns to the resource page, which starts the download from `?download=`.
     def sign_in_return_path(resource, file)
       catalog_resource_path(type: resource.resource_type, slug: resource.to_param, download: file.id)
     end

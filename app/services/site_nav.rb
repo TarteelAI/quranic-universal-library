@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 # The header menus and the footer links of the new pages (the v7 site shell). Each link says
-# whether a new page serves it: `inertia` links are Inertia visits, the rest are plain links
-# that load in full: the old pages (contributor tools, the CMS, and any page whose group is
-# off) and sign-in, which starts the session again. Home, the catalog and the content pages are always new pages.
+# whether a new page serves it: `inertia` links are Inertia visits, the rest (the old tools, the
+# CMS, sign-in) load in full.
 class SiteNav
   # The icon names a link can carry (the frontend maps each to a lucide icon): the contribution
   # tools (SiteNav::ContributeTools) and the help links of the Contribute menu.
@@ -83,7 +82,6 @@ class SiteNav
     catalog_link(type.title, "/resources/#{type.key}", **options)
   end
 
-  # Docs, FAQ, credits, the tools overview and the changelog.
   def content_link(label, href, **)
     Link.new(label:, href:, inertia: true, **)
   end
@@ -96,7 +94,6 @@ class SiteNav
     content_link('Changelog', routes.changelog_page_path)
   end
 
-  # The signed-in user's profile and account settings.
   def account_links
     [Link.new(label: 'Profile', href: routes.account_profile_path, inertia: true),
      Link.new(label: 'Account settings', href: routes.account_settings_path, inertia: true),]

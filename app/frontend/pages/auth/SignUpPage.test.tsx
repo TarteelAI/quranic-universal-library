@@ -64,4 +64,14 @@ describe('auth/SignUpPage', () => {
     expect(switcher.getByRole('link', { name: 'Create account' }).getAttribute('aria-current')).toBe('page')
     expect(switcher.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/users/sign_in')
   })
+
+  it('shows the errors of a submit made without Inertia, which are only in the page props', () => {
+    renderPage(SignUpPage, {
+      props: { ...props, errors: { email: ['Email has already been taken'] } },
+      url: '/users/sign_up',
+    })
+
+    expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toBe('Email has already been taken')
+  })
 })

@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
 module Content
-  # /docs and /docs/:key, for page loads and Inertia visits (Content::DocsRequest). Content::DocPage resolves the key; an unknown key is a
-  # 404. Both pages carry the docs navigation, and the head keeps the old pages' titles and
-  # descriptions.
+  # /docs/:key answers page loads and Inertia visits only (Content::DocsRequest); an unknown key is a 404.
   class DocsController < InertiaController
     before_action { @navigation = DocsNavigation.categories }
 

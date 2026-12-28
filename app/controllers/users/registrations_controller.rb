@@ -18,9 +18,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
     redirect_to account_settings_path
   end
 
-  # Devise signs nobody in here: the account waits for its email confirmation and the visitor goes
-  # to sign-in with Devise's notice. An account that does not save goes back to the form with its
-  # errors (the `errors` prop), never Devise's own form.
+  # Devise's own form is gone: an account that does not save goes back to the Inertia form.
   def create
     super do |user|
       next if user.persisted?

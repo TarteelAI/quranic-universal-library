@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Users
-  # Sign-in (/users/sign_in), an Inertia page (auth/SignInPage). A wrong email or password comes
-  # back to the form through Users::FailureApp. A signed-in user leaves with a full visit, so the
-  # header, the CSRF token of the layout and every kept page start again with the account.
+  # A wrong email or password comes back to the form through Users::FailureApp. A signed-in user
+  # leaves with a full visit, so the header, the CSRF token and the prefetched pages start again.
   class SessionsController < Devise::SessionsController
     include InertiaPages
 
@@ -22,10 +21,13 @@ module Users
 
     protected
 
-    # store_location_for keeps only the path, so an off-site URL can't be used as a redirect target
+    # Only a local absolute path: a relative one ("@evil.com") would be redirected to as
+    # https://host@evil.com, which Rails refuses with an error after sign-in.
     def store_return_url
       return_to = params[:user_return_to]
-      store_location_for(:user, return_to) if return_to.is_a?(String) && return_to.present?
+      return unless return_to.is_a?(String) && return_to.match?(%r{\A/(?![/\\])})
+
+      store_location_for(:user, return_to)
     end
   end
 end

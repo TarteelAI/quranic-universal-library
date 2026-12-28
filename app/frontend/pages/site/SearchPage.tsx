@@ -22,10 +22,10 @@ import type { SiteSearchIndex } from '@/types/serializers'
 
 type Options = { q: string; exact: boolean; across: boolean; script: string }
 
-// The query string of a search: options at their default are left out, so a plain search has
-// a plain URL.
+// Options at their default are left out of the URL.
 function searchUrl({ q, exact, across, script }: Options, defaultScript: string, page = 1): string {
-  const query: Record<string, string | number> = { q }
+  const query: Record<string, string | number> = {}
+  if (q) query.q = q
   if (exact) query.exact = '1'
   if (across) query.across = '1'
   if (script !== defaultScript) query.script = script
@@ -40,8 +40,6 @@ const EXAMPLES = [
   { q: '2:255', label: 'An ayah by number' },
 ]
 
-// /search: the Quran text search. Every option is in the URL; changing one once there is a query
-// searches again, keeping the page where it is.
 export default function SearchPage({
   query,
   exact,
@@ -55,8 +53,7 @@ export default function SearchPage({
   const defaultScript = scripts[0]?.value ?? script
   const [options, setOptions] = React.useState<Options>({ q: query, exact, across, script })
 
-  // A visit (back, an example, a page link) brings new props: the form follows them, during render
-  // so it never shows the old values for a frame.
+  // New props (back, an example, a page link) reset the form during render, not in an effect.
   const propsKey = JSON.stringify([query, exact, across, script])
   const [syncedKey, setSyncedKey] = React.useState(propsKey)
   if (syncedKey !== propsKey) {
@@ -64,14 +61,18 @@ export default function SearchPage({
     setOptions({ q: query, exact, across, script })
   }
 
-  const visit = (next: Options) => {
-    router.get(searchUrl(next, defaultScript), {}, { preserveState: true, preserveScroll: next.q === query })
+  const visit = (next: Options, page = 1) => {
+    router.get(searchUrl(next, defaultScript, page), {}, { preserveState: true, preserveScroll: next.q === query })
   }
 
   const change = (patch: Partial<Options>) => {
     const next = { ...options, ...patch }
     setOptions(next)
-    if (next.q.trim().length >= minQueryLength) visit(next)
+    const q = next.q.trim()
+    if (q.length < minQueryLength) return
+    // The script only changes how the ayahs are drawn, so the same page still applies.
+    const page = 'script' in patch && q === query ? (results?.page ?? 1) : 1
+    visit({ ...next, q }, page)
   }
 
   const submit = (event: React.FormEvent) => {

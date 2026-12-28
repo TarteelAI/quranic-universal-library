@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-# What a controller needs to render the Inertia pages in app/frontend/pages: the `inertia`
-# layout, the shared props, `page_meta` and the 404 page. InertiaController includes it; the
-# Devise controllers, which must inherit Devise's own controllers, include it too.
+# The layout, shared props, page_meta and 404 page of the Inertia pages. The Devise controllers
+# include it directly, since they must inherit Devise's controllers.
 module InertiaPages
   extend ActiveSupport::Concern
 

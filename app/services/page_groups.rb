@@ -1,15 +1,8 @@
 # frozen_string_literal: true
 
-# The page group setting: which groups of URLs the new Inertia pages serve beyond the permanent
-# ones. It is one deploy-time variable, QUL_PAGE_GROUPS, a comma-separated list such as
-# "apps,start,requests". The home page, the catalog, the content pages and the account pages (once
-# the `home`, `catalog`, `content` and `account` groups) are always new pages and their old views
-# are gone, so listing them changes nothing. `apps`, `start` and `requests` have no old views, so
-# their URLs are 404s when not listed.
-#
-# Routes serve a group's URLs inside `constraints(PageGroups.constraint(:apps))`. The setting is
-# read on every request, so turning a group off brings back the 404 with no code change (a restart
-# picks up the new value).
+# QUL_PAGE_GROUPS: a comma-separated list of the optional page groups to serve ("apps,start,requests").
+# A group not listed is a 404; unknown names (such as the retired `home` or `catalog`) are ignored.
+# Routes wrap a group's URLs in `constraints(PageGroups.constraint(:apps))`.
 module PageGroups
   GROUPS = ['apps', 'start', 'requests'].freeze
 

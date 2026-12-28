@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Start
-  # A script family of the guided setup (GuidedSetup::Script), with a Quran script of the family
-  # as its sample: the script the home page's script card shows for the family (Catalog::Samples,
-  # whose labels are the families' keys), as its card preview.
+  # A script family of the guided setup, with the script the home page's card shows for it as its
+  # sample (Catalog::Samples labels are the family keys).
   class ScriptResource < ApplicationResource
     typelize key: :string, label: :string, blurb: :string
     attributes :key, :label, :blurb

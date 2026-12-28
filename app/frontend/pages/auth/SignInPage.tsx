@@ -10,9 +10,6 @@ import { Checkbox } from '@/components/ui/misc'
 import { newUserPassword, usersSessions } from '@/routes'
 import type { UsersSessionsNew } from '@/types/serializers'
 
-// /users/sign_in. The form posts to Devise; a wrong email or password comes back as the
-// `email` error (Users::FailureApp) and keeps the email, and a sign-in leaves with a full visit
-// to where the visitor was going.
 export default function SignInPage({ email }: UsersSessionsNew) {
   const form = useForm({ email, password: '', remember_me: false })
   const { data, errors } = form

@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 module Account
-  # The signed-in user's own pages (`account` page group): the profile (/profile), the account
-  # settings (/profile/edit), the update both settings forms send (PATCH /profile) and the account
-  # deletion (DELETE /profile). The update follows the rules of the old ProfilesController: a new
-  # email or password needs the current password, a name or "about me" change does not. Deletion
-  # needs the account's email typed again (Account::Deletion).
+  # The signed-in user's profile and settings. A new email or password needs the current password,
+  # a name or "about me" change does not. Deletion needs the account's email typed again
+  # (Account::Deletion).
   class ProfilesController < InertiaController
     before_action :require_sign_in
 
@@ -55,8 +53,7 @@ module Account
 
     private
 
-    # Sign-in is always loaded in full (it starts the session again), so an Inertia request goes
-    # there with a full visit.
+    # Sign-in starts a new session, so an Inertia request goes there with a full visit.
     def require_sign_in
       return if user_signed_in?
 

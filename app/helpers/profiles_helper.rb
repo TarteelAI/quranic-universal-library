@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Links from the profile page (Account::Profile) to the CMS and the contributor tools.
 module ProfilesHelper
   def contribution_cms_url(item)
     return nil unless item

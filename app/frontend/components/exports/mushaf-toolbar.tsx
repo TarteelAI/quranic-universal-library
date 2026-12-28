@@ -10,8 +10,6 @@ import { ToolbarField, visitExport } from './export-shell'
 
 const TRACING = 'tracing-mushaf'
 
-// What both mushaf exports let a person change: the mushaf, the tracing look (grey text on ruled
-// lines) and the outline font.
 export function MushafControls({
   pages,
   cssClass,
@@ -67,7 +65,6 @@ export function MushafControls({
   )
 }
 
-// Previous and next, and a number to go to: pages of a mushaf, or pages of pages.
 export function Pager({ label, param, value, last }: { label: string; param: string; value: number; last: number }) {
   const [typed, setTyped] = useState(String(value))
   const [synced, setSynced] = useState(value)

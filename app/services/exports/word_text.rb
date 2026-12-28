@@ -1,9 +1,7 @@
 # frozen_string_literal: true
 
 module Exports
-  # One word in one script (an Ayahs::Page::Text, so the ayah page's text serializer draws it):
-  # a glyph in its mushaf page's font, or a text column in the script's font. Words have no
-  # image, so the image script falls back to QPC V1.
+  # One word in one script, as an Ayahs::Page::Text so the ayah text serializer draws it.
   class WordText
     def self.scripts
       Ayahs::Page::SCRIPTS.reject { |script| script.rendering == 'image' }

@@ -3,8 +3,6 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# Sign-in (/users/sign_in): Users::SessionsController renders the Inertia page and Devise signs
-# the user in; Users::FailureApp sends a failed sign-in back to the form.
 RSpec.describe 'Sign-in (/users/sign_in)', type: :request do
   include DownloadFiles
   include Devise::Test::IntegrationHelpers
@@ -39,11 +37,15 @@ RSpec.describe 'Sign-in (/users/sign_in)', type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it 'keeps only the path of an off-site return URL' do
-    get '/users/sign_in', params: { user_return_to: 'https://elsewhere.example/steal' }
-    sign_in_with(DownloadFiles::PASSWORD)
+  ['https://elsewhere.example/steal', '//elsewhere.example/steal', '@elsewhere.example',
+   '/\\elsewhere.example',].each do |return_to|
+    it "ignores the return URL #{return_to.inspect} and signs the user in" do
+      get '/users/sign_in', params: { user_return_to: return_to }
+      sign_in_with(DownloadFiles::PASSWORD)
 
-    expect(response.headers['X-Inertia-Location']).not_to include('elsewhere.example')
+      expect(response).to have_http_status(:conflict)
+      expect(response.headers['X-Inertia-Location']).not_to include('elsewhere.example')
+    end
   end
 
   it 'sends a wrong password back to the form with the error, and signs nobody in' do
@@ -54,6 +56,13 @@ RSpec.describe 'Sign-in (/users/sign_in)', type: :request do
     expect(inertia.props[:errors]).to eq('email' => ['Invalid email or password.'])
     get '/profile'
     expect(response).to redirect_to('/users/sign_in?user_return_to=%2Fprofile')
+  end
+
+  it 'sends a wrong password back to the form when the sign-in URL has a query string' do
+    post '/users/sign_in?locale=en', params: { user: { email: user.email, password: 'nope', remember_me: '0' } },
+                                     headers: xhr_headers
+
+    expect(response).to redirect_to('/users/sign_in')
   end
 
   it 'says why an unconfirmed account cannot sign in' do
@@ -86,6 +95,15 @@ RSpec.describe 'Sign-in (/users/sign_in)', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('id="title"')
       expect(response.body).to include('/users/sign_in?user_return_to=%2Ftools%2Fmushaf_layouts')
+    end
+
+    ['//localhost/tools', 'ftp://localhost/tools', 'javascript://localhost/tools'].each do |referer|
+      it "asks to sign in without a return path for the Referer #{referer.inspect}" do
+        get '/user_projects/new', params: { resource_id: 1, modal: true }, headers: { 'Referer' => referer }
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('user_return_to=')
+      end
     end
   end
 end

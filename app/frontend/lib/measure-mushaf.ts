@@ -1,8 +1,5 @@
-// Measures the mushaf pages an export drew (components/exports/mushaf-page.tsx) for the line
-// checks in mushaf-checks.ts. Runs in the browser only, after the fonts have loaded.
 import { lineRatio, type PageRatios, type PageStats } from './mushaf-checks'
 
-// Centred, surah-name and bismillah lines are not compared with their neighbours.
 const SKIPPED = ['line--center', 'line--surah-name', 'line--bismillah']
 
 function pageNumber(page: Element): number {
@@ -19,9 +16,7 @@ function widthOf(elements: Iterable<Element>): number {
   return width
 }
 
-// The space between two neighbouring words. The page is right to left, so the next word is
-// usually on the left; the old page subtracted as if it were on the right, which measured word
-// widths instead of gaps and flagged most lines.
+// Either order: in a right-to-left line the next word is usually on the left.
 export function gapBetween(a: Pick<DOMRect, 'left' | 'right'>, b: Pick<DOMRect, 'left' | 'right'>): number {
   return Math.max(a.left, b.left) - Math.min(a.right, b.right)
 }

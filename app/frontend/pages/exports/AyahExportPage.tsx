@@ -1,7 +1,6 @@
 import { TextExport } from '@/components/exports/text-export'
 import type { ExportsPagesAyah } from '@/types/serializers'
 
-// /exports/ayah: one ayah in one script, for scripts/export.js (Exports::PagesController#ayah).
 export default function AyahExportPage(props: ExportsPagesAyah) {
   return (
     <TextExport

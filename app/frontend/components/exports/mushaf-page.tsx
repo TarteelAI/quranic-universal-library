@@ -6,8 +6,6 @@ import type { ExportsMushafPages, ExportsPage, FontFiles } from '@/types/seriali
 type Line = ExportsPage['lines'][number]
 type Word = Line['ayahs'][number]['words'][number]
 
-// The fonts every page of an export draws in: the pages' text fonts and the surah-name and
-// bismillah fonts.
 export function exportFonts(pages: ExportsMushafPages): FontFiles[] {
   return [
     ...pages.fonts,
@@ -34,8 +32,7 @@ function family(font: FontFiles | null): string | undefined {
   return font ? `'${font.family}'` : undefined
 }
 
-// A word as the old mushaf page drew it: `.char` with the word's location, its ayah and its
-// position, which scripts/export.js and the line scripts read.
+// The attributes on `.char` are what scripts/export.js and the line scripts read.
 function MushafWord({ word }: { word: Word }) {
   const className = ['char', word.cssClass, `char-${word.charTypeName}`].filter(Boolean).join(' ')
   return (
@@ -66,9 +63,7 @@ function SurahName({ number, pages }: { number: number; pages: ExportsMushafPage
   )
 }
 
-// One mushaf page with the old page's classes and ids: `.mushaf`, `.page-wrapper`,
-// `#page-N.page`, then per line `.line-container[data-line]` and `.line#line-N`, holding the
-// `.ayah-container` of each ayah on the line and its words.
+// The classes and ids (`#page-N.page`, `.line-container[data-line]`, `.line#line-N`) are what the line scripts read.
 export function MushafPage({
   page,
   pages,
@@ -127,7 +122,6 @@ export function MushafPage({
   )
 }
 
-// What an export shows when the mushaf cannot be drawn here.
 export function MushafUnavailable({ name }: { name: string }) {
   return (
     <p className="font-sans text-sm" style={{ direction: 'ltr' }}>

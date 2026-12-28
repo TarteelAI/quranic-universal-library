@@ -8,8 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usersPasswords } from '@/routes'
 
-// /users/password/new. Devise answers every request the same way (paranoid mode): sign-in, with a
-// notice that a link was sent if the email has an account.
 export default function ForgotPasswordPage() {
   const form = useForm({ email: '' })
 

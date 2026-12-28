@@ -33,8 +33,11 @@ import {
   RANGE_LIMIT,
   rangeItems,
   saveBlob,
+  saveZip,
   zipPictures,
 } from '@/lib/image-export'
+import { SLIDER_KEYS } from '@/components/exports/export-shell'
+import { pickZipFile } from '@/lib/zip-download'
 import { exportsIndex } from '@/routes'
 import type { ExportsPagesImages } from '@/types/serializers'
 
@@ -45,7 +48,6 @@ const KINDS: { value: Kind; label: string; icon: React.ReactNode }[] = [
 ]
 const OUTLINE_FONT_LABELS: Record<string, string> = { 'qpc-dotted': 'Dotted', 'qpc-outline': 'Outline' }
 const SCALES = [1, 2, 3, 4]
-// The script a picture starts in: the colour tajweed one when there is one.
 const PREFERRED_SCRIPT = 'code_v4'
 
 type Where = { surah: number; ayah: number; word: number; mushafId: number; page: number }
@@ -61,9 +63,6 @@ function preferredScript(scripts: { value: string }[]) {
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max))
 
-// /exports/images: a word, an ayah or a mushaf page saved as a PNG, JPEG or WebP picture, one at
-// a time or a range in a zip. The pictures are drawn in the browser (lib/image-export.ts) from the
-// export pages, which are loaded in frames kept off screen.
 export default function ImageExportPage(props: ExportsPagesImages) {
   const { surahs, mushafs } = props
   const [kind, setKind] = useState<Kind>(props.kind)
@@ -184,13 +183,11 @@ export default function ImageExportPage(props: ExportsPagesImages) {
                   <div className="grid grid-cols-2 gap-3">
                     <Field label={`Ayah (1 to ${ayahCount})`}>
                       {(id) => (
-                        <Input
+                        <NumberInput
                           id={id}
-                          type="number"
-                          min={1}
                           max={ayahCount}
                           value={where.ayah}
-                          onChange={(event) => change({ ayah: Number(event.target.value) || 1, word: 1 })}
+                          onChange={(ayah) => change({ ayah, word: 1 })}
                         />
                       )}
                     </Field>
@@ -322,7 +319,7 @@ export default function ImageExportPage(props: ExportsPagesImages) {
         <div className="flex min-w-0 flex-col gap-6">
           <PreviewPanel preview={preview} output={output} />
           <RangePanel
-            key={`${kind}-${where.surah}-${where.ayah}-${where.mushafId}`}
+            key={rangeKey(kind, where)}
             item={item}
             last={last}
             look={look}
@@ -354,8 +351,7 @@ export default function ImageExportPage(props: ExportsPagesImages) {
   )
 }
 
-// The picture of `url` as `output` asks, drawn again a moment after either changes. A change of
-// output alone draws the page already loaded again, without loading it.
+// A change of output alone draws the page already loaded again, without loading it.
 function usePreview(url: string, output: Output) {
   const frame = useRef<HTMLIFrameElement>(null)
   const loaded = useRef<{ url: string; content: HTMLElement; fileName: string } | null>(null)
@@ -449,7 +445,7 @@ function PreviewPanel({ preview, output }: { preview: Preview; output: Output })
             src={preview.url}
             alt={`Preview of ${name}`}
             className="max-h-[70vh] max-w-full object-contain"
-            style={{ width: picture.width / output.scale }}
+            style={{ width: picture.width / picture.scale }}
           />
         )}
         {preview.state === 'drawing' && (
@@ -468,7 +464,6 @@ function PreviewPanel({ preview, output }: { preview: Preview; output: Output })
   )
 }
 
-// A zip of the item and the ones after it: words of the ayah, ayahs of the surah, or pages.
 function RangePanel({
   item,
   last,
@@ -498,15 +493,19 @@ function RangePanel({
   useEffect(() => () => controller.current?.abort(), [])
 
   const start = async () => {
-    if (!frame.current) return
-    controller.current?.abort()
+    if (!frame.current || controller.current) return
     const abort = new AbortController()
     controller.current = abort
+    const name = `${zipBase(item)}-${Math.min(from, end)}-${Math.max(from, end)}.zip`
     setRunning(true)
     setMessage(null)
-    setProgress({ done: 0, total: items.length, failed: [] })
+    let total = items.length
+    let failed = 0
     try {
-      const result = await zipPictures({
+      // The save dialog first: it needs the click that started it.
+      const file = await pickZipFile(name)
+      setProgress({ done: 0, total, failed: [] })
+      const { stream, progress } = await zipPictures({
         frame: frame.current,
         items,
         look,
@@ -514,17 +513,20 @@ function RangePanel({
         signal: abort.signal,
         onProgress: setProgress,
       })
-      const first = Math.min(from, end)
-      saveBlob(result.zip, `${zipBase(item)}-${first}-${Math.max(from, end)}.zip`)
-      const failed = result.progress.failed.length
+      await saveZip(stream, { file, name, signal: abort.signal }).finally(() => {
+        total = progress.total
+        failed = progress.failed.length
+      })
       setMessage(
-        failed
-          ? `Saved ${result.progress.total - failed} pictures; ${failed} could not be drawn.`
-          : `Saved ${result.progress.total} pictures.`,
+        failed ? `Saved ${total - failed} pictures; ${failed} could not be drawn.` : `Saved ${total} pictures.`,
       )
     } catch (error) {
-      setMessage(abort.signal.aborted ? 'Stopped.' : error instanceof Error ? error.message : 'The zip failed.')
+      if (abort.signal.aborted) setMessage('Stopped.')
+      else if (error instanceof DOMException && error.name === 'AbortError') setProgress(null)
+      else if (total > 0 && failed === total) setMessage('No picture could be drawn, so nothing was saved.')
+      else setMessage(error instanceof Error ? error.message : 'The zip failed.')
     } finally {
+      if (controller.current === abort) controller.current = null
       setRunning(false)
     }
   }
@@ -542,16 +544,7 @@ function RangePanel({
           <Label htmlFor={`${id}-to`}>
             From {noun} {from} to
           </Label>
-          <Input
-            id={`${id}-to`}
-            type="number"
-            className="w-28"
-            min={1}
-            max={last}
-            value={to}
-            disabled={running}
-            onChange={(event) => setTo(Number(event.target.value) || 1)}
-          />
+          <NumberInput id={`${id}-to`} className="w-28" max={last} value={to} disabled={running} onChange={setTo} />
         </div>
         {running ? (
           <Button variant="outline" onClick={() => controller.current?.abort()}>
@@ -602,7 +595,13 @@ function RangePanel({
   )
 }
 
-// The export page with its toolbar: the same address without `bare`.
+// The range starts again only when what it counts changes: the ayah's words, the surah's ayahs or the mushaf's pages.
+function rangeKey(kind: Kind, where: Where) {
+  if (kind === 'word') return `word-${where.surah}-${where.ayah}`
+  if (kind === 'ayah') return `ayah-${where.surah}`
+  return `mushaf_page-${where.mushafId}`
+}
+
 function withToolbar(url: string) {
   const parsed = new URL(url, 'http://localhost')
   parsed.searchParams.delete('bare')
@@ -690,15 +689,7 @@ function Stepper({
           <Button variant="outline" size="icon" aria-label="Previous" disabled={value <= 1} onClick={() => onStep(-1)}>
             <ChevronLeftIcon />
           </Button>
-          <Input
-            id={id}
-            type="number"
-            className="min-w-0 flex-1 text-center"
-            min={1}
-            max={max}
-            value={value}
-            onChange={(event) => onChange(Number(event.target.value) || 1)}
-          />
+          <NumberInput id={id} className="min-w-0 flex-1 text-center" max={max} value={value} onChange={onChange} />
           <Button variant="outline" size="icon" aria-label="Next" disabled={value >= max} onClick={() => onStep(1)}>
             <ChevronRightIcon />
           </Button>
@@ -708,7 +699,43 @@ function Stepper({
   )
 }
 
-// A range that sets its value once the pointer or key lets go, so the picture is drawn once.
+// A number field that can be emptied while typing: it sets a value only for a whole number of 1 or
+// more, and shows the value again when it loses focus.
+function NumberInput({
+  value,
+  onChange,
+  ...props
+}: {
+  id: string
+  max: number
+  value: number
+  onChange: (value: number) => void
+  className?: string
+  disabled?: boolean
+}) {
+  const [text, setText] = useState(String(value))
+  const [synced, setSynced] = useState(value)
+  if (synced !== value) {
+    setSynced(value)
+    setText(String(value))
+  }
+  return (
+    <Input
+      {...props}
+      type="number"
+      min={1}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value)
+        const number = Number(event.target.value)
+        if (event.target.value !== '' && Number.isInteger(number) && number >= 1) onChange(number)
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  )
+}
+
+// Sets its value once the pointer or key lets go, so the picture is drawn once.
 function Slider({
   label,
   unit,
@@ -745,7 +772,7 @@ function Slider({
           className="w-full accent-foreground"
           onChange={(event) => setShown(Number(event.target.value))}
           onPointerUp={() => onChange(shown)}
-          onKeyUp={() => onChange(shown)}
+          onKeyUp={(event) => SLIDER_KEYS.has(event.key) && shown !== value && onChange(shown)}
           onBlur={() => shown !== value && onChange(shown)}
         />
       )}

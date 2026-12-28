@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Exports
-  # Mushaf pages drawn for export (Exports::MushafPages), with the mushaf they belong to and the
-  # mushafs to choose from.
   class MushafPagesResource < ApplicationResource
     typelize mushaf: '{ id: number; name: string; fontCode: string; pagesCount: number; linesPerPage: number }'
     attribute(:mushaf) do |pages|
@@ -26,8 +24,6 @@ module Exports
     one :bismillah_font, resource: FontFilesResource
 
     typelize mushafs: 'Array<{ id: number; name: string }>'
-    attribute(:mushafs) do
-      Mushaf.where(enabled: true).order(:id).pluck(:id, :name).map { |id, name| { id:, name: name.to_s } }
-    end
+    attribute(:mushafs) { |pages| pages.choices.map { |mushaf| { id: mushaf.id, name: mushaf.name.to_s } } }
   end
 end

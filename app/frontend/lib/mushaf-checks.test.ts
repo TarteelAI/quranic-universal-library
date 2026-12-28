@@ -32,7 +32,6 @@ describe('findAnomalies', () => {
   })
 
   it('needs more than the threshold for spacing and width', () => {
-    // 10 and 20 apart is not enough; 10.5 and 20.5 is.
     const pages = [{ page: 1, lines: [line(1, 8, 5, 500), line(2, 8, 15, 520), line(3, 8, 25.5, 540.5)] }]
     expect(findAnomalies(pages, DEFAULT_CHECKS)).toEqual([
       {

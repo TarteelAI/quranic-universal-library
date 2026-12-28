@@ -1,7 +1,6 @@
 import type { FullConfig } from '@playwright/test'
 
-// A reused Rails server may have been started without the page groups the specs need, or be an
-// old build that still serves the catalog from the ERB views.
+// Stops the run when a reused Rails server lacks the page groups the specs need.
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0].use.baseURL
   // A server behind Cloudflare Access (staging) takes the service token from the environment.

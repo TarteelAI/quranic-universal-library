@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module Search
-  # The scripts the Quran search shows its ayahs in: the text column, its label, and the font that
-  # draws it (a Fonts::UrlResolver code; nil draws it in the page's Arabic fallback).
+  # `font` is a Fonts::UrlResolver code; nil draws the text in the page's Arabic fallback.
   module DisplayScripts
     Script = Data.define(:column, :label, :font)
 
@@ -23,7 +22,6 @@ module Search
     BY_COLUMN = ALL.index_by(&:column).freeze
     DEFAULT = ALL.first
 
-    # The script a request names, else the default.
     def self.find(column)
       BY_COLUMN.fetch(column.to_s, DEFAULT)
     end

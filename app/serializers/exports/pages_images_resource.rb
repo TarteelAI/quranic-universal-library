@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Exports
-  # Props of /exports/images (Exports::PagesController#images): what the image tool's pickers
-  # offer. The pictures are drawn in the browser from the export pages.
   class PagesImagesResource < ApplicationResource
     typelize kind: [:string, { enum: PagesController::KINDS }]
     attribute(:kind) { |page| page[:kind] }
@@ -15,7 +13,7 @@ module Exports
     attribute(:word_scripts) { |page| PagesIndexResource.scripts(page[:word_scripts]) }
     attribute(:ayah_scripts) { |page| PagesIndexResource.scripts(page[:ayah_scripts]) }
     attribute(:mushafs) do |page|
-      page[:mushafs].map { |id, name, pages| { id:, name: name.to_s, pagesCount: pages.to_i } }
+      page[:mushafs].map { |mushaf| { id: mushaf.id, name: mushaf.name.to_s, pagesCount: mushaf.pages_count.to_i } }
     end
     attribute(:outline_fonts) { Options::OUTLINE_FONTS }
     attribute(:surahs) { |page| page[:surahs] }

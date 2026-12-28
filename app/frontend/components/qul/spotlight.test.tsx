@@ -128,7 +128,7 @@ describe('Spotlight', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('groups a query into resources, pages and tools, and leaves out docs', async () => {
+  it('groups a query into resources, pages and tools', async () => {
     openSpotlight()
 
     fireEvent.change(field(), { target: { value: 'ibn' } })
@@ -146,21 +146,11 @@ describe('Spotlight', () => {
     fireEvent.change(field(), { target: { value: 'tajweed' } })
     await waitFor(() => group('Tools'))
     expect(within(group('Tools')).getByRole('option').textContent).toContain('Tajweed rules')
-
-    fireEvent.change(field(), { target: { value: 'download' } })
-    await waitFor(() =>
-      expect(within(dialog()).getByRole('status').textContent).toBe('No resources, pages or tools match “download”.'),
-    )
-    expect(within(dialog()).queryByText('How to download')).toBeNull()
-    expect(within(dialog()).queryByRole('group', { name: 'Docs' })).toBeNull()
-    expect(docsIndexCalls()).toEqual([])
   })
 
-  describe('with the docs search on', () => {
-    const docsOn = { props: {}, shared: { nav: { ...nav, docsSearch: true } } }
-
+  describe('the docs', () => {
     it('asks for the docs index once, on the first query, and lists a heading hit as a docs result', async () => {
-      openSpotlight(docsOn)
+      openSpotlight()
       await waitFor(() => group('Popular resources'))
       expect(docsIndexCalls()).toEqual([])
       expect(field().getAttribute('placeholder')).toBe('Search resources, docs, pages and tools…')
@@ -178,7 +168,7 @@ describe('Spotlight', () => {
 
     it('opens a docs result at its heading as an Inertia visit', async () => {
       const visit = vi.spyOn(router, 'visit').mockImplementation(() => {})
-      openSpotlight(docsOn)
+      openSpotlight()
 
       fireEvent.change(field(), { target: { value: 'ayah highlighting' } })
       fireEvent.click(await waitFor(() => within(group('Docs')).getByRole('option')))
@@ -186,7 +176,7 @@ describe('Spotlight', () => {
     })
 
     it('names the docs when nothing matches', async () => {
-      openSpotlight(docsOn)
+      openSpotlight()
 
       fireEvent.change(field(), { target: { value: 'zzz' } })
       await waitFor(() =>
@@ -200,7 +190,7 @@ describe('Spotlight', () => {
       fetchMock.mockImplementation((url: string) =>
         Promise.resolve(url === '/docs/search-index' ? new Response('', { status: 500 }) : answer(url)),
       )
-      openSpotlight(docsOn)
+      openSpotlight()
 
       fireEvent.change(field(), { target: { value: 'zzz' } })
       await waitFor(() =>

@@ -57,7 +57,7 @@ module Site
     end
 
     typelize resources: :number, languages: :number, contributors: :number, apps_count: :number,
-             apps_page: :boolean, content_pages: :boolean, start_pages: :boolean
+             apps_page: :boolean, start_pages: :boolean
 
     attribute(:resources) { |page| page[:stats].call.resources }
     attribute(:languages) { |page| page[:stats].call.languages }
@@ -84,11 +84,9 @@ module Site
     many :goals, source: proc { PageGroups.enabled?(:start) ? GuidedSetup::GOALS.values : [] },
                  resource: Start::GoalResource
     many :kits, source: proc { self[:kits].call }, resource: Start::KitCardResource
-    # Whether the apps directory and the tools overview are new pages (Inertia visits) or old
-    # pages; with the `apps` group off there is no apps directory, and with `start` off no guided
-    # setup or kits.
+    # Whether the apps directory and the guided setup and kits are served: with the `apps` group
+    # off there is no apps directory, and with `start` off no guided setup or kits.
     attribute(:apps_page) { PageGroups.enabled?(:apps) }
-    attribute(:content_pages) { PageGroups.enabled?(:content) }
     attribute(:start_pages) { PageGroups.enabled?(:start) }
   end
 end

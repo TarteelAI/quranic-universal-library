@@ -140,7 +140,7 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
 
   shared_examples 'docs routing fall-through' do
     it 'serves Markdown and keeps every other answer of /docs/:key' do
-      page = PageGroups.enabled?(:content) ? Content::DocsController : CommunityController
+      page = Content::DocsController
 
       get '/docs/tutorials.md'
       expect_markdown('tutorials')
@@ -185,7 +185,7 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
     end
   end
 
-  describe 'with the content page group on', page_groups: ['content'] do
+  describe 'beside the docs pages' do
     include_examples 'docs routing fall-through'
 
     it 'answers an Inertia visit with the new page' do
@@ -193,9 +193,5 @@ RSpec.describe 'Raw docs Markdown (/docs/:key.md, Accept: text/markdown)', type:
 
       expect(response.parsed_body).to include('component' => 'content/DocsPage')
     end
-  end
-
-  describe 'with the content page group off', page_groups: [] do
-    include_examples 'docs routing fall-through'
   end
 end

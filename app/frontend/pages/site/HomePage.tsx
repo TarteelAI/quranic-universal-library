@@ -910,7 +910,7 @@ function Kits({ kits }: { kits: SiteHomeShow['kits'] }) {
 
 /* ---------------- open source ---------------- */
 
-function OpenSource({ tools, contentPages }: SiteHomeShow) {
+function OpenSource({ tools }: SiteHomeShow) {
   const stars = useGitHubStars()
   return (
     <Section>
@@ -946,7 +946,7 @@ function OpenSource({ tools, contentPages }: SiteHomeShow) {
               </a>
             </Button>
             <Button variant="ghost" asChild>
-              <NavAnchor link={{ href: '/tools', inertia: contentPages }}>See all tools</NavAnchor>
+              <NavAnchor link={{ href: '/tools', inertia: true }}>See all tools</NavAnchor>
             </Button>
           </div>
         </div>

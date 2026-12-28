@@ -105,7 +105,6 @@ export const homePageProps: SiteHomeShow = {
   ],
   kits: [kitCard],
   appsPage: true,
-  contentPages: true,
   startPages: true,
 }
 

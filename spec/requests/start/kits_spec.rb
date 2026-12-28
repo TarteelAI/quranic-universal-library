@@ -107,7 +107,7 @@ RSpec.describe 'Starter kits (/kits)', type: :request do
     end
   end
 
-  describe 'with the start page group off', page_groups: ['apps', 'content'] do
+  describe 'with the start page group off', page_groups: ['apps'] do
     it 'is a 404' do
       ['/kits', '/kits/indopak-urdu'].each do |path|
         get path

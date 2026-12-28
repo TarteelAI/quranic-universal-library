@@ -14,7 +14,4 @@ class SiteNavResource < ApplicationResource
   # The kinds of resource the request form offers, with the fields each asks for; empty while the
   # `requests` group is off.
   many :request_types, resource: Requests::TypeResource
-  # The docs search index (/docs/search-index) exists while the docs pages are new pages.
-  typelize docs_search: :boolean
-  attribute(:docs_search) { PageGroups.enabled?(:content) }
 end

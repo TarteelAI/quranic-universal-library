@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module Content
-  # /faq, /credits and /tools, while the `content` page group is on (PageGroups). They read what
-  # the old pages read: Faq.published; Contributor.published, the acknowledgements in
+  # /faq, /credits and /tools. They read what the old pages read: Faq.published; Contributor.published, the acknowledgements in
   # ApplicationHelper#contributors and the GitHub code contributors; and the contribution tools
   # (ToolsHelper#developer_tools) in the Contribute menu's groups. The tools overview links to the
   # old tool pages, which keep enforcing access.

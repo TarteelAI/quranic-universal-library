@@ -1,5 +1,5 @@
 {
-  "bundle": "57f7c7a5f162",
+  "bundle": "4014a8c80f73",
   "files": {
     "README.md": "8f05e437a1233bf316de8c327c632821620712a2814e260636b0afa1ccfab989",
     "qul/chapters.json": "6d24c862ccca0ec20f7a1cc4b94dda36a4567561665c65d345294a07d856e5b8",
@@ -9,9 +9,9 @@
     "qul/mushaf_words.json": "9c38e6bcaf86a4ebb35178901aa06a870d8d2c6497cf9f47824be6b64cc85976",
     "qul/mushafs.json": "e140044b47abc180b09b6f3cd90ada1ee52e9c8682e62689b823b38bc0ec8a45",
     "qul/qiraat.json": "dcc762d8bb9a6bdee96fa2b16e0e21a7b31caaa1fa13ca47085488345c7d95bb",
-    "qul/resource_contents.json": "d815269e475bd3ada04d74db7b7474cbfe9531948fb180321f095ef4b19c7b8e",
+    "qul/resource_contents.json": "e1e5fad45905c910e620aca25f690366cd51f75fc814a5d8704f3226d2dbf841",
     "qul/riwayat.json": "2eda510c1f53b163b353b3530c0079a47ccf6725045e67658b4eea3bcf6ed5db",
-    "qul/scripts.json": "7342d334fea4ccf582f3678500439ae2ca60a2b6f828394ea4aa2345b4407c75",
+    "qul/scripts.json": "4bc70017c759f678cb72dc477166571587ee0c431583f845295500377b81e1a0",
     "qul/verses.json": "b52d44f57d6169150f93c5c82b17347f2c0ca3e617a0524d56ee0259aab26cf5",
     "qul/words.json": "bdfc007d8fc0276931ab60e5bade581e4f2deed17333c1af10690cd3155bf053",
     "upstream/ayah-map.json": "03947f01f4450ddc7728c33543db743a80726be1719dff0e7376986dea544fe8",

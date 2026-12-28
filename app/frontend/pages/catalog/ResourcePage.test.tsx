@@ -80,10 +80,29 @@ describe('catalog/ResourcePage', () => {
     expect(screen.getByText('View only')).toBeDefined()
   })
 
-  it('says so when the resource has no files', () => {
+  it('offers a coding agent the skill prompt and the qul add command for the resource', () => {
+    renderPage(ResourcePage, { props, url })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).getByRole('link', { name: '/skill/SKILL.md' }).getAttribute('href')).toBe('/skill/SKILL.md')
+    expect(within(agent).getByText('qul add tafsir-ibn-kathir')).toBeDefined()
+  })
+
+  it('points no agent or CLI at a restricted resource', () => {
+    renderPage(ResourcePage, {
+      props: { ...props, canDownload: true, restriction: 'Ask the publisher first.' },
+      url,
+    })
+
+    expect(screen.queryByRole('region', { name: 'Use with an AI agent' })).toBeNull()
+    expect(screen.queryByText(/qul add/)).toBeNull()
+  })
+
+  it('says so when the resource has no files, and points no agent or CLI at it', () => {
     renderPage(ResourcePage, { props: { ...props, files: [] }, url })
 
     expect(screen.getByText('This resource has no files to download yet.')).toBeDefined()
+    expect(screen.queryByRole('region', { name: 'Use with an AI agent' })).toBeNull()
   })
 
   it('lists what it works with, requires first', () => {
@@ -221,9 +240,12 @@ describe('catalog/ResourcePage', () => {
 
     const panel = screen.getByRole('tabpanel')
     expect(within(panel).getByRole('heading', { name: 'Licence not yet confirmed' })).toBeDefined()
-    // The credit line QUL adds is there without a licence too, with the source.
-    expect(within(panel).getByText(/^Quranic Universal Library: /).textContent).toContain('?tab=licence')
+    // The credit line and the link to this tab are there without a licence too, with the source.
+    expect(within(panel).getByText(/^For the full licence, see /).textContent).toContain('?tab=licence')
     expect(within(panel).getByRole('link', { name: 'Quran.com' }).getAttribute('href')).toBe('https://quran.com')
+    // The notice at the foot puts the terms on the developer and links the issue form.
+    expect(within(panel).getByText(/^Availability on QUL does not imply permission/)).toBeDefined()
+    expect(within(panel).getByRole('link', { name: 'contact us' }).getAttribute('href')).toBe(props.issueUrl)
   })
 
   it('shows the full terms of a licence on the Licence tab', () => {
@@ -247,6 +269,10 @@ describe('catalog/ResourcePage', () => {
     expect(within(panel).getByText('Font development: KFGQPC')).toBeDefined()
     expect(within(panel).getByText('Dar Al-Maarifah')).toBeDefined()
     expect(within(panel).getByText('King Fahd Glorious Quran Printing Complex.')).toBeDefined()
+    // Credits sit in the How to credit section, under the line to copy.
+    const credit = within(panel).getByRole('heading', { name: 'How to credit' }).closest('section') as HTMLElement
+    expect(within(credit).getByText('Font development: KFGQPC')).toBeDefined()
+    expect(within(panel).queryByRole('heading', { name: 'Credits' })).toBeNull()
     expect(within(panel).getAllByRole('link', { name: 'hello@qul.tarteel' })[0].getAttribute('href')).toBe(
       'mailto:hello@qul.tarteel',
     )
@@ -258,6 +284,28 @@ describe('catalog/ResourcePage', () => {
     expect(within(panel).queryByRole('heading', { name: 'Know the licence?' })).toBeNull()
   })
 
+  it.each([
+    ['confirmed', 'Confirmed', null, 'What you can do'],
+    [
+      'published',
+      'Published terms',
+      /^These terms come from the source\. QUL shares this resource under them/,
+      "What the source's terms say",
+    ],
+    ['unverified', 'Unverified', /^This is our best reading of the licence/, 'What we understand the terms to be'],
+  ] as const)('says how sure QUL is of a %s licence', (confidence, badge, line, usage) => {
+    renderPage(ResourcePage, { props: { ...props, tab: 'licence', licence: { ...licenceTerms, confidence } }, url })
+
+    const panel = screen.getByRole('tabpanel')
+    const header = within(panel)
+      .getByRole('heading', { name: 'QCF V4 Tajweed font notice' })
+      .closest('section') as HTMLElement
+    expect(within(header).getByText(badge)).toBeDefined()
+    if (line) expect(within(header).getByText(line)).toBeDefined()
+    else expect(header.textContent).not.toMatch(/confirmed these terms|published terms|best reading/)
+    expect(within(panel).getByRole('heading', { name: usage })).toBeDefined()
+  })
+
   it('leaves out the parts a licence has nothing for', () => {
     const licence = { ...licenceTerms, allowed: null, terms: null, notes: null, credits: [], specialThanks: [] }
     renderPage(ResourcePage, { props: { ...props, tab: 'licence', licence }, url })
@@ -266,7 +314,7 @@ describe('catalog/ResourcePage', () => {
     expect(within(panel).queryByRole('heading', { name: 'Allowed' })).toBeNull()
     expect(within(panel).getByRole('heading', { name: 'Not allowed' })).toBeDefined()
     expect(within(panel).queryByRole('heading', { name: 'Terms and conditions' })).toBeNull()
-    expect(within(panel).queryByRole('heading', { name: 'Credits' })).toBeNull()
+    expect(within(panel).queryByText('Special thanks')).toBeNull()
   })
 
   it('starts the download sign-in returned for in a hidden frame, and takes it out of the URL', async () => {

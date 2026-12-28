@@ -20,7 +20,8 @@ module Catalog
     # sanitized HTML), what the resource's own link adds to them (a note, credits, special thanks,
     # its source) and how to reach the copyright holder.
     LicenceTerms = Data.define(:name, :title, :short_name, :summary, :url, :allowed, :ask_first, :prohibited,
-                               :terms, :notes, :credits, :special_thanks, :copyright_holders, :contact,)
+                               :terms, :notes, :credits, :special_thanks, :copyright_holders, :contact,
+                               :confidence,)
     # A label with a link where there is one (an email address, a web page).
     Reference = Data.define(:label, :href)
     # How to credit the resource: the credit line of the resource's link or its licence, and the
@@ -83,7 +84,12 @@ module Catalog
       format = Taxonomy.format_for(file.file_type)
       Download.new(id: file.id, name: file.file_type.to_s.strip, filename: blob.filename.to_s, format:,
                    format_label: Taxonomy.label(Taxonomy.formats, format), byte_size: blob.byte_size,
-                   md5: Base64.decode64(blob.checksum.to_s).unpack1('H*'),) # rubocop:disable Naming/VariableNumber
+                   md5: md5(blob).to_s,) # rubocop:disable Naming/VariableNumber
+    end
+
+    # The hex MD5 of a blob, or nil for a blob made without a checksum.
+    def self.md5(blob) # rubocop:disable Naming/VariableNumber -- the digest's name
+      Base64.decode64(blob.checksum).unpack1('H*') if blob.checksum.present?
     end
 
     # A URL an editor typed, if it is a web URL: the page links it, so javascript: and the like stay out.
@@ -94,8 +100,13 @@ module Catalog
 
     # The licence of a resource's content, or nil (the Licence tab and the bundle's zip README).
     def self.licence(resource)
-      licence = resource.resource_content&.resource_licence&.licence
+      licence = published_licence(resource)&.licence
       Licence.new(name: licence.badge_name, url: web_url(licence.url), summary: licence.summary.presence) if licence
+    end
+
+    def self.published_licence(resource)
+      link = resource.resource_content&.resource_licence
+      link if link&.published?
     end
 
     def files
@@ -178,9 +189,11 @@ module Catalog
       @licence = licence_terms
     end
 
+    # A short credit line ("<resource> by <author>", else the resource's name) and the licence tab,
+    # which holds the full terms and credits.
     def attribution
-      line = resource_licence&.attribution_text.to_s.strip.presence
-      Attribution.new(line:, qul: "Quranic Universal Library: #{resource.licence_tab_url}")
+      line = resource_licence&.attribution_text.to_s.strip.presence || resource.catalog_name
+      Attribution.new(line:, qul: "For the full licence, see #{resource.licence_tab_url}")
     end
 
     # Where the resource comes from, as its licence link names it. The content's data source is
@@ -215,10 +228,16 @@ module Catalog
       "#{ISSUE_FORM}?#{{ template: 'content_issue.yml', resource_type: option, **fields }.to_query}"
     end
 
+    # The published files that have a blob, in order. Files the caller preloaded (with their
+    # blobs) are read as they are, so a page per resource adds no query.
+    def published_files
+      @published_files ||= files_in_order.select { |file| file.file.attached? }
+    end
+
     private
 
     def resource_licence
-      resource.resource_content&.resource_licence
+      self.class.published_licence(resource)
     end
 
     def licence_terms # rubocop:disable Metrics/AbcSize -- one prop per licence field
@@ -235,7 +254,7 @@ module Catalog
         notes: sanitize.call(link.notes), copyright_holders: sanitize.call(licence.copyright_holders),
         credits: [licence.credits, link.credits].filter_map(&sanitize),
         special_thanks: [licence.special_thanks, link.special_thanks].filter_map(&sanitize),
-        contact: contact(licence.contact),
+        contact: contact(licence.contact), confidence: link.confidence,
       )
     end
 
@@ -250,9 +269,12 @@ module Catalog
       Reference.new(label: value, href:)
     end
 
-    def published_files
-      @published_files ||= resource.downloadable_files.where(published: true).with_attached_file
-        .order(:position, :id).select { |file| file.file.attached? }
+    # Positions in SQL order: a file without one comes last.
+    def files_in_order
+      files = resource.downloadable_files
+      return files.where(published: true).with_attached_file.order(:position, :id) unless files.loaded?
+
+      files.select(&:published).sort_by { |file| [file.position || Float::INFINITY, file.id] }
     end
 
     def group_links(group, outgoing, incoming)

@@ -38,10 +38,17 @@ module MushafLayouts
     end
 
     def lines
-      words = page_words.group_by(&:line_number)
-      alignments = MushafLineAlignment.where(mushaf_id: mushaf.id, page_number: number).index_by(&:line_number)
+      alignments = MushafLineAlignment.where(mushaf_id: mushaf.id, page_number: number)
+      self.class.build_lines(mushaf.lines_per_page, page_words, alignments)
+    end
 
-      (1..mushaf.lines_per_page).filter_map do |line_number|
+    # The lines of one page from its words (in position_in_page order) and its alignment rows.
+    # Exports::MushafPages builds many pages' lines from rows it loads together.
+    def self.build_lines(lines_per_page, page_words, alignments)
+      words = page_words.group_by(&:line_number)
+      alignments = alignments.index_by(&:line_number)
+
+      (1..lines_per_page).filter_map do |line_number|
         alignment = alignments[line_number]
         next if alignment.nil? && !words.key?(line_number)
 
@@ -55,6 +62,12 @@ module MushafLayouts
       end
     end
 
+    # Keeps each verse's words together, verses in the order they start on the line, as the old
+    # preview does. A few marks sit after the next verse's first word in position_in_page.
+    def self.in_verse_order(words)
+      words.group_by(&:verse_id).values.flatten
+    end
+
     private
 
     # mushaf_words has no index on (mushaf_id, page_number); Postgres reads the mushaf's rows
@@ -66,12 +79,6 @@ module MushafLayouts
         .order(:position_in_page)
         .select(:id, :text, :char_type_name, :line_number, :verse_id)
         .to_a
-    end
-
-    # Keeps each verse's words together, verses in the order they start on the line, as the old
-    # preview does. A few marks sit after the next verse's first word in position_in_page.
-    def in_verse_order(words)
-      words.group_by(&:verse_id).values.flatten
     end
   end
 end

@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require 'clone_helper'
+
+# The export pages (/exports/*, Exports::PagesController), which scripts/export.js screenshots and
+# the line scripts read: their props, the `#content[data-file-name]` they draw, and the classes and
+# data attributes of a mushaf page.
+RSpec.describe 'Export pages (/exports/*)', type: :request do
+  let(:html) { { 'Accept' => 'text/html' } }
+  let(:mushaf) { Mushaf.find(2) }
+
+  before { host! 'localhost' }
+
+  it 'draws a word in a page font, with its file name, and no theme or analytics' do
+    SsrServer.with_ssr do
+      get '/exports/word', params: { word: '1:1:2', script: 'code_v2', font_size: '400' }, headers: html
+    end
+
+    expect(response).to have_http_status(:ok)
+    expect(inertia).to render_component('exports/WordExportPage')
+    expect(inertia.props).to include(location: '1:1:2', previousKey: '1:1:1', nextKey: '1:1:3', script: 'code_v2',
+                                     fileName: 'word/code_v2/1/1/2', fontSize: 200,)
+    expect(inertia.props[:text]).to include(rendering: 'glyph')
+    expect(inertia.props[:text][:fonts].first[:family]).to start_with('v2-p')
+    page = response.parsed_body
+    expect(page.at('#content')['data-file-name']).to eq('word/code_v2/1/1/2')
+    expect(page.at('head meta[name="robots"]')['content']).to eq('noindex')
+    expect(response.body).not_to include('googletagmanager', 'qul-theme')
+  end
+
+  it 'finds a word by its index and falls back to QPC V1 for a script a word does not have' do
+    get '/exports/word', params: { word: '1', script: 'image' }, headers: html
+    expect(inertia.props).to include(location: '1:1:1', script: 'code_v1', fileName: 'word/code_v1/1/1/1')
+  end
+
+  it 'draws an ayah in a text script' do
+    get '/exports/ayah', params: { ayah: '2:255', script: 'text_qpc_hafs' }, headers: html
+
+    expect(inertia).to render_component('exports/AyahExportPage')
+    verse = Verse.find_by!(verse_key: '2:255')
+    expect(inertia.props).to include(verseKey: '2:255', fileName: 'ayah/text_qpc_hafs/2/255', fontSize: 36)
+    expect(inertia.props[:text]).to include(rendering: 'text', text: verse.text_qpc_hafs)
+  end
+
+  it 'answers 404 for an unknown word or ayah' do
+    get '/exports/word', params: { word: '200:1:1' }, headers: html
+    expect(response).to have_http_status(:not_found)
+    get '/exports/ayah', params: { ayah: '115:1' }, headers: html
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'draws a mushaf page with the classes and data attributes the scripts read' do
+    SsrServer.with_ssr do
+      get '/exports/mushaf_page', params: { mushaf_id: mushaf.id, page_number: 2, css_class: 'tracing-mushaf x"y' },
+                                  headers: html
+    end
+
+    expect(inertia).to render_component('exports/MushafPageExportPage')
+    expect(inertia.props).to include(fileName: "mushaf/#{mushaf.id}/2", pageNumber: 2, cssClass: 'tracing-mushaf')
+    expect(inertia.props[:pages]).to include(rendering: 'font')
+    page = response.parsed_body
+    expect(page.at('#content')['data-file-name']).to eq("mushaf/#{mushaf.id}/2")
+    expect(page.at('#content')['class']).to include('tracing-mushaf')
+    expect(page.at('#content .page#page-2')).to be_present
+    word_lines = MushafWord.where(mushaf_id: mushaf.id, page_number: 2).distinct.pluck(:line_number)
+    aligned = MushafLineAlignment.where(mushaf_id: mushaf.id, page_number: 2).pluck(:line_number)
+    expect(page.css('.line-container[data-line]').map { |line| line['data-line'].to_i })
+      .to eq((word_lines | aligned).sort)
+    expect(page.at('.line--surah-name .surah-header')).to be_present
+    word = MushafWord.where(mushaf_id: mushaf.id, page_number: 2).order(:position_in_page).first
+    char = page.at("#content .ayah-container .char[data-id='#{word.id}']")
+    expect(char['data-location']).to eq(word.word.location)
+    expect(char['data-position']).to eq(word.position_in_verse.to_s)
+  end
+
+  it 'reads the leading digits of a number, as scripts/export.js sends `mushaf_id=2}`' do
+    get '/exports/mushaf_page', params: { mushaf_id: "#{mushaf.id}}", page_number: '7' }, headers: html
+    expect(inertia.props).to include(fileName: "mushaf/#{mushaf.id}/7", pageNumber: 7)
+  end
+
+  it 'draws a mushaf page in an outline font' do
+    get '/exports/mushaf_page', params: { mushaf_id: mushaf.id, page_number: 3, font: 'qpc-dotted' }, headers: html
+    expect(inertia.props).to include(outlineFont: 'qpc-dotted')
+    expect(inertia.props[:pages][:fonts].first[:sources].first[:url]).to include('KFGQPCDotFont')
+  end
+
+  it 'draws a set of pages and clamps the set and its size' do
+    get '/exports/mushaf', params: { mushaf_id: mushaf.id, per_page: '5', page: '999' }, headers: html
+
+    expect(inertia).to render_component('exports/MushafExportPage')
+    last = (mushaf.pages_count / 5.0).ceil
+    expect(inertia.props).to include(perPage: 5, page: last, pageCount: last)
+    expect(inertia.props[:pages][:pages].pluck(:number).last).to eq(mushaf.pages_count)
+    expect(inertia.props[:pages][:mushafs]).to include(include(id: mushaf.id))
+  end
+
+  it 'answers 404 for an unknown mushaf' do
+    get '/exports/mushaf_page', params: { mushaf_id: 999_999 }, headers: html
+    expect(response).to have_http_status(:not_found)
+  end
+end

@@ -42,7 +42,9 @@ module DraftContent
           id, live_text = existing[draft.verse_id]
           imported_ids << draft.id
           # A draft that is exactly the live translation leaves the live row as it is
-          next if unchanged?(draft, live_text, live_footnotes, footnotes)
+          kind = approval_kind(draft, id, live_text, live_footnotes, footnotes)
+          count_ayahs(kind, verse.verse_key)
+          next if kind == :unchanged
 
           row = translation_row(draft, verse)
 
@@ -67,6 +69,13 @@ module DraftContent
     # The draft adds or updates footnotes, or drops live ones
     def footnote_changes?(draft)
       draft.foot_notes.present? || Array(draft.meta_value('removed-foot-note-ids')).any?
+    end
+
+    # What approving the draft does to the ayah whose live translation has this id (nil: none)
+    def approval_kind(draft, id, live_text, live_footnotes, footnotes)
+      return :unchanged if unchanged?(draft, live_text, live_footnotes, footnotes)
+
+      id ? :updated : :created
     end
 
     def unchanged?(draft, live_text, live_footnotes, footnotes)

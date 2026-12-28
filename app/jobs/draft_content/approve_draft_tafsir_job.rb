@@ -20,6 +20,7 @@ module DraftContent
 
         tafsir = Tafsir.for_verse(verse, @resource) || Tafsir.new
         set_tafsir_attributes(tafsir, draft, verse, verses)
+        count_tafsir(tafsir)
         tafsir.save(validate: false)
 
         imported_ids << tafsir.id
@@ -35,6 +36,15 @@ module DraftContent
 
       Draft::Tafsir.where(id: draft_ids).update_all(imported: true) if draft_ids.any?
       archive_old_tafsirs(imported_ids)
+    end
+
+    # A tafsir row covers a group of ayahs: every ayah of the group counts
+    def count_tafsir(tafsir)
+      kind = if tafsir.new_record? then :created
+             elsif tafsir.text_changed? then :updated
+             else :unchanged
+             end
+      count_ayahs(kind, tafsir.verse_key, [tafsir.group_verses_count.to_i, 1].max)
     end
 
     def import_from_draft_content

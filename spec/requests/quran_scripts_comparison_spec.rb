@@ -25,6 +25,15 @@ RSpec.describe 'Quran scripts comparison (P7.2)', type: :request do
     WordText.upsert_all(rows, unique_by: %i[script_id word_id])
   end
 
+  it 'offers the ayah comparison the text scripts of the scripts rows' do
+    get '/compare_ayah?keys=1:1&script=text_uthmani'
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('<option selected="selected" value="text_uthmani">')
+    get '/compare_ayah?keys=1:1&script=code_v1' # a glyph column is no text script: back to Hafs
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('<option selected="selected" value="text_qpc_hafs">')
+  end
+
   it 'lists the Madani and Indopak scripts from the seed in the old order' do
     expect(Script.in_family('madani').count).to eq(7)
     presenter_scripts = Script.in_family('madani').select { |s| s.meta_data['charset_position'] }.sort_by { |s| s.meta_data['charset_position'] }.map(&:column_name)

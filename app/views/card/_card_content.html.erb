@@ -24,27 +24,15 @@
     <% end %>
 
     <div class="flex flex-col items-center justify-center flex-grow">
-      <% if local_assigns[:is_quran_script] %>
-        <%= render 'quran_script_preview',
-                   resource: card.resource_content
-        %>
-      <% else %>
-        <div class="flex items-center justify-center w-full transform group-hover:scale-105 transition-transform duration-300">
-          <% if card.respond_to?(:icon) && card.icon.present? %>
-            <% if card.icon.start_with?('fa-') %>
-              <i class="fa text-white text-8xl md:text-9xl <%= card.icon %> opacity-90 group-hover:opacity-100 transition-opacity"></i>
-            <% else %>
-              <%= image_tag "card-icon/#{card.icon}", alt: "#{card.name || card.title} icon", class: "max-w-full h-auto opacity-90 group-hover:opacity-100 transition-opacity" %>
-            <% end %>
+      <div class="flex items-center justify-center w-full transform group-hover:scale-105 transition-transform duration-300">
+        <% if card.respond_to?(:icon) && card.icon.present? %>
+          <% if card.icon.start_with?('fa-') %>
+            <i class="fa text-white text-8xl md:text-9xl <%= card.icon %> opacity-90 group-hover:opacity-100 transition-opacity"></i>
+          <% else %>
+            <%= image_tag "card-icon/#{card.icon}", alt: "#{card.name || card.title} icon", class: "max-w-full h-auto opacity-90 group-hover:opacity-100 transition-opacity" %>
           <% end %>
-        </div>
-      <% end %>
-
-      <% if local_assigns[:show_download] %>
-        <div class="flex w-full items-center flex-col justify-center mt-8">
-          <%= render 'card/download_dropdown', resource: card %>
-        </div>
-      <% end %>
+        <% end %>
+      </div>
     </div>
   </div>
 

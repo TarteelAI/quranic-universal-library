@@ -36,7 +36,7 @@
                 <ul class="space-y-3">
                   <% resources.each do |resource| %>
                     <li>
-                      <%= link_to resource.name, detail_resources_path(resource.resource_type, resource.id), class: "text-blue-600 hover:text-blue-800 underline" %>
+                      <%= link_to resource.name, catalog_resource_path(resource.resource_type, resource.id), class: "text-blue-600 hover:text-blue-800 underline" %>
                     </li>
                   <% end %>
                 </ul>

@@ -14,7 +14,7 @@ RSpec.describe 'Starter kits (/kits)', type: :request do
     inertia.props.deep_symbolize_keys
   end
 
-  describe 'with the start, catalog and home page groups on', page_groups: ['start', 'catalog', 'home', 'apps'] do
+  describe 'with the start page group on', page_groups: ['start', 'apps'] do
     it 'renders the kits index with a card for each kit, server-rendered' do
       SsrServer.with_ssr { get '/kits' }
 
@@ -41,7 +41,7 @@ RSpec.describe 'Starter kits (/kits)', type: :request do
       expect(response).to have_http_status(:ok)
       expect(inertia).to render_component('start/KitPage')
       expect(props).to include(key: 'indopak-urdu', title: kit.title, description: kit.description,
-                               kitsPath: '/kits', catalogPages: true, downloadMode: 'sign_in',
+                               kitsPath: '/kits', downloadMode: 'sign_in',
                                typeCounts: ['1 mushaf layout', '1 Quran script', '1 font', '2 translations',
                                             '1 tafsir', '1 Quran metadata',],)
       expect(props[:items].map { |item| [item[:need], item[:resource][:toParam], item[:alternative]&.dig(:toParam)] })
@@ -107,17 +107,7 @@ RSpec.describe 'Starter kits (/kits)', type: :request do
     end
   end
 
-  describe 'with the start group on and the catalog group off', page_groups: ['start'] do
-    it 'serves the kit page, its cards linking the old detail pages' do
-      get '/kits/indopak-urdu'
-
-      expect(inertia).to render_component('start/KitPage')
-      expect(props[:catalogPages]).to be(false)
-      expect(props[:items].size).to eq(kit.items.size)
-    end
-  end
-
-  describe 'with the start page group off', page_groups: ['home', 'catalog', 'apps', 'content'] do
+  describe 'with the start page group off', page_groups: ['apps', 'content'] do
     it 'is a 404' do
       ['/kits', '/kits/indopak-urdu'].each do |path|
         get path

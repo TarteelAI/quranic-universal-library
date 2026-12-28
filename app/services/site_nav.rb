@@ -51,7 +51,6 @@ class SiteNav
 
   # `tools` are the contributor tools (ToolsHelper#developer_tools): anything with a title and a url.
   def initialize(tools:)
-    @catalog = PageGroups.enabled?(:catalog)
     @apps = PageGroups.enabled?(:apps)
     @content = PageGroups.enabled?(:content)
     @home = Link.new(label: 'Home', href: '/', inertia: true)
@@ -77,8 +76,8 @@ class SiteNav
     Rails.application.routes.url_helpers
   end
 
-  def catalog_link(label, href, **options)
-    Link.new(label:, href:, inertia: @catalog, **options)
+  def catalog_link(label, href, **)
+    Link.new(label:, href:, inertia: true, **)
   end
 
   def type_link(type, **options)
@@ -164,7 +163,7 @@ class SiteNav
       type_link(type, description: type.summary, category: type.category.key)
     end
     Menu.new(
-      label: 'Resources', href: '/resources', overview: 'Browse all resources', inertia: @catalog,
+      label: 'Resources', href: '/resources', overview: 'Browse all resources', inertia: true,
       groups: [Group.new(heading: 'Resource types', links: types, wide: true)], aside: resources_aside,
     )
   end

@@ -12,7 +12,7 @@ import { ResultCard } from '@/components/qul/start'
 import { ZipDownload } from '@/components/qul/zip-download'
 import { Button } from '@/components/ui/button'
 import { fetchBundle } from '@/lib/bundle'
-import { detailResources, newUserSession } from '@/routes'
+import { catalogResource, newUserSession } from '@/routes'
 import type { StartKitsShow } from '@/types/serializers'
 
 const textLink = 'text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground'
@@ -32,7 +32,6 @@ export default function KitPage({
   typeCounts,
   items,
   vocabularies,
-  catalogPages,
   downloadMode,
 }: StartKitsShow) {
   // React keeps a `key` prop for itself, so the kit's key is read from the page props.
@@ -65,7 +64,7 @@ export default function KitPage({
           actions={
             <>
               <CopyButton text={() => window.location.href} label="Copy link" />
-              {props.nav.bundle && ids.length > 0 && (
+              {ids.length > 0 && (
                 <ZipDownload
                   title={title}
                   items={async () => (await fetchBundle(ids)).items}
@@ -88,7 +87,7 @@ export default function KitPage({
                 <span className="font-medium">{need}</span>
               </div>
               <div className="flex min-w-0 flex-col gap-2">
-                <ResultCard result={resource} vocabularies={vocabularies} density="compact" inertia={catalogPages} />
+                <ResultCard result={resource} vocabularies={vocabularies} density="compact" inertia />
                 <p className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">Why: </span>
                   {why}
@@ -97,8 +96,8 @@ export default function KitPage({
                       {' '}
                       <NavAnchor
                         link={{
-                          href: detailResources({ type: alternative.type, id: alternative.toParam }).url,
-                          inertia: catalogPages,
+                          href: catalogResource({ type: alternative.type, slug: alternative.toParam }).url,
+                          inertia: true,
                         }}
                         className={textLink}
                       >

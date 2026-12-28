@@ -30,7 +30,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
     patch '/profile', params: { user: fields }, headers: inertia_headers
   end
 
-  describe 'with the account page group on', page_groups: ['catalog', 'requests', 'account'] do
+  describe 'with the account page group on', page_groups: ['requests', 'account'] do
     describe 'an anonymous visitor' do
       it 'is sent to sign-in, which returns to the page' do
         get '/profile', params: { tab: 'requests' }
@@ -64,7 +64,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
 
         expect(response).to have_http_status(:ok)
         expect(inertia).to render_component('account/ProfilePage')
-        expect(inertia.props).to include(tab: 'downloads', page: 1, pages: 1, catalog: true, contributions: nil,
+        expect(inertia.props).to include(tab: 'downloads', page: 1, pages: 1, contributions: nil,
                                          accesses: nil, requests: nil,)
         expect(inertia.props[:person].symbolize_keys).to eq(
           name: 'Spec Account', initials: 'SA', email: user.email, memberSince: user.created_at.strftime('%B %Y'),
@@ -160,7 +160,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
       it 'has no requests tab while the requests group is off', page_groups: ['account'] do
         get '/profile', params: { tab: 'requests' }
 
-        expect(inertia.props).to include(tab: 'downloads', catalog: false, requests: nil)
+        expect(inertia.props).to include(tab: 'downloads', requests: nil)
         expect(inertia.props[:counts]).to include(requests: nil)
       end
     end
@@ -307,7 +307,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
     end
   end
 
-  describe 'with the account page group off', page_groups: ['catalog'] do
+  describe 'with the account page group off', page_groups: [] do
     it 'deletes the account from the old settings page once the email matches' do
       sign_in user
 
@@ -345,7 +345,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
   end
 
   describe 'the account menu links (nav.profile, nav.settings)' do
-    it 'are Inertia links while the group is on', page_groups: ['catalog', 'account'] do
+    it 'are Inertia links while the group is on', page_groups: ['account'] do
       get '/resources'
 
       expect(inertia.props[:nav]).to include(
@@ -354,7 +354,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
       )
     end
 
-    it 'are plain links to the old pages while it is off', page_groups: ['catalog'] do
+    it 'are plain links to the old pages while it is off', page_groups: [] do
       get '/resources'
 
       expect(inertia.props[:nav]).to include(

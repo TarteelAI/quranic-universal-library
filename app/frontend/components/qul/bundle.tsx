@@ -15,7 +15,7 @@ import {
 import { addToBundle, fetchBundle, removeFromBundle, shownFiles, toggleInBundle, useBundle } from '@/lib/bundle'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { catalogDownload, detailResources, newUserSession } from '@/routes'
+import { catalogDownload, catalogResource, newUserSession } from '@/routes'
 import type { CatalogBundle, CatalogBundleItem, CatalogOption, CatalogResourceRef } from '@/types/serializers'
 
 import { QulIcon, ResourceIcon } from './icons'
@@ -26,11 +26,7 @@ import { ZipDownload } from './zip-download'
 // ds/src/app/shell.tsx): a visitor collects resources from cards, kit pages and detail pages, and
 // the tray lists each file with its own download link. The links are the download route every
 // page uses, so the download rules and the counting are the same. "Download bundle" zips the
-// files the tray lists, in the browser (zip-download.tsx). The bundle is browser state (lib/bundle.ts) and exists while the catalog pages are new pages (nav.bundle).
-
-function useBundleEnabled() {
-  return usePage().props.nav.bundle
-}
+// files the tray lists, in the browser (zip-download.tsx). The bundle is browser state (lib/bundle.ts).
 
 // The file formats the page's answers point to (the guided setup's results), or none. With some,
 // the tray lists those files of a resource first-hand and folds the others behind one switch.
@@ -44,8 +40,6 @@ export function BundleFormats({ formats, children }: { formats: CatalogOption[];
 /** The + / check on a resource card that adds the resource to the bundle or takes it out. */
 export function BundleToggle({ id, name }: { id: number; name: string }) {
   const bundle = useBundle()
-  const enabled = useBundleEnabled()
-  if (!enabled) return null
   const inBundle = bundle.includes(id)
 
   return (
@@ -80,8 +74,7 @@ export function AddToBundle({
   className,
 }: AddToBundleProps) {
   const bundle = useBundle()
-  const enabled = useBundleEnabled()
-  if (!enabled || ids.length === 0) return null
+  if (ids.length === 0) return null
   const allIn = ids.every((id) => bundle.includes(id))
 
   return (
@@ -179,7 +172,7 @@ function BundleEntry({ item, formats }: { item: CatalogBundleItem; formats: stri
       <div className="flex items-center gap-3">
         <ResourceIcon category={item.category ?? 'metadata'} size="sm" />
         <NavAnchor
-          link={{ href: detailResources({ type: resource.type, id: resource.toParam }).url, inertia: true }}
+          link={{ href: catalogResource({ type: resource.type, slug: resource.toParam }).url, inertia: true }}
           className="min-w-0 flex-1 truncate text-sm font-medium hover:underline"
         >
           {resource.name}
@@ -289,8 +282,6 @@ export function BundleTray({ className }: { className?: string }) {
   const ids = useBundle()
   const [open, setOpen] = React.useState(false)
   const lookup = useLookup(ids, open)
-  const enabled = useBundleEnabled()
-  if (!enabled) return null
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

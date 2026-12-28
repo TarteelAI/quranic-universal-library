@@ -198,14 +198,14 @@ module ApplicationHelper
     resource = change_log.public_downloadable_resource
     return if resource.blank?
 
-    detail_resources_path(resource.resource_type, resource.id)
+    catalog_resource_path(resource.resource_type, resource.id)
   end
 
   def change_log_resource_url(change_log)
     resource = change_log.public_downloadable_resource
     return if resource.blank?
 
-    detail_resources_url(resource.resource_type, resource.id)
+    catalog_resource_url(resource.resource_type, resource.id)
   end
 
   def change_log_resource_type(change_log)

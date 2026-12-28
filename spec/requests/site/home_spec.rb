@@ -7,7 +7,7 @@ RSpec.describe 'Home page (/)', type: :request do
     JSON.parse(Nokogiri::HTML(response.body).at('script[type="application/ld+json"]').text)
   end
 
-  describe 'with the home page group on', page_groups: ['home', 'catalog', 'apps'] do
+  describe 'with the apps page group on', page_groups: ['apps'] do
     it 'renders the Inertia home page, server-rendered' do
       SsrServer.with_ssr { get '/' }
 
@@ -59,7 +59,7 @@ RSpec.describe 'Home page (/)', type: :request do
     end
 
     it "computes only the card's sample and preview for a card's partial reload",
-       page_groups: ['home', 'catalog', 'apps', 'start'] do
+       page_groups: ['apps', 'start'] do
       expensive = { GithubService => :contributors_count, Catalog::Stats => :new, AppDirectory => :apps,
                     Kits => :listed, }
       expensive.each { |object, method| allow(object).to receive(method).and_call_original }
@@ -277,8 +277,7 @@ RSpec.describe 'Home page (/)', type: :request do
       end
       expect(inertia.props[:showcase].pluck(:id)).to eq(showcase)
       expect(inertia.props[:showcase].pluck(:id)).not_to include(submission.id.to_s)
-      expect(inertia.props).to include(appsCount: App.where(published: true).count, appsPage: true,
-                                       catalogPages: true,)
+      expect(inertia.props).to include(appsCount: App.where(published: true).count, appsPage: true)
       expect(inertia.props).not_to have_key(:submitUrl)
       expect(response.body).not_to include('Spec Unpublished Submission')
     end
@@ -306,16 +305,6 @@ RSpec.describe 'Home page (/)', type: :request do
       expect(nav[:home]).to include(href: '/', inertia: true)
       community = nav[:footer].find { |group| group[:heading] == 'Community' }[:links]
       expect(community.first).to include(label: 'Apps built with QUL', href: '/apps', inertia: true)
-    end
-  end
-
-  describe 'with the other page groups off', page_groups: [] do
-    it 'links the catalog as old pages and leaves out the apps directory' do
-      get '/'
-
-      expect(inertia.props).to include(catalogPages: false, appsPage: false)
-      footer_links = inertia.props[:nav][:footer].flat_map { |group| group[:links] }
-      expect(footer_links.pluck(:href)).not_to include('/apps')
     end
   end
 end

@@ -1,5 +1,5 @@
 import { Container, SiteShell } from '@/components/layout'
-import { resources, root } from '@/routes'
+import { catalogResources, root } from '@/routes'
 import type { ErrorPage as ErrorPageProps } from '@/types/serializers'
 
 // Rendered by InertiaController for a page that does not exist (status 404).
@@ -13,7 +13,7 @@ export default function ErrorPage({ status }: ErrorPageProps) {
           This page does not exist. Check the address, or start again from the resources page.
         </p>
         <p className="flex gap-4 text-sm">
-          <a href={resources.index().url} className="underline">
+          <a href={catalogResources.index().url} className="underline">
             Go to the resources
           </a>
           <a href={root().url} className="underline">

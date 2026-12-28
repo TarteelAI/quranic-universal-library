@@ -36,7 +36,7 @@
   <div style="margin: 0 0 18px; padding: 14px 16px; border: 1px dotted #2563eb; background-color: #eff6ff; border-radius: 8px;">
     <strong style="color: #1e3a8a;"><%= change_log.title %></strong>
     <p style="margin: 6px 0;"><%= change_log.excerpt %></p>
-    <%= link_to 'View changelog', change_log_url(change_log), style: 'color: #2563eb; font-weight: 600;' %>
+    <%= link_to 'View changelog', changelog_entry_page_url(change_log.id), style: 'color: #2563eb; font-weight: 600;' %>
   </div>
 <% end %>
 
@@ -83,6 +83,6 @@
 </p>
 <% if @report.downloadable %>
   <p style="font-size: 13px;">
-    <%= link_to 'Public resource page', detail_resources_url(@report.downloadable.resource_type, @report.downloadable.id) %>
+    <%= link_to 'Public resource page', catalog_resource_url(@report.downloadable.resource_type, @report.downloadable.to_param) %>
   </p>
 <% end %>

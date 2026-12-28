@@ -4,10 +4,8 @@ module Account
   # Props of the profile page (Account::ProfilesController#show), from Account::Profile: the user,
   # a count for each tab and the rows of the open tab (the other lists are null).
   class ProfilesShowResource < ApplicationResource
-    typelize tab: [:string, { enum: Profile::TABS }], page: :number, pages: :number, catalog: :boolean
+    typelize tab: [:string, { enum: Profile::TABS }], page: :number, pages: :number
     attributes :tab, :page, :pages
-    # Whether the resource pages are new pages, so a download's link is an Inertia visit.
-    attributes :catalog
 
     one :person, resource: PersonResource
     one :counts, resource: CountsResource

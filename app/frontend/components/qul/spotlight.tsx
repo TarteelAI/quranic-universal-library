@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/overlays'
 import { type DocsHit, searchDocs, useDocsIndex } from '@/lib/docs-search'
 import { cn } from '@/lib/utils'
-import { catalogResources, catalogSpotlight, detailResources } from '@/routes'
+import { catalogResources, catalogSpotlight, catalogResource } from '@/routes'
 import type { CatalogSpotlightResult, SiteNav, SiteNavGroup, SiteNavLink } from '@/types/serializers'
 
 import { ResourceIcon } from './icons'
@@ -147,7 +147,7 @@ function resourceItem(result: CatalogSpotlightResult, inertia: boolean): Item {
     id: `resource:${result.id}`,
     label: result.name,
     detail: [result.typeLabel, result.language, result.formats.join(', ')].filter(Boolean).join(' · '),
-    href: detailResources({ type: result.type, id: result.toParam }).url,
+    href: catalogResource({ type: result.type, slug: result.toParam }).url,
     inertia,
     icon: <ResourceIcon category={result.category} size="sm" />,
   }

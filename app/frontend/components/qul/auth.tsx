@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 
 import { Container } from '@/components/layout'
@@ -38,7 +39,7 @@ export function AuthCard({
   )
 }
 
-/** Sign in / Create account, as two links styled as a segmented control. */
+/** Sign in / Create account, as two Inertia links styled as a segmented control. */
 export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
   const items = [
     { key: 'sign-in', label: 'Sign in', href: newUserSession().url },
@@ -47,7 +48,7 @@ export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
   return (
     <nav aria-label="Account" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm font-medium">
       {items.map((item) => (
-        <a
+        <Link
           key={item.key}
           href={item.href}
           aria-current={item.key === page ? 'page' : undefined}
@@ -57,7 +58,7 @@ export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
           )}
         >
           {item.label}
-        </a>
+        </Link>
       ))}
     </nav>
   )

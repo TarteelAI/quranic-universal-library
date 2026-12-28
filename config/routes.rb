@@ -7,11 +7,7 @@ Rails.application.routes.draw do
 
   ActiveAdmin.routes(self)
 
-  # The new home page while the `home` page group is on (PageGroups); the old landing page otherwise.
-  constraints(PageGroups.constraint(:home)) do
-    root to: 'site/home#show', as: :home_page
-  end
-  root to: 'landing#home'
+  root to: 'site/home#show'
   # Agent-readable answers whatever QUL_PAGE_GROUPS says, above the pages and old routes for the same
   # paths: the raw Markdown of a docs page at /docs/:key.md, and at /docs/:key for a request that asks
   # for text/markdown and not for a page (Content::DocsMarkdown).

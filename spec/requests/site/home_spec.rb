@@ -283,30 +283,20 @@ RSpec.describe 'Home page (/)', type: :request do
       expect(response.body).not_to include('Spec Unpublished Submission')
     end
 
-    it 'keeps the old landing page title and description, and its WebSite and Organization JSON-LD' do
-      ENV['QUL_PAGE_GROUPS'] = ''
+    it "keeps the old landing page's title and description, and its WebSite and Organization JSON-LD" do
       get '/'
-      expect(controller).to be_a(LandingController)
-      old_html = Nokogiri::HTML(response.body)
-      old_json_ld = json_ld
 
-      ENV['QUL_PAGE_GROUPS'] = 'home'
-      get '/'
-      expect(controller).to be_a(Site::HomeController)
       html = Nokogiri::HTML(response.body)
-      ['title'].each { |tag| expect(html.at(tag).text).to eq(old_html.at(tag).text) }
-      ['meta[name="description"]', 'meta[property="og:title"]', 'meta[property="og:description"]',
-       'meta[name="twitter:card"]',].each do |selector|
-        expect(html.at(selector)['content']).to eq(old_html.at(selector)['content']), selector
-      end
+      expect(html.at('title').text).to eq('Quranic Universal Library — Download Quran Data, JSON & APIs')
+      expect(html.at('meta[name="description"]')['content']).to start_with('Download free Quran data as JSON')
+      expect(html.at('meta[property="og:title"]')['content']).to be_present
+      expect(html.at('meta[name="twitter:card"]')['content']).to be_present
       expect(html.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/')
       expect(html.at('meta[property="og:url"]')['content']).to eq('https://qul.tarteel.ai/')
-      expect(html.at('meta[property="og:image"]')['content']).to eq(old_html.at('meta[property="og:image"]')['content'])
+      expect(html.at('meta[property="og:image"]')['content']).to be_present
 
-      expect(json_ld['@type']).to eq(old_json_ld['@type']).and eq('WebSite')
-      expect(json_ld['publisher']['@type']).to eq(old_json_ld['publisher']['@type']).and eq('Organization')
-      expect(json_ld.slice('name', 'alternateName', 'url', 'publisher'))
-        .to eq(old_json_ld.slice('name', 'alternateName', 'url', 'publisher'))
+      expect(json_ld).to include('@type' => 'WebSite', 'alternateName' => 'QUL', 'url' => 'https://qul.tarteel.ai')
+      expect(json_ld['publisher']).to include('@type' => 'Organization', 'name' => 'Tarteel AI')
     end
 
     it 'gives the header a home link that is an Inertia visit, and links the apps directory' do
@@ -319,30 +309,13 @@ RSpec.describe 'Home page (/)', type: :request do
     end
   end
 
-  describe 'with the home page group on and the others off', page_groups: ['home'] do
+  describe 'with the other page groups off', page_groups: [] do
     it 'links the catalog as old pages and leaves out the apps directory' do
       get '/'
 
       expect(inertia.props).to include(catalogPages: false, appsPage: false)
       footer_links = inertia.props[:nav][:footer].flat_map { |group| group[:links] }
       expect(footer_links.pluck(:href)).not_to include('/apps')
-    end
-  end
-
-  describe 'with the home page group off', page_groups: ['catalog', 'apps'] do
-    it 'renders the old landing page' do
-      get '/'
-
-      expect(response).to have_http_status(:ok)
-      expect(controller).to be_a(LandingController)
-      expect(response.body).not_to include('data-page="app"')
-      expect(response.body).to include('The Toolkit for Muslim Developers')
-    end
-
-    it 'makes the header home link a plain link from the new pages' do
-      get '/resources'
-
-      expect(inertia.props[:nav][:home]).to include(href: '/', inertia: false)
     end
   end
 end

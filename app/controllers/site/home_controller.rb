@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Site
-  # The home page (/), while the `home` page group is on (PageGroups). The old landing page
-  # (LandingController) answers otherwise. The head keeps the old page's title, description and
-  # WebSite JSON-LD with its publisher.
+  # The home page (/). The head keeps the old landing page's title, description and WebSite
+  # JSON-LD with its publisher.
   class HomeController < InertiaController
     # The starter kits the "Start from a kit" row shows; its "All kits" link lists the rest.
     KITS = 3

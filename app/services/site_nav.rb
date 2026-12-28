@@ -3,7 +3,7 @@
 # The header menus and the footer links of the new pages (the v7 site shell). Each link says
 # whether a new page serves it: `inertia` links are Inertia visits, the rest are plain links
 # to the old pages (contributor tools, sign-in, the CMS, and any page whose group is off),
-# which load in full.
+# which load in full. Home is always the new page.
 class SiteNav
   # The icon names a link can carry (the frontend maps each to a lucide icon): the contribution
   # tools (SiteNav::ContributeTools) and the help links of the Contribute menu.
@@ -54,7 +54,7 @@ class SiteNav
     @catalog = PageGroups.enabled?(:catalog)
     @apps = PageGroups.enabled?(:apps)
     @content = PageGroups.enabled?(:content)
-    @home = Link.new(label: 'Home', href: '/', inertia: PageGroups.enabled?(:home))
+    @home = Link.new(label: 'Home', href: '/', inertia: true)
     @tools = tools
     @requests = PageGroups.enabled?(:requests)
     @request = request_link

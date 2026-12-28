@@ -180,10 +180,23 @@ ActiveAdmin.register ResourceContent do
     render partial: 'admin/draft_tafsir_ayah_text', layout: false
   end
 
+  # The Approve popup of the draft translations and draft tafsirs pages (Draft::ApprovalChecklist)
+  member_action :approve_draft_form, method: 'get' do
+    authorize! :manage, resource
+
+    @checklist = Draft::ApprovalChecklist.new(resource)
+    render partial: 'admin/approve_draft'
+  end
+
   member_action :import_draft, method: 'put' do
     authorize! :manage, resource
 
-    if params[:approved]
+    if params[:approved] && params[:checklist].present? && Draft::ApprovalChecklist.supports?(resource)
+      options = params.permit(:changelog_title, :changelog_text, :refresh_downloads, :notify_users,
+                              :tarteel_export, :tarteel_format,).to_h
+      DraftContent::ApprovalRunJob.perform_later(resource.id, current_user.id, options)
+      flash[:notice] = "#{resource.name} will be imported shortly. You will get an email when every step has run."
+    elsif params[:approved]
       if resource.tafsir?
         DraftContent::ApproveDraftTafsirJob.perform_later(resource.id)
       elsif resource.chapter_info?

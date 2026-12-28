@@ -318,7 +318,9 @@ ActiveAdmin.register Draft::Translation do
 
             if can?(:manage, :draft_content) || current_user.super_admin?
               span(link_to 'Sync', import_draft_cms_resource_content_path(resource_content), method: 'put', class: 'btn btn-success btn-sm', data: { confirm: 'Are you sure to re-sync this translation from QuranEnc?' })
-              span(link_to 'Approve', import_draft_cms_resource_content_path(resource_content, approved: true), method: 'put', class: 'btn btn-danger btn-sm', data: { confirm: 'Are you sure to import this translation?' })
+              approve_url = approve_draft_form_cms_resource_content_path(resource_content)
+              approve_modal = { controller: 'ajax-modal', url: approve_url, css_class: 'modal-lg' }
+              span(link_to('Approve', approve_url, class: 'btn btn-danger btn-sm', data: approve_modal))
 
               if issue_count.positive?
                 span(link_to "Issues #{issue_count}", "/cms/admin_todos?q%5Bresource_content_id_eq%5D=#{resource_content.id}&order=id_desc", class: 'btn btn-warning btn-sm')

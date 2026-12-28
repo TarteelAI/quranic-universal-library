@@ -329,7 +329,9 @@ ActiveAdmin.register Draft::Tafsir do
               span(link_to 'Validate', validate_draft_cms_resource_content_path(resource_content), class: 'btn btn-success btn-sm', data: { controller: 'ajax-modal', url: validate_draft_cms_resource_content_path(resource_content) })
               span(link_to 'Compare grouping', compare_ayah_grouping_cms_resource_content_path(resource_content), class: 'btn btn-success btn-sm', data: { controller: 'ajax-modal', url: compare_ayah_grouping_cms_resource_content_path(resource_content), css_class: 'modal-lg' })
 
-              span(link_to 'Approve', import_draft_cms_resource_content_path(resource_content, approved: true), method: 'put', class: 'btn btn-warning btn-sm', data: { confirm: 'Are you sure to import this tafsir?' })
+              approve_url = approve_draft_form_cms_resource_content_path(resource_content)
+              approve_modal = { controller: 'ajax-modal', url: approve_url, css_class: 'modal-lg' }
+              span(link_to('Approve', approve_url, class: 'btn btn-warning btn-sm', data: approve_modal))
               span(link_to 'Delete', import_draft_cms_resource_content_path(resource_content, remove_draft: true), method: 'put', class: 'btn btn-danger btn-sm', data: { confirm: 'Are you sure to remove draft tafsir?' })
             end
           end

@@ -1,23 +1,24 @@
 {
-  "bundle": "57bf64529bb8",
+  "bundle": "90f601677cac",
   "files": {
-    "README.md": "a13234392b570a575b0b9390db65269822510d94ccd12d7d695b3507c4ca3e7b",
+    "README.md": "0f9f4df5c9bc815e1dba4958bf6b1cab19cf64e98d34e894c61f2bdcbf2894e2",
     "qul/chapters.json": "af864ca4086f2d180a0b96cb82a3aaa4b26a201f213d3e171b28e2b69c53e819",
+    "qul/char_types.json": "6f741cdc962d5b6b431b3c95e1fe76800ad838ce86d1f506f9af85ec61e7c621",
     "qul/counting_systems.json": "74d0dab181190b37088634b1e9bbe4dccb4e984e47215dc3964cc3c32dec7302",
     "qul/mushaf_pages.json": "a975fd4c928886a5c3b4fca311e19ae2a2b62f4b126bd2e40a474bfd4e2d9427",
-    "qul/mushaf_words.json": "e1d0d2e7cfec091e0ff9fcf5c1e5222f5715bb9f2a21b8d74db559687075b9d1",
+    "qul/mushaf_words.json": "4b04686f92de565b07594e3b9ea2422e1e0c3076532e511942cf577ceff9efe2",
     "qul/mushafs.json": "a838a3a8bc5e91101e289dbd1f62117e7d4296feb473b2406c11523c3ea3c231",
     "qul/qiraat.json": "dcc762d8bb9a6bdee96fa2b16e0e21a7b31caaa1fa13ca47085488345c7d95bb",
     "qul/riwayat.json": "2eda510c1f53b163b353b3530c0079a47ccf6725045e67658b4eea3bcf6ed5db",
-    "qul/verses.json": "4ce52a1028ca5c4bcde0157a2e46712ede471d7a25eef7c24403f95174954923",
-    "qul/words.json": "3994cba72a197ca760943ce55568ca4981954a85671f1b03f36c7a7e72c0ffbe",
-    "upstream/ayah-map.json": "cd89f1e566ec2116364a7f5957139314f24afc9ceff8fbd22026a6aab7bf8a60",
+    "qul/verses.json": "f3bb2a781024c932755956f05721efc42d62e69ce7106eecc8d88349a3954800",
+    "qul/words.json": "3502da70451c4dc77a2fec79fbd318e2551cdca5afa3d084cf17dcb26268cc88",
+    "upstream/ayah-map.json": "4c9077b279768148b8c72d60fa60fb1192cadc8112a5e3119c98b1453180bc24",
     "upstream/catalog.json": "5a5d0176df73068530ef7d76a0a095cd54b3a563c1adbb27695ecaf9c0ed9164",
     "upstream/counting-systems.json": "a4dfad8c302f3a7bd2172a07ecbd70045b448815edd955df2f0bedcb972b8117",
     "upstream/counting.json": "ef1c156ff895a53f0da5184dd0be5a11ea7a0da7c6b5da52400abb492bd3a63e",
     "upstream/differences.json": "69cd416261b5e6482f0a1121dbed4b028493b018d7eb24d3a60ee9f31fe5da1a",
     "upstream/printed-editions.json": "6c955db1423aac1f33243a490388c4d6d49a4646a13f51c5f4e8154970270638",
     "upstream/qiraat.json": "0deb00d5b578bda2539e1b3a72d96e40f6852913fe788f37b28b39ce381b873a",
-    "upstream/word-index.csv": "533228b183223e08ccaeb8ee6a9da0ab64bf9c37bbb7cb36249fe2843f8f9f9e"
+    "upstream/word-index.csv": "a6eb9d5e7aa210132ca0c8a85ead080442b7320f71cfc08d3fd07654931fe28d"
   }
 }

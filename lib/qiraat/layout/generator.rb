@@ -2,6 +2,8 @@
 
 require 'json'
 require 'csv'
+require 'yaml'
+require_relative '../data_path'
 require_relative '../import/edition_words'
 require_relative '../import/script_text'
 
@@ -63,15 +65,18 @@ module Qiraat
         # bazzi: the Complex publishes no data CSV for the Bazzi edition
       }.freeze
 
-      # The pdf.quran.ws name of each edition's printed mushaf, by quran-text key.
-      # It spells Duri as 'douri'. It has no Susi or Bazzi PDF, so those mushafs get no pdf_url.
-      PDF_NAMES = {
-        'hafs' => 'hafs', 'shubah' => 'shubah', 'warsh' => 'warsh', 'qalun' => 'qalun', 'duri' => 'douri',
-      }.freeze
+      SOURCES_PATH = File.expand_path('../../../config/qiraat_sources.yml', __dir__)
 
+      # The printed mushaf a generated layout is proofread against: the pdf source of
+      # config/qiraat_sources.yml (<key>.pdf). When QIRAT_DATA_PATH is a URL the page
+      # links to that copy, else to the upstream file. Susi and Bazzi have none.
       def self.pdf_url(key)
-        name = PDF_NAMES[key] or return nil
-        "https://pdf.quran.ws/pdfs/#{name}/quran-#{name}-mushaf.pdf"
+        file = pdf_files.find { |f| f['path'] == "#{key}.pdf" } or return nil
+        Qiraat::DataPath.remote? ? Qiraat::DataPath.location('pdf', file['path']) : file['url']
+      end
+
+      def self.pdf_files
+        YAML.safe_load_file(SOURCES_PATH, aliases: true).dig('sources', 'pdf', 'files') || []
       end
 
       attr_reader :key, :report, :mushaf, :rows, :alignments

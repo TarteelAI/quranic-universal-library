@@ -110,6 +110,31 @@ sources:
     - path: data/classical-count-attestations.json
       sha256: 3213fa6ee0e0dcfe9e8cf1982ffb054cda201f9d27859f27f641cf31387090ab
       size_bytes: 24642
+  pdf:
+    licence: KFGQPC terms (scans of the Complex's printed editions)
+    note: the printed mushaf each generated layout is proofread against, one per quran-text key; pdf.quran.ws names Duri douri and has no Susi or Bazzi
+    on_demand: true
+    files:
+    - path: hafs.pdf
+      url: https://pdf.quran.ws/pdfs/hafs/quran-hafs-mushaf.pdf
+      sha256: 76c690a92e0b464377e765f75d76976cc432877d297091a863b424ec782d234a
+      size_bytes: 219879463
+    - path: shubah.pdf
+      url: https://pdf.quran.ws/pdfs/shubah/quran-shubah-mushaf.pdf
+      sha256: 6b5101bf2885ed66f85e8ec252788dd7e22478ad1bb89588d5a4950e279fc403
+      size_bytes: 190389020
+    - path: warsh.pdf
+      url: https://pdf.quran.ws/pdfs/warsh/quran-warsh-mushaf.pdf
+      sha256: 86dbcd1072c3c9fe2616a27e34a80f71a13deba352748c85cbd73ff8238160ff
+      size_bytes: 208193660
+    - path: qalun.pdf
+      url: https://pdf.quran.ws/pdfs/qalun/quran-qalun-mushaf.pdf
+      sha256: 67e39e3e9a06aba84eacbde58f6feeade9bf0377c8e14847e4110fa272b12e3e
+      size_bytes: 188447903
+    - path: duri.pdf
+      url: https://pdf.quran.ws/pdfs/douri/quran-douri-mushaf.pdf
+      sha256: bd477ff5c31d786c8160a94a52faeaa2f0e7cbe7bf471a9fd02601a642fa9c3b
+      size_bytes: 185631199
   kfgqpc-resources:
     repo: https://github.com/quran-ws/kfgqpc-resources
     ref: 925b94346c2bd6a82df92a5ba3cfbec0bc63c512

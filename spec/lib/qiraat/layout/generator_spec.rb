@@ -32,11 +32,24 @@ RSpec.describe Qiraat::Layout::Generator do
   end
 
   describe '.pdf_url' do
-    it 'uses the pdf.quran.ws file name, douri for Duri, and gives none for Susi and Bazzi' do
+    it 'links the upstream PDF from config/qiraat_sources.yml, douri for Duri, and none for Susi and Bazzi' do
       expect(described_class.pdf_url('qalun')).to eq('https://pdf.quran.ws/pdfs/qalun/quran-qalun-mushaf.pdf')
       expect(described_class.pdf_url('duri')).to eq('https://pdf.quran.ws/pdfs/douri/quran-douri-mushaf.pdf')
       expect(described_class.pdf_url('susi')).to be_nil
       expect(described_class.pdf_url('bazzi')).to be_nil
+    end
+
+    it 'links the copy under QIRAT_DATA_PATH when that is a URL' do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('QIRAT_DATA_PATH').and_return('https://cdn.example.test/qul/data/')
+      expect(described_class.pdf_url('duri')).to eq('https://cdn.example.test/qul/data/pdf/duri.pdf')
+      expect(described_class.pdf_url('bazzi')).to be_nil
+    end
+
+    it 'keeps the upstream link when QIRAT_DATA_PATH is a local folder' do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('QIRAT_DATA_PATH').and_return('/srv/qiraat-data')
+      expect(described_class.pdf_url('warsh')).to eq('https://pdf.quran.ws/pdfs/warsh/quran-warsh-mushaf.pdf')
     end
   end
 

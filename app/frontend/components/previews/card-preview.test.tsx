@@ -44,6 +44,15 @@ function respond(body: unknown, status = 200) {
   return fetch
 }
 
+// The page's font set: `load` answers each font load (every font loads by default); returns the
+// families of the faces added to it.
+function fontSet(load: (font: string) => Promise<unknown[]> = () => Promise.resolve([{}])) {
+  const families: string[] = []
+  const add = (face: { family: string }) => families.push(face.family)
+  Object.defineProperty(document, 'fonts', { value: { add, delete() {}, load }, configurable: true })
+  return families
+}
+
 function css() {
   return Array.from(document.querySelectorAll('style'))
     .map((style) => style.innerHTML)
@@ -78,19 +87,115 @@ describe('CardPreview', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('requests nothing and adds no font rule until the card is on screen', async () => {
+  it('requests nothing and adds no font until the card is on screen', async () => {
+    const families = fontSet()
     const fetch = respond(cardLayoutPreview)
     render(card('layout'))
 
     expect(screen.getByTestId('card-preview').dataset.state).toBe('waiting')
     expect(fetch).not.toHaveBeenCalled()
-    expect(css()).not.toContain('@font-face')
+    expect(families).toEqual([])
 
     scrollOnScreen()
     await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('loaded'))
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith('/resources/translation/sahih-international/preview', expect.anything())
-    expect(css()).toContain("font-family:'v2-p2'")
+    expect(families).toContain('v2-p2')
+    expect(css()).not.toContain('@font-face')
+  })
+
+  it('shows a skeleton of the final size until the preview and every font it draws in have loaded, then all of it', async () => {
+    const pending: (() => void)[] = []
+    fontSet(() => new Promise((resolve) => pending.push(() => resolve([{}]))))
+    respond(cardLayoutPreview)
+    render(card('layout'))
+    scrollOnScreen()
+
+    const well = screen.getByTestId('card-preview')
+    await waitFor(() => expect(pending.length).toBeGreaterThan(1))
+    // One font in, the others still loading: still the skeleton.
+    await act(async () => pending.shift()!())
+    expect(well.dataset.state).toBe('loading')
+    expect(well.getAttribute('aria-busy')).toBe('true')
+    expect(well.className).toContain('motion-safe:animate-pulse')
+    expect(well.querySelector('[data-line]')).toBeNull()
+    expect(well.firstElementChild!.className).toBe('h-40')
+
+    await act(async () => pending.forEach((resolve) => resolve()))
+    await waitFor(() => expect(well.dataset.state).toBe('loaded'))
+    expect(well.querySelectorAll('[data-line]')).toHaveLength(3)
+    expect(well.className).not.toContain('animate-pulse')
+    expect(well.firstElementChild!.className).toBe('h-40')
+  })
+
+  it('adds a font that several cards draw in to the page once', async () => {
+    const families = fontSet()
+    // A family no other test adds.
+    const textFont = { ...cardLayoutPreview.page.textFont!, family: 'shared-p1' }
+    respond({ ...cardLayoutPreview, page: { ...cardLayoutPreview.page, textFont } })
+    render(
+      <>
+        <CardPreview kind="layout" url="/resources/mushaf-layout/a/preview" />
+        <CardPreview kind="layout" url="/resources/mushaf-layout/b/preview" />
+      </>,
+    )
+    scrollOnScreen()
+    await waitFor(() =>
+      expect(screen.getAllByTestId('card-preview').map((well) => well.dataset.state)).toEqual(['loaded', 'loaded']),
+    )
+    expect(families.filter((family) => family === 'shared-p1')).toHaveLength(1)
+    expect(new Set(families).size).toBe(families.length)
+  })
+
+  it('says there is no preview, in the same place and size, when a font cannot be loaded', async () => {
+    fontSet(() => Promise.reject(new Error('NetworkError')))
+    respond(cardFontPreview)
+    render(card('font'))
+    scrollOnScreen()
+
+    const well = screen.getByTestId('card-preview')
+    await waitFor(() => expect(well.dataset.state).toBe('empty'))
+    expect(well.textContent).toBe('No preview')
+    expect(screen.queryByText(cardFontPreview.text)).toBeNull()
+    expect(well.firstElementChild!.className).toBe('h-14')
+  })
+
+  it('takes a font that failed off the page, so the next card that needs it tries again', async () => {
+    const added: string[] = []
+    const removed: string[] = []
+    Object.defineProperty(document, 'fonts', {
+      value: {
+        add: (face: { family: string }) => added.push(face.family),
+        delete: (face: { family: string }) => removed.push(face.family),
+        load: () => Promise.reject(new Error('NetworkError')),
+      },
+      configurable: true,
+    })
+    // Every face fails to load.
+    vi.stubGlobal(
+      'FontFace',
+      class {
+        loaded: Promise<unknown>
+        constructor(public family: string) {
+          this.loaded = Promise.reject(new Error('NetworkError'))
+          this.loaded.catch(() => {})
+        }
+      },
+    )
+    const font = { ...cardFontPreview, font: { ...cardFontPreview.font, family: 'retried-font' } }
+    respond(font)
+    const { unmount } = render(card('font'))
+    scrollOnScreen()
+    await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('empty'))
+    expect(added).toEqual(['retried-font'])
+    expect(removed).toEqual(['retried-font'])
+    unmount()
+
+    respond(font)
+    render(card('font'))
+    scrollOnScreen()
+    await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('empty'))
+    expect(added).toEqual(['retried-font', 'retried-font'])
   })
 
   it('draws a layout thumbnail in the page font', async () => {
@@ -139,7 +244,6 @@ describe('CardPreview', () => {
     const { unmount } = render(card('script'))
     scrollOnScreen()
     await waitFor(() => expect(document.querySelectorAll('[style*="v2-p604"]')).toHaveLength(2))
-    expect(css()).toContain("font-family:'v2-p604'")
     unmount()
 
     respond(cardTextPreview)
@@ -150,13 +254,15 @@ describe('CardPreview', () => {
   })
 
   it('draws a line of a font in that font', async () => {
+    const load = vi.fn(() => Promise.resolve([{}]))
+    fontSet(load)
     respond(cardFontPreview)
     render(card('font'))
     scrollOnScreen()
 
     const line = await screen.findByText(cardFontPreview.text)
     expect(line.style.fontFamily).toBe('"qpc-hafs"')
-    expect(css()).toContain("font-family:'qpc-hafs'")
+    expect(load).toHaveBeenCalledWith("40px 'qpc-hafs'", undefined)
     expect(css()).not.toContain('@font-palette-values')
   })
 
@@ -188,21 +294,39 @@ describe('CardPreview', () => {
     expect(css()).toContain(`@font-palette-values ${palettes[1]}{font-family:'v4-p1'`)
   })
 
-  it('leaves the card without a preview when the preview cannot be loaded', async () => {
-    respond({}, 404)
+  it('says there is no preview, with the type icon and at the size of a preview, when it cannot be loaded', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
     render(card('text'))
     scrollOnScreen()
 
-    await waitFor(() => expect(screen.queryByTestId('card-preview')).toBeNull())
+    const well = screen.getByTestId('card-preview')
+    await waitFor(() => expect(well.dataset.state).toBe('empty'))
+    expect(well.textContent).toBe('No preview')
+    expect(well.querySelector('svg')).not.toBeNull()
+    expect(well.getAttribute('aria-busy')).toBe('false')
+    expect(well.firstElementChild!.className).toBe('h-28')
     expect(screen.getByRole('link', { name: 'Sahih International' })).toBeDefined()
   })
 
-  it('leaves the card without a preview when the answer is another kind', async () => {
+  it('says there is no preview when the answer is empty or another kind', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(''))),
+    )
+    const { unmount } = render(card('layout'))
+    scrollOnScreen()
+    await waitFor(() => expect(screen.getByTestId('card-preview').dataset.state).toBe('empty'))
+    unmount()
+
     respond({ kind: 'unavailable', reason: 'No font' })
     render(card('layout'))
     scrollOnScreen()
-
-    await waitFor(() => expect(screen.queryByTestId('card-preview')).toBeNull())
-    expect(screen.getByRole('link', { name: 'Sahih International' })).toBeDefined()
+    const well = screen.getByTestId('card-preview')
+    await waitFor(() => expect(well.dataset.state).toBe('empty'))
+    expect(well.textContent).toBe('No preview')
+    expect(well.firstElementChild!.className).toBe('h-40')
   })
 })

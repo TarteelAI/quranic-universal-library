@@ -163,7 +163,7 @@ describe('the request dialog', () => {
     expect(dialog.getByText('Source and licence (optional)').closest('details')?.open).toBe(true)
   })
 
-  it('says the request was received and links to the newest requests', async () => {
+  it('says the request was received, appears once reviewed, and links to the newest requests', async () => {
     vi.spyOn(router, 'post').mockImplementation((_url, _data, options) => {
       options?.onSuccess?.({} as never)
     })
@@ -172,6 +172,7 @@ describe('the request dialog', () => {
     send(within(screen.getByRole('dialog', { name: 'Request a resource' })))
 
     const dialog = within(await screen.findByRole('dialog', { name: 'Request received' }))
+    expect(dialog.getByText(/appear on the requests page once we have reviewed it/)).toBeDefined()
     expect(dialog.getByRole('link', { name: 'See all requests' }).getAttribute('href')).toBe('/requests?sort=date')
   })
 })

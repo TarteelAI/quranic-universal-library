@@ -1,18 +1,17 @@
 # frozen_string_literal: true
 
 module Account
-  # What the profile page (/profile) shows the signed-in user about their own account: who they
-  # are, a count for each tab, and the rows of the open tab. It reads what the old profile page
-  # reads (ProfilePresenter) and one list more, the resource requests the user sent.
-  #
-  # `tool_for` and `cms_path_for` answer with links to old pages (ProfilesHelper), so this class
-  # needs no controller or view.
+  # The profile page's data: who the user is, a count for each tab, and the rows of the open tab.
+  # `tool_for` and `cms_path_for` come from ProfilesHelper, so this class needs no controller or view.
   class Profile
     TABS = ['downloads', 'contributions', 'resources', 'requests'].freeze
+    # Two-letter marks for the contribution types the tools write; others get their capitals.
+    CONTRIBUTION_ICONS = { 'Translation' => 'TR', 'Tafsir' => 'TF', 'Word' => 'WD', 'Verse' => 'VS',
+                           'FootNote' => 'FN', 'Transliteration' => 'TL', 'ArabicTransliteration' => 'AT', }.freeze
     CONTRIBUTIONS_PER_PAGE = 25
     DATE = '%-d %B %Y'
 
-    # The query parameter each tab filters on, as the old page named them.
+    # The query parameter each tab filters on.
     FILTER_PARAMS = { 'downloads' => 'download_type', 'contributions' => 'item_type',
                       'resources' => 'resource_type', }.freeze
 
@@ -23,7 +22,9 @@ module Account
     Download = Data.define(:id, :type, :name, :path, :date, :update_available)
     Contribution = Data.define(:id, :icon, :type, :label, :reference, :path, :date)
     Access = Data.define(:id, :tool, :name, :path, :approved, :date)
-    Request = Data.define(:id, :title, :status, :status_label, :votes, :date)
+    Request = Data.define(:id, :title, :status, :status_label, :reviewed, :votes, :date)
+    # An active qul CLI token, by what the user can recognise it by: never the token or its digest.
+    CliTokenRow = Data.define(:id, :name, :prefix, :created_on, :last_used_on, :expires_on)
 
     # The user's "about me" as the settings form edits it: plain text. Text saved by the old
     # page's editor is HTML, so its paragraphs and line breaks become line breaks. Plain text stays
@@ -40,7 +41,8 @@ module Account
 
     EMAIL_STATUSES = ['confirmed', 'pending', 'unconfirmed'].freeze
 
-    # What the account settings forms start from, and the state of the email address.
+    # What the account settings forms start from, the state of the email address, and the active CLI
+    # tokens.
     def self.settings(user)
       status = if user.pending_reconfirmation?
                  'pending'
@@ -52,8 +54,18 @@ module Account
       {
         first_name: user.first_name.to_s, last_name: user.last_name.to_s, about: plain_about(user.about_me),
         email: user.email, member_since: user.created_at.strftime(DATE), email_status: status,
-        unconfirmed_email: user.unconfirmed_email.presence,
+        unconfirmed_email: user.unconfirmed_email.presence, cli_tokens: cli_tokens(user),
+        can_delete: Deletion.allowed?(user),
       }
+    end
+
+    # The user's active CLI tokens, newest first.
+    def self.cli_tokens(user)
+      CliToken.active.where(user:).order(created_at: :desc, id: :desc).map do |token|
+        CliTokenRow.new(id: token.id, name: token.name, prefix: token.token_prefix,
+                        created_on: token.created_at.strftime(DATE), last_used_on: token.last_used_at&.strftime(DATE),
+                        expires_on: token.expires_at.strftime(DATE),)
+      end
     end
 
     attr_reader :user
@@ -91,7 +103,7 @@ module Account
 
     def to_h
       {
-        person:, counts:, tab:, filter:, page:, pages:, catalog: PageGroups.enabled?(:catalog),
+        person:, counts:, tab:, filter:, page:, pages:,
         downloads: (downloads if tab == 'downloads'),
         contributions: (contributions if tab == 'contributions'),
         accesses: (accesses if tab == 'resources'),
@@ -101,7 +113,7 @@ module Account
 
     def person
       Person.new(
-        name: [user.first_name, user.last_name].compact_blank.join(' ').presence || user.name,
+        name: user.full_name,
         initials: user.initials, email: user.email, member_since: user.created_at.strftime('%B %Y'),
         about: about_html,
       )
@@ -184,7 +196,7 @@ module Account
     end
 
     def resource_path(resource)
-      Rails.application.routes.url_helpers.detail_resources_path(resource.resource_type, resource.to_param)
+      Rails.application.routes.url_helpers.catalog_resource_path(resource.resource_type, resource.to_param)
     end
 
     def updated_since?(resource, download)
@@ -239,7 +251,7 @@ module Account
     end
 
     def contribution_icon(item_type)
-      ProfilePresenter::CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
+      CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
         item_type[0, 2].upcase
     end
 
@@ -274,18 +286,19 @@ module Account
       )
     end
 
-    # ---- Requests: the visible resource requests the user sent, newest first, with their votes.
+    # ---- Requests: the resource requests the user sent and editors have not hidden, newest first,
+    # with their votes. Those awaiting review are among them, so the user can see them.
 
     def own_requests
-      ResourceRequest.visible.where(user_id: user.id)
+      ResourceRequest.where(user_id: user.id, hidden: false)
     end
 
     def requests
       own_requests.left_joins(:votes).group(:id).order(created_at: :desc)
         .select('resource_requests.*, COUNT(resource_request_votes.id) AS votes_count')
         .map do |request|
-        Request.new(id: request.id, title: request.title, status: request.status,
-                    status_label: request.status_label, votes: request.votes_count, date: date(request.created_at),)
+        Request.new(id: request.id, title: request.title, status: request.status, status_label: request.status_label,
+                    reviewed: request.reviewed, votes: request.votes_count, date: date(request.created_at),)
       end
     end
   end

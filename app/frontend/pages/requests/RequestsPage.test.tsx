@@ -49,7 +49,8 @@ describe('requests/RequestsPage', () => {
     expect(vote.getAttribute('href')).toBe('/users/sign_in?user_return_to=%2Frequests%3Fpage%3D2')
   })
 
-  it('votes and takes a vote back, reloading only the list', () => {
+  it('votes and takes a vote back as optimistic updates, reloading only the list', () => {
+    const optimistic = vi.spyOn(router, 'optimistic')
     const post = vi.spyOn(router, 'post').mockImplementation(() => {})
     const remove = vi.spyOn(router, 'delete').mockImplementation(() => {})
     renderPage(RequestsPage, { props: requestsPageProps, shared: { ...shared, auth: signedInAuth } })
@@ -61,6 +62,9 @@ describe('requests/RequestsPage', () => {
       '/requests/7/vote',
       expect.objectContaining({ only: ['requests'], preserveScroll: true }),
     )
+    const unvoted = optimistic.mock.calls[0][0](requestsPageProps) as Partial<typeof requestsPageProps>
+    expect(unvoted.requests?.[0]).toMatchObject({ id: 7, voted: false, votes: 11 })
+    expect(unvoted.requests?.[1]).toEqual(requestsPageProps.requests[1])
 
     fireEvent.click(screen.getByRole('button', { name: 'Vote for Hausa translation (1 vote)' }))
     expect(post).toHaveBeenCalledWith(
@@ -68,6 +72,24 @@ describe('requests/RequestsPage', () => {
       {},
       expect.objectContaining({ only: ['requests'], preserveScroll: true }),
     )
+    const votedFor = optimistic.mock.calls[1][0](requestsPageProps) as Partial<typeof requestsPageProps>
+    expect(votedFor.requests?.[1]).toMatchObject({ id: 3, voted: true, votes: 2 })
+  })
+
+  it('shows the user their own request awaiting review, which takes no votes', () => {
+    renderPage(RequestsPage, {
+      props: {
+        ...requestsPageProps,
+        requests: [{ ...requestsPageProps.requests[1], id: 9, title: 'My request', votes: 0, reviewed: false }],
+      },
+      shared: { ...shared, auth: signedInAuth },
+    })
+
+    const item = within(within(screen.getByRole('list', { name: 'Requests' })).getByRole('listitem'))
+    expect(item.getByText('Awaiting review')).toBeDefined()
+    expect(item.queryByText('Planned')).toBeNull()
+    const vote = item.getByRole('button', { name: 'Voting opens once My request is reviewed' })
+    expect(vote.hasAttribute('disabled')).toBe(true)
   })
 
   it('opens the request dialog from its header button', () => {

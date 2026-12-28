@@ -40,9 +40,20 @@ class ApplicationController < ActionController::Base
     @presenter = ApplicationPresenter.new(self)
   end
 
+  # The ajax-modal reads #title and #body from the answer and cannot show the Inertia sign-in page,
+  # so an anonymous visitor gets a sign-in prompt shaped for the modal.
   def authenticate_user_logged_in
-    session[:use_modal] = params.key?(:modal)
-    authenticate_user!
+    return if user_signed_in?
+    return authenticate_user! unless params.key?(:modal)
+
+    render 'shared/sign_in_modal', layout: false, locals: { return_to: sign_in_modal_return_path }
+  end
+
+  def sign_in_modal_return_path
+    referer = URI.parse(request.referer.to_s)
+    referer.is_a?(URI::HTTP) && referer.host == request.host ? referer.request_uri : nil
+  rescue URI::InvalidURIError
+    nil
   end
 
   def user_for_paper_trail

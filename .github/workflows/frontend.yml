@@ -1,0 +1,57 @@
+name: Frontend
+
+# The part of bin/gate that needs no database. RSpec, the Typelizer drift check and the
+# Playwright tests need the snapshot and stay local (AGENTS.md, "Quality gate").
+# It only runs checks and deploys nothing: staging.yml and deploy.yml do that.
+on:
+  push:
+    branches: [qul-next, 'sprint/**', 'stack/**']
+  pull_request:
+    branches: [main, qul-next, 'release/**', 'sprint/**', 'stack/**']
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Pushes and schedules always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+          cache: yarn
+
+      # The qul CLI has no dependencies, so it runs before the install.
+      - name: qul CLI tests
+        run: node --test cli/test/*.test.mjs
+
+      # Install scripts only download Cypress and Puppeteer browsers, which nothing here uses.
+      - name: Install
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: TypeScript (also compiles the committed generated types and routes)
+        run: yarn -s typecheck
+
+      - name: ESLint
+        run: yarn -s lint:frontend
+
+      - name: Prettier
+        run: yarn -s format:frontend
+
+      - name: Vitest (component and SSR render tests)
+        run: yarn -s test:frontend
+
+      - name: Vite client build
+        run: yarn -s vite build
+
+      - name: Vite SSR build
+        run: yarn -s vite build --ssr

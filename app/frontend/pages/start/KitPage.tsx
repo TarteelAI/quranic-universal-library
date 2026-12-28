@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react'
 import { ArrowRightIcon } from 'lucide-react'
 
 import { Container, SiteShell } from '@/components/layout'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { AddToBundle } from '@/components/qul/bundle'
 import { CopyButton } from '@/components/qul/copy-button'
 import { QulIcon } from '@/components/qul/icons'
@@ -11,7 +12,7 @@ import { ResultCard } from '@/components/qul/start'
 import { ZipDownload } from '@/components/qul/zip-download'
 import { Button } from '@/components/ui/button'
 import { fetchBundle } from '@/lib/bundle'
-import { detailResources, newUserSession } from '@/routes'
+import { catalogResource, newUserSession } from '@/routes'
 import type { StartKitsShow } from '@/types/serializers'
 
 const textLink = 'text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground'
@@ -31,10 +32,11 @@ export default function KitPage({
   typeCounts,
   items,
   vocabularies,
-  catalogPages,
   downloadMode,
 }: StartKitsShow) {
-  const { url, props } = usePage()
+  // React keeps a `key` prop for itself, so the kit's key is read from the page props.
+  const { url, props } = usePage<StartKitsShow>()
+  const kitKey = props.key
   const ids = items.map((item) => item.resource.id)
   const signInHref =
     downloadMode === 'sign_in' && !props.auth.user ? newUserSession({ query: { user_return_to: url } }).url : null
@@ -62,7 +64,7 @@ export default function KitPage({
           actions={
             <>
               <CopyButton text={() => window.location.href} label="Copy link" />
-              {props.nav.bundle && ids.length > 0 && (
+              {ids.length > 0 && (
                 <ZipDownload
                   title={title}
                   items={async () => (await fetchBundle(ids)).items}
@@ -85,7 +87,7 @@ export default function KitPage({
                 <span className="font-medium">{need}</span>
               </div>
               <div className="flex min-w-0 flex-col gap-2">
-                <ResultCard result={resource} vocabularies={vocabularies} density="compact" inertia={catalogPages} />
+                <ResultCard result={resource} vocabularies={vocabularies} density="compact" inertia />
                 <p className="text-sm text-muted-foreground">
                   <span className="font-medium text-foreground">Why: </span>
                   {why}
@@ -94,8 +96,8 @@ export default function KitPage({
                       {' '}
                       <NavAnchor
                         link={{
-                          href: detailResources({ type: alternative.type, id: alternative.toParam }).url,
-                          inertia: catalogPages,
+                          href: catalogResource({ type: alternative.type, slug: alternative.toParam }).url,
+                          inertia: true,
                         }}
                         className={textLink}
                       >
@@ -109,6 +111,10 @@ export default function KitPage({
           ))}
         </ol>
         <aside className="flex flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
+          <AgentPrompt
+            task={`add the QUL starter kit ${title} (${kitKey}) to this project.`}
+            command={`qul add --kit ${kitKey}`}
+          />
           <div className="flex flex-col items-start gap-3 rounded-xl bg-card p-4 text-sm shadow-xs">
             <p className="font-medium">Not quite your app?</p>
             <p className="text-muted-foreground">

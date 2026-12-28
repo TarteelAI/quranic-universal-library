@@ -7,6 +7,7 @@ import { Container, SiteShell } from '@/components/layout'
 import type { PreviewNavigation, PreviewQuery } from '@/components/previews/navigation'
 import { Preview } from '@/components/previews/preview'
 import { CodeBlock, DocBody } from '@/components/qul/docs'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { DownloadPanel, WorksWith } from '@/components/qul/download-panel'
 import { ResourceIcon } from '@/components/qul/icons'
 import { LicenceTab } from '@/components/qul/licence'
@@ -14,7 +15,7 @@ import { PageHeader } from '@/components/qul/page-header'
 import { StatusBadge } from '@/components/qul/status-badge'
 import { Skeleton } from '@/components/ui/misc'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { catalogDownload, catalogResource, catalogType, newUserSession, resources as catalog } from '@/routes'
+import { catalogDownload, catalogResource, catalogType, newUserSession, catalogResources } from '@/routes'
 import type { CatalogResourcesShow } from '@/types/serializers'
 
 type Tab = CatalogResourcesShow['tab']
@@ -227,7 +228,7 @@ export default function ResourcePage(props: CatalogResourcesShow) {
       <Container className="pt-10 pb-2 sm:pt-12">
         <PageHeader
           breadcrumb={[
-            { label: 'Resources', href: catalog.index().url },
+            { label: 'Resources', href: catalogResources.index().url },
             { label: type.title, href: catalogType(type.key).url },
           ]}
           // No leading icon: the eyebrow shows the type's icon, and the title takes the full width.
@@ -287,7 +288,7 @@ export default function ResourcePage(props: CatalogResourcesShow) {
 
           {formatGuide && (
             <TabsContent value="docs" className="pt-6">
-              <DocBody segments={formatGuide} visitLinks={shared.nav.docsSearch} />
+              <DocBody segments={formatGuide} />
             </TabsContent>
           )}
 
@@ -341,6 +342,13 @@ export default function ResourcePage(props: CatalogResourcesShow) {
               ...(release.updatedOn ? [{ label: 'Updated', value: release.updatedOn }] : []),
             ]}
           />
+          {/* A restricted resource, or one with no files, cannot be downloaded, so no agent or CLI is pointed at it. */}
+          {!props.restriction && files.length > 0 && (
+            <AgentPrompt
+              task={`add the QUL resource ${resource.name} (${resource.toParam}) to this project.`}
+              command={`qul add ${resource.toParam}`}
+            />
+          )}
           <WorksWith groups={worksWith} />
           <a
             href={props.issueUrl}

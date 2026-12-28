@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { cardCategory } from '@/components/previews/card-preview'
 import { cn } from '@/lib/utils'
 import type { CatalogCategory } from '@/types/serializers'
 
@@ -100,7 +101,11 @@ export function ResourceCard({
       data-testid="resource-card"
     >
       {/* A preview wider than the card (a long line in a font) is cut at the card's edge. */}
-      {preview && <div className={cn('overflow-hidden', muted && 'opacity-70 grayscale-50')}>{preview}</div>}
+      {preview && (
+        <div className={cn('overflow-hidden', muted && 'opacity-70 grayscale-50')}>
+          <cardCategory.Provider value={category}>{preview}</cardCategory.Provider>
+        </div>
+      )}
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start gap-3">
           {!preview && <ResourceIcon category={category} size="md" />}

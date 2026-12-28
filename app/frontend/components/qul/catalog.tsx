@@ -98,17 +98,19 @@ export interface FilterChipProps extends Omit<React.ComponentProps<'button'>, 'o
   option: CatalogOption
   selected: boolean
   onClick: () => void
+  /** The number of results the value gives, after the label. */
+  count?: number
 }
 
-/** A pill that toggles one value: the apps directory's filters and the app submission form. */
-function FilterChip({ option, selected, onClick, className, ...props }: FilterChipProps) {
+/** A pill that toggles one value: the apps directory's and type pages' filters, and the app submission form. */
+function FilterChip({ option, selected, onClick, count, className, ...props }: FilterChipProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-sm transition-colors hover:border-foreground/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5',
+        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-sm whitespace-nowrap transition-colors outline-none hover:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5',
         selected && 'border-primary bg-primary text-primary-foreground hover:border-primary',
         className,
       )}
@@ -116,6 +118,7 @@ function FilterChip({ option, selected, onClick, className, ...props }: FilterCh
     >
       {selected && <CheckIcon />}
       {option.label}
+      {count !== undefined && <span className="font-mono text-xs tabular-nums opacity-60">{count}</span>}
     </button>
   )
 }

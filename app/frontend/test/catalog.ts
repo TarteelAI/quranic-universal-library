@@ -70,6 +70,11 @@ export const typePageProps: CatalogTypesShow = {
     { key: 'json', label: 'JSON' },
     { key: 'sqlite', label: 'SQLite' },
   ],
+  sorts: [
+    { key: 'popular', label: 'Most downloaded' },
+    { key: 'name', label: 'Name' },
+    { key: 'updated', label: 'Recently updated' },
+  ],
   total: 2,
   search: null,
   pick: null,
@@ -235,7 +240,10 @@ export const catalogPageProps: CatalogResourcesIndex = {
     status: [{ value: 'stable', count: 2 }],
   },
   vocabularies: {
-    types: [translation, tafsir],
+    types: [
+      { ...translation, filters: ['language', 'granularity'] },
+      { ...tafsir, filters: ['language'] },
+    ],
     languages: [{ key: 'en', name: 'English', nativeName: 'English' }],
     scriptFamilies: [
       { key: 'madani', label: 'Madani' },
@@ -349,8 +357,8 @@ export const resourcePageProps: CatalogResourcesShow = {
   ],
   licence: null,
   attribution: {
-    line: null,
-    qul: 'Tafsir Ibn Kathir, via Quranic Universal Library (QUL): https://qul.tarteel.ai/resources/tafsir/tafsir-ibn-kathir?tab=licence',
+    line: 'Tafsir Ibn Kathir',
+    qul: 'For the full licence, see https://qul.tarteel.ai/resources/tafsir/tafsir-ibn-kathir?tab=licence',
   },
   source: { label: 'Quran.com', href: 'https://quran.com' },
   release: { version: '1703808000', updatedOn: '29 December 2023' },
@@ -400,4 +408,5 @@ export const licenceTerms: NonNullable<CatalogResourcesShow['licence']> = {
   credits: ['<p>Font development: KFGQPC</p>'],
   specialThanks: ['<p>Dar Al-Maarifah</p>'],
   contact: { label: 'hello@qul.tarteel', href: 'mailto:hello@qul.tarteel' },
+  confidence: 'published',
 }

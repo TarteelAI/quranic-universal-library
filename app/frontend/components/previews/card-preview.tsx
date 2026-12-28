@@ -1,9 +1,11 @@
 import { PauseIcon, PlayIcon } from 'lucide-react'
 import * as React from 'react'
 
+import { ResourceIcon } from '@/components/qul/icons'
 import { cn } from '@/lib/utils'
 import { catalogResourcePreview } from '@/routes'
 import type {
+  CatalogCategory,
   CatalogSearchResult,
   PreviewsCardFont,
   PreviewsCardLayout,
@@ -12,7 +14,7 @@ import type {
   PreviewsCardText,
 } from '@/types/serializers'
 
-import { FontFaces } from './fonts'
+import { FontFaces, type FontStatus, previewFonts, REVEAL, usePreviewFonts, type PreviewFonts } from './fonts'
 import { MushafLine, pageFonts } from './mushaf-page'
 import { AyahText } from './script-preview'
 import { Html, localeClass, nastaliq } from './text-preview'
@@ -26,6 +28,22 @@ type CardPreviewData =
   | PreviewsCardText
 
 type State = { status: 'pending' | 'failed' } | { status: 'loaded'; data: CardPreviewData }
+
+// The fonts a card's preview draws in (the recitation card's text is the interface's).
+function cardFonts(data: CardPreviewData): PreviewFonts {
+  switch (data.kind) {
+    case 'layout':
+      return previewFonts(pageFonts(data.page))
+    case 'script':
+      return previewFonts(data.fonts)
+    case 'font':
+      return previewFonts([data.font])
+    case 'text':
+      return previewFonts([], data.entry.ayahs.map((ayah) => ayah.text).join(' '))
+    case 'recitation':
+      return previewFonts([])
+  }
+}
 
 // The well's height per kind, the same while loading and once loaded, so cards keep their size.
 const HEIGHT: Record<CardPreviewKind, string> = {
@@ -73,7 +91,7 @@ export function LayoutThumbnail({ preview, className }: { preview: PreviewsCardL
   const palette = usePaletteName()
   return (
     <div className="flex h-full justify-center overflow-hidden">
-      <FontFaces fonts={pageFonts(page)} palette={v4 && page.textFont ? [page.textFont] : []} paletteName={palette} />
+      <FontFaces fonts={[]} palette={v4 && page.textFont ? [page.textFont] : []} paletteName={palette} />
       <div
         dir="rtl"
         className={cn(
@@ -152,7 +170,7 @@ function ScriptLine({ preview }: { preview: PreviewsCardScript }) {
   const palette = usePaletteName()
   return (
     <>
-      <FontFaces fonts={preview.fonts} palette={v4 ? preview.fonts : []} paletteName={palette} />
+      <FontFaces fonts={[]} palette={v4 ? preview.fonts : []} paletteName={palette} />
       <p
         dir="rtl"
         className={cn(
@@ -176,7 +194,7 @@ function FontLine({ preview }: { preview: PreviewsCardFont }) {
   const palette = usePaletteName()
   return (
     <>
-      <FontFaces fonts={[font]} palette={v4 ? [font] : []} paletteName={palette} />
+      <FontFaces fonts={[]} palette={v4 ? [font] : []} paletteName={palette} />
       <p
         dir="rtl"
         className="flex h-full items-center justify-center-safe overflow-hidden text-2xl leading-loose whitespace-nowrap"
@@ -223,10 +241,27 @@ function Body({ data }: { data: CardPreviewData }) {
   }
 }
 
-// What the well shows, for tests: waiting (not near the viewport yet), loading or loaded.
-function wellState(state: State, seen: boolean) {
-  if (state.status !== 'pending') return state.status
+// The category of the card around a preview (ResourceCard), for the type icon of NoPreview.
+export const cardCategory = React.createContext<CatalogCategory['key'] | null>(null)
+
+// What the well shows: waiting (not near the viewport yet), loading (the preview or its fonts),
+// loaded, or empty (no preview).
+function wellState(state: State, fonts: FontStatus, seen: boolean) {
+  if (state.status === 'failed' || fonts === 'failed') return 'empty'
+  if (state.status === 'loaded' && fonts === 'loaded') return 'loaded'
   return seen ? 'loading' : 'waiting'
+}
+
+// Stands in for a preview that cannot be shown, in the well's place and size, so the card lines
+// up with the cards beside it.
+function NoPreview() {
+  const category = React.useContext(cardCategory)
+  return (
+    <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+      {category && <ResourceIcon category={category} variant="plain" />}
+      No preview
+    </div>
+  )
 }
 
 // The URL a card fetches its preview from. Its `v` (Previews::Card.version) changes with the
@@ -237,14 +272,18 @@ export function cardPreviewUrl(card: { type: string; toParam: string; previewVer
 
 // A resource card's preview (Previews::Card), fetched from `url` once the card comes near the
 // viewport, so the catalog's first response, and the fonts and audio of cards never scrolled to,
-// cost nothing. Until it arrives the well keeps its loaded size; when it cannot be loaded the
-// well goes and the card shows without a preview. The well's width comes from the card, never
-// from its content (`contain-inline-size`): a line that does not wrap (an ayah run, a font line,
-// a page) is cut at the edge instead of widening the card's grid track and the page.
+// cost nothing. The fonts it draws in load as soon as it arrives. Until they have all loaded the
+// well is a skeleton of its final size; then the whole preview shows at once. When the preview or
+// one of its fonts cannot be loaded the well says so, at the same size. The well's width comes
+// from the card, never from its content (`contain-inline-size`): a line that does not wrap (an
+// ayah run, a font line, a page) is cut at the edge instead of widening the card's grid track and
+// the page.
 export function CardPreview({ kind, url }: { kind: CardPreviewKind; url: string }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const seen = useSeen(ref)
   const [state, setState] = React.useState<State>({ status: 'pending' })
+  const data = state.status === 'loaded' ? state.data : null
+  const fonts = usePreviewFonts(React.useMemo(() => data && cardFonts(data), [data]))
 
   React.useEffect(() => {
     if (!seen) return
@@ -261,21 +300,28 @@ export function CardPreview({ kind, url }: { kind: CardPreviewKind; url: string 
     return () => controller.abort()
   }, [seen, url, kind])
 
-  if (state.status === 'failed') return null
+  const well = wellState(state, fonts, seen)
 
   return (
     <div
       ref={ref}
       className={cn(
         'm-1.5 mb-0 overflow-hidden rounded-lg bg-surface p-4 contain-inline-size',
-        state.status !== 'loaded' && 'animate-pulse',
+        (well === 'waiting' || well === 'loading') && 'motion-safe:animate-pulse',
       )}
       data-testid="card-preview"
       data-kind={kind}
-      data-state={wellState(state, seen)}
-      aria-busy={state.status !== 'loaded'}
+      data-state={well}
+      aria-busy={well === 'waiting' || well === 'loading'}
     >
-      <div className={HEIGHT[kind]}>{state.status === 'loaded' && <Body data={state.data} />}</div>
+      <div className={HEIGHT[kind]}>
+        {well === 'empty' && <NoPreview />}
+        {well === 'loaded' && data && (
+          <div className={cn('h-full', REVEAL)}>
+            <Body data={data} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -42,9 +42,9 @@ gem "redis", "~> 4.0"
 
 # Detect language from text
 
-# Image processing
+# Image processing. image_processing 2.x no longer pulls in ruby-vips, which Active Storage's
+# :vips variant processor and image analyzer need.
 gem 'image_processing', '>= 2.3.1', '< 3', require: false
-# image_processing 2 no longer installs a backend; Active Storage uses vips (load_defaults 8.0)
 gem 'ruby-vips', require: false
 
 # Admin panel
@@ -108,6 +108,12 @@ group :development do
   # gem "rack-mini-profiler", ">= 2.3.3"
   # preview email on development
   gem "letter_opener"
+end
+
+group :production do
+  # `request.remote_ip` is the visitor behind Cloudflare, not the edge server (rate limits, sign-in
+  # addresses). Reads Cloudflare's ranges from www.cloudflare.com, else uses the ones it ships.
+  gem 'cloudflare-rails', '~> 8.1'
 end
 
 gem 'rest-client'

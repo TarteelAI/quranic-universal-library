@@ -36,6 +36,12 @@ describe('SiteHeader', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
   })
 
+  it('links sign-in without a return path from the account pages, so sign-in never returns to itself', () => {
+    renderPage(Header, { props: {}, url: '/users/sign_in?user_return_to=%2Fresources' })
+
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/users/sign_in')
+  })
+
   it('moves to the next theme with the theme button, and names the current and next one', () => {
     localStorage.setItem('qul-theme', 'light')
     vi.stubGlobal(

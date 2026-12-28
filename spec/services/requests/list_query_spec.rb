@@ -12,10 +12,10 @@ RSpec.describe Requests::ListQuery do
   let(:author) { create_account }
   let(:voters) { Array.new(3) { create_account } }
 
-  def create_request(title, created_at:, votes: 0, hidden: false)
+  def create_request(title, created_at:, votes: 0, hidden: false, reviewed: true, user: author)
     travel_to(created_at) do
-      ResourceRequest.create!(title: title, description: 'Spec.', resource_type: 'translation', user: author,
-                              hidden: hidden,).tap do |request|
+      ResourceRequest.create!(title: title, description: 'Spec.', resource_type: 'translation', user: user,
+                              hidden: hidden, reviewed: reviewed,).tap do |request|
         voters.first(votes).each { |voter| ResourceRequestVote.create!(resource_request: request, user: voter) }
       end
     end
@@ -36,11 +36,29 @@ RSpec.describe Requests::ListQuery do
   end
 
   it 'sorts by votes, most first, then newest first, and never returns a hidden request' do
+    create_request('Awaiting review', created_at: Time.zone.parse('2026-11-13'), reviewed: false)
+
     result = described_class.new(sort: 'votes').call
 
     expect(result.requests.map(&:title)).to eq(['Older, two votes', 'Newer, one vote', 'Newest, no votes'])
     expect(result.requests.map(&:votes_count)).to eq([2, 1, 0])
     expect(result).to have_attributes(sort: 'votes', page: 1, pages: 1, total: 3)
+  end
+
+  it 'adds the requests of the given user awaiting review, but no hidden one or one of another user' do
+    create_request('Mine, awaiting review', created_at: Time.zone.parse('2026-11-13'), reviewed: false)
+    create_request('Mine, hidden', created_at: Time.zone.parse('2026-11-13'), reviewed: false, hidden: true)
+    create_request('Theirs, awaiting review', created_at: Time.zone.parse('2026-11-13'), reviewed: false,
+                                              user: voters.first,)
+
+    result = described_class.new(sort: 'date', user: author).call
+
+    expect(result.requests.map { |request| [request.title, request.reviewed] }).to eq(
+      [['Mine, awaiting review', false], ['Newest, no votes', true], ['Newer, one vote', true],
+       ['Older, two votes', true],],
+    )
+    expect(result.total).to eq(4)
+    expect(described_class.new(sort: 'date').call.total).to eq(3)
   end
 
   it 'sorts by date, newest first' do
@@ -84,7 +102,8 @@ RSpec.describe Requests::ListQuery do
     request = described_class.new(sort: 'votes').call.requests.first
 
     expect(request.attributes.keys).to contain_exactly(
-      'id', 'title', 'description', 'resource_type', 'language', 'status', 'created_at', 'votes_count', 'voted',
+      'id', 'title', 'description', 'resource_type', 'language', 'status', 'reviewed', 'created_at', 'votes_count',
+      'voted',
       'total_count',
     )
   end

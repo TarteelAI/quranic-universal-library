@@ -79,7 +79,7 @@ function SearchInput({ shortcut, size = 'default', className, ...props }: Search
       <SearchIcon className={size === 'lg' ? 'size-5' : 'size-4'} />
       <input
         type="search"
-        className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
         {...props}
       />
       {shortcut && <Kbd>{shortcut}</Kbd>}
@@ -116,8 +116,10 @@ function Initials({ user, className }: { user: AuthUser; className?: string }) {
   )
 }
 
-// Sign-in returns to the page it was opened from (Users::SessionsController stores the path).
+// Sign-in returns to the page it was opened from (Users::SessionsController stores the path),
+// except from the account pages: returning to sign-in or a reset form after signing in loops.
 function signInUrl(url: string) {
+  if (url.startsWith('/users/')) return newUserSession().url
   return newUserSession({ query: { user_return_to: url } }).url
 }
 

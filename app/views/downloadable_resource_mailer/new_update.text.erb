@@ -10,11 +10,11 @@ What's new
 <%= @change_log.title %>
 <%= @change_log.excerpt %>
 
-View full change log <%= change_log_url(@change_log) %>
+View full change log <%= changelog_entry_page_url(@change_log) %>
 
 <% end %>
 Please use the link below to download the latest version:
 
-Download the Updated Resource <%= detail_resources_url(@resource.resource_type, @resource.id) %>
+Download the Updated Resource <%= catalog_resource_url(@resource.resource_type, @resource.id) %>
 
 We appreciate your involvement in our community, and we are committed to continuously improving the resources we provide. If you have any questions or need further assistance, feel free to reach out.

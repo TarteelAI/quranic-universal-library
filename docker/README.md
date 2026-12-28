@@ -38,7 +38,7 @@ does not serve `/vite-ssr/`.
   up-to-date". vite_ruby's own install is off (`Rakefile`).
 - The second `assets:precompile` writes no files (checked in sprint 001, story 001-03): one run
   from a clean tree gives the same asset files. It stays until someone removes it on purpose.
-- The image has Node 24 from NodeSource; the SSR service uses that Node.
+- The image has Node 24 from NodeSource, pinned by `NODE_VERSION` in the Dockerfile (keep it in step with `.node-version`); the SSR service uses that Node.
 
 ## Running the image locally
 

@@ -38,7 +38,6 @@ export const setupPageProps: StartSetupShow = {
     { key: 'ur', name: 'Urdu', count: 15 },
   ],
   answers: { goals: [], platforms: [], features: [], scripts: [], languages: [], answered: [], step: 0 },
-  catalogPages: true,
 }
 
 // Props of start/SetupResultsPage, shaped like Start::SetupResultsResource: a reader app with an
@@ -73,7 +72,12 @@ export const setupResultsProps: StartSetupResults = {
     ...catalogPageProps.vocabularies,
     types: [
       ...catalogPageProps.vocabularies.types,
-      { key: 'quran-script', label: 'Quran script', category: { key: 'script', label: 'Script and fonts' } },
+      {
+        key: 'quran-script',
+        label: 'Quran script',
+        filters: ['script', 'granularity'],
+        category: { key: 'script', label: 'Script and fonts' },
+      },
     ],
   },
 }
@@ -120,6 +124,5 @@ export const kitPageProps: StartKitsShow = {
     },
   ],
   vocabularies: catalogPageProps.vocabularies,
-  catalogPages: true,
   downloadMode: 'sign_in',
 }

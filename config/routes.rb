@@ -7,38 +7,50 @@ Rails.application.routes.draw do
 
   ActiveAdmin.routes(self)
 
-  # The new home page while the `home` page group is on (PageGroups); the old landing page otherwise.
-  constraints(PageGroups.constraint(:home)) do
-    root to: 'site/home#show', as: :home_page
+  root to: 'site/home#show'
+  # Agent-readable answers whatever QUL_PAGE_GROUPS says, above the pages and old routes for the same
+  # paths: the raw Markdown of a docs page at /docs/:key.md, and at /docs/:key for a request that asks
+  # for text/markdown and not for a page (Content::DocsMarkdown).
+  get '/docs/:key.md', to: 'content/docs_markdown#show', format: false
+  constraints(Content::DocsMarkdown) do
+    get '/docs/:key', to: 'content/docs_markdown#show', format: false
   end
-  root to: 'landing#home'
-  # The new FAQ, credits, tools overview, changelog, docs index and docs pages while the `content`
-  # page group is on, above the old routes below, and the docs search index (JSON) the new pages
-  # fetch. The old /change_logs URLs redirect to the changelog, on the same entries. The docs pages
-  # answer page loads and Inertia visits only (Content::DocsRequest): the old pages' help dialogs
-  # keep the old answer.
-  # The two constraints are nested blocks because a `constraints:` option on the route would
-  # replace the group's constraint instead of adding to it.
-  constraints(PageGroups.constraint(:content)) do
-    get '/faq', to: 'content/pages#faq', as: :faq_page, format: false
-    get '/credits', to: 'content/pages#credits', as: :credits_page, format: false
-    get '/tools', to: 'content/pages#tools', as: :tools_page, format: false
-    get '/changelog', to: 'content/changelog#index', as: :changelog_page, format: false
-    get '/changelog/:id', to: 'content/changelog#show', as: :changelog_entry_page, format: false,
-                          constraints: { id: /\d+/ }
-    get '/change_logs', format: false, to: redirect(status: 301) { |_params, request|
-      Content::Changelog.path_for_old_page(request.query_parameters['page'])
-    }
-    get '/change_logs/:id', to: redirect(status: 301) { |params, _request| "/changelog/#{params[:id]}" },
-                            format: false, constraints: { id: /\d+/ }
-    get '/docs/search-index', to: 'content/docs_search#index', as: :docs_search_index, format: false
-    constraints(Content::DocsRequest) do
-      get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
-      get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
-    end
+  # The qul CLI's sign-in, whatever QUL_PAGE_GROUPS says: the consent page that gives the CLI a one-time
+  # code (Cli::AuthorizationsController) and the JSON token endpoints (Api::Cli::TokensController).
+  get '/cli/authorize', to: 'cli/authorizations#new', format: false, as: :cli_authorize
+  post '/cli/authorize', to: 'cli/authorizations#create', format: false
+  post '/api/cli/token', to: 'api/cli/tokens#create', format: false
+  delete '/api/cli/token', to: 'api/cli/tokens#destroy', format: false
+  get '/api/cli/me', to: 'api/cli/tokens#show', format: false
+  # The public catalog JSON for agents and the qul CLI, whatever QUL_PAGE_GROUPS says (Api::CatalogController).
+  get '/api/catalog/index.json', to: 'api/catalog#index', format: false
+  get '/api/catalog/resources/:type/:slug.json', to: 'api/catalog#resource', format: false
+  get '/api/catalog/kits.json', to: 'api/catalog#kits', format: false
+  get '/api/catalog/setup.json', to: 'api/catalog#setup', format: false
+  get '/api/catalog/manifest.json', to: 'api/catalog#manifest', format: false
+  # Discovery for coding agents, whatever QUL_PAGE_GROUPS says (Content::AgentController).
+  get '/llms.txt', to: 'content/agent#llms_txt', format: false
+  get '/skill/SKILL.md', to: 'content/agent#skill', format: false
+  # /docs/:key answers page loads and Inertia visits only (Content::DocsRequest): the old pages'
+  # help dialogs fetch it and get the old answer (community#docs, below).
+  get '/faq', to: 'content/pages#faq', as: :faq_page, format: false
+  get '/credits', to: 'content/pages#credits', as: :credits_page, format: false
+  get '/tools', to: 'content/pages#tools', as: :tools_page, format: false
+  get '/changelog', to: 'content/changelog#index', as: :changelog_page, format: false
+  get '/changelog/:id', to: 'content/changelog#show', as: :changelog_entry_page, format: false,
+                        constraints: { id: /\d+/ }
+  get '/change_logs', format: false, to: redirect(status: 301) { |_params, request|
+    Content::Changelog.path_for_old_page(request.query_parameters['page'])
+  }
+  get '/change_logs/:id', to: redirect(status: 301) { |params, _request| "/changelog/#{params[:id]}" },
+                          format: false, constraints: { id: /\d+/ }
+  get '/docs/search-index', to: 'content/docs_search#index', as: :docs_search_index, format: false
+  get '/docs', to: 'content/docs#index', as: :docs_index_page, format: false
+  constraints(Content::DocsRequest) do
+    get '/docs/:key', to: 'content/docs#show', as: :docs_page, format: false
   end
 
-  get '/search', to: 'search#index', as: :search
+  get '/search', to: 'site/search#index', as: :search
 
   get '/health', to: 'health#show'
 
@@ -86,37 +98,33 @@ Rails.application.routes.draw do
     end
   end
 
-  get 'tools', to: 'community#tools', as: :tools
   get :quran_scripts_comparison, to: 'quran_scripts_comparison#compare_words', as: :compare_words_quran_scripts_comparison
   get 'compare-audio', to: 'community#compare_audio', as: :compare_audio
   get 'compare-font', to: 'community#compare_font', as: :compare_font
   get 'gapless-ayah-extractor', to: 'community#gapless_ayah_extractor', as: :gapless_ayah_extractor
-  get 'docs', to: 'community#docs_index', as: :docs_index
   get 'docs/:key', to: 'community#docs', as: :docs
   get 'tools/help/:key', to: 'community#tool_help', as: :tools_help
   get 'community/chars_info', as: :chars_info
 
   get :svg, to: 'community#svg_optimizer'
-  get :credits, to: 'community#credits', as: :credits
-  get :faq, to: 'community#faq', as: :faq
   get :compare_ayah, to: 'verses#compare', as: :compare_ayah
 
   get 'arabic_transliterations/:surah_number/export', to: 'arabic_transliterations#render_surah'
   get 'foot_notes/:id', to: 'foot_notes#show'
 
   devise_for :users, controllers: {
+    confirmations: 'users/confirmations',
+    passwords: 'users/passwords',
+    unlocks: 'users/unlocks',
     registrations: 'users/registrations',
     sessions: 'users/sessions',
   }
 
-  # The new profile and account settings pages while the `account` page group is on, above the old
-  # routes for the same paths.
-  constraints(PageGroups.constraint(:account)) do
-    get '/profile', to: 'account/profiles#show', as: :account_profile, format: false
-    get '/profile/edit', to: 'account/profiles#edit', as: :account_settings, format: false
-    patch '/profile', to: 'account/profiles#update', format: false
-  end
-  resource :profile, only: [:show, :edit, :update]
+  get '/profile', to: 'account/profiles#show', as: :account_profile, format: false
+  get '/profile/edit', to: 'account/profiles#edit', as: :account_settings, format: false
+  patch '/profile', to: 'account/profiles#update', format: false
+  delete '/profile', to: 'account/profiles#destroy', format: false
+  delete '/profile/cli_tokens/:id', to: 'account/cli_tokens#destroy', as: :account_cli_token, format: false
 
   authenticated :user, ->(user) { user.is_super_admin? || user.is_admin? } do
     require 'sidekiq/web'
@@ -171,30 +179,21 @@ Rails.application.routes.draw do
   end
 
   resources :user_projects, except: [:index, :destroy]
-  resources :change_logs, only: [:index, :show]
 
-  # New pages (app/frontend) for the page groups listed in QUL_PAGE_GROUPS (PageGroups). These
-  # routes must stay above the old ones for the same paths: when a group is off, its constraint
-  # fails and the old route below answers.
-  constraints(PageGroups.constraint(:catalog)) do
-    # The guided setup's results: the catalog with the setup's answers in the query string
-    # (GuidedSetup), while the `start` group is on too.
-    constraints(PageGroups.constraint(:start)) do
-      constraints(->(request) { request.query_parameters.key?('goal') }) do
-        get '/resources', to: 'start/setup#results', as: :start_results, format: false
-      end
+  # With the `start` group on, /resources?goal=… is the guided setup's results.
+  constraints(PageGroups.constraint(:start)) do
+    constraints(->(request) { request.query_parameters.key?('goal') }) do
+      get '/resources', to: 'start/setup#results', as: :start_results, format: false
     end
-    get '/resources', to: 'catalog/resources#index', as: :catalog_resources, format: false
-    get '/resources/:type', to: 'catalog/types#show', as: :catalog_type, format: false
-    # The old copyright and tab URLs answer with the resource page.
-    get '/resources/:slug/copyright', to: 'catalog/resources#copyright', format: false
-    get '/resources/:type/:slug', to: 'catalog/resources#show', as: :catalog_resource, format: false
-    get '/resources/:type/:slug/preview', to: 'catalog/previews#show', as: :catalog_resource_preview, format: false
-    # The bundle tray's lookup (JSON): the bundle's resource ids as the catalog shows them now.
-    get '/bundle', to: 'catalog/bundles#show', as: :catalog_bundle, format: false
-    get '/resources/:type/:slug/:tab', to: 'catalog/resources#tab', format: false,
-                                       constraints: { tab: /docs|licence|ligatures|glyphs/ }
   end
+  get '/resources', to: 'catalog/resources#index', as: :catalog_resources, format: false
+  get '/resources/:type', to: 'catalog/types#show', as: :catalog_type, format: false
+  get '/resources/:slug/copyright', to: 'catalog/resources#copyright', format: false
+  get '/resources/:type/:slug', to: 'catalog/resources#show', as: :catalog_resource, format: false
+  get '/resources/:type/:slug/preview', to: 'catalog/previews#show', as: :catalog_resource_preview, format: false
+  get '/bundle', to: 'catalog/bundles#show', as: :catalog_bundle, format: false
+  get '/resources/:type/:slug/:tab', to: 'catalog/resources#tab', format: false,
+                                     constraints: { tab: /docs|licence|ligatures|glyphs/ }
   # The guided setup and the starter kits have no old page: with the `start` group off, they are 404s.
   constraints(PageGroups.constraint(:start)) do
     get '/start', to: 'start/setup#show', as: :start_setup, format: false
@@ -215,25 +214,10 @@ Rails.application.routes.draw do
   end
   # The spotlight's search results (JSON), for every new page whatever the groups.
   get '/spotlight', to: 'catalog/spotlight#index', as: :catalog_spotlight, format: false
-  # File downloads, whatever the groups. The token path is the old download URL, declared again
-  # here so it reaches the same download rules before the old route below.
+  # The token path is the old download URL.
   get '/resources/:type/:slug/download/:file_id', to: 'catalog/downloads#show', as: :catalog_download,
                                                   constraints: { file_id: /\d+/ }, format: false
   get '/resources/:type/:token/download', to: 'catalog/downloads#token', as: :catalog_token_download
-
-  resources :resources do
-    get '/:token/download', action: 'download', as: :download_file
-
-    member do
-      get :copyright
-    end
-
-    collection do
-      get '/:type/:id', action: 'detail', as: :detail
-      get '/:type/:id/related_resources', action: 'related_resources', as: :related
-      get '/:type/:id/:tab', action: 'detail', as: :detail_tab, constraints: { tab: /docs|licence|ligatures|glyphs/ }
-    end
-  end
 
   resources :ayah_audio_files do
     member do
@@ -286,6 +270,8 @@ Rails.application.routes.draw do
   resources :tafsirs, except: :destroy do
     get :range_preview, on: :collection
     post :quran_text_location, on: :collection
+    get :compare, on: :member, to: 'tafsir_comparisons#show'
+    get :compare_options, on: :member, to: 'tafsir_comparisons#options'
   end
   resources :topics, only: [:index, :show, :edit, :update]
   # ayah_theme is taken by /ayah/:key/theme
@@ -310,13 +296,19 @@ Rails.application.routes.draw do
   resources :surah_infos, except: :destroy
   resources :translation_diffs, only: [:index, :show]
 
-  namespace :exports do
+  get 'exports', to: 'exports/pages#index', as: :exports_index
+  scope 'exports', controller: 'exports/pages', as: :exports do
+    get :images
     get :word
     get :ayah
     get :mushaf_page
     get :mushaf
   end
 
+  # The tool pages' ayah dialog falls through to the old route below (Ayahs::PageRequest).
+  constraints(Ayahs::PageRequest) do
+    get '/ayah/:key', to: 'site/ayahs#show', as: :ayah_page, constraints: { key: %r{[^/]+} }
+  end
   get '/ayah/:key', to: 'ayah#show', as: :ayah
   get '/ayah/:key/text', to: 'ayah#text', as: :ayah_text
   get '/ayah/:key/translations', to: 'ayah#translations', as: :ayah_translations

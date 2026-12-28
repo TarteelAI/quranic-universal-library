@@ -106,11 +106,12 @@ describe('start/SetupPage', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  it('ends on the catalog link only while the catalog serves it', () => {
-    const answers = { ...setupPageProps.answers, goals: ['reader'], scripts: ['madani'], step: 4 }
-    renderPage(SetupPage, { props: { ...setupPageProps, answers, catalogPages: false }, url: '/start' })
+  it('offers a coding agent the skill prompt to choose and add the data, with no qul command', () => {
+    vi.spyOn(router, 'replace').mockImplementation(() => {})
+    renderPage(SetupPage, { props: setupPageProps, url: '/start' })
 
-    expect(screen.queryByRole('link', { name: /Show matching resources/ })).toBeNull()
-    expect(screen.getByRole('link', { name: /Browse resources/ }).getAttribute('href')).toBe('/resources')
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).queryByRole('button', { name: 'Copy qul command' })).toBeNull()
+    expect(agent.textContent).toContain('choose the QUL data this project needs and add it.')
   })
 })

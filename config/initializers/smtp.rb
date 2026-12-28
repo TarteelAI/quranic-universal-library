@@ -11,8 +11,8 @@ Rails.application.configure do
       password: ENV['SMTP_PASSWORD'],
       enable_starttls_auto: true
     }
-  else
-    config.action_mailer.delivery_method = :smtp
+  elsif env.development?
+    # letter_opener is a development gem; test keeps :test from config/environments/test.rb.
     config.action_mailer.delivery_method = :letter_opener
   end
 end

@@ -4,6 +4,7 @@ import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
 import { CardPreview, cardPreviewUrl } from '@/components/previews/card-preview'
+import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { FilterChip } from '@/components/qul/catalog'
 import { SearchInput } from '@/components/qul/chrome'
 import { GoalIcon } from '@/components/qul/start'
@@ -54,7 +55,6 @@ export default function SetupPage({
   scripts,
   languages,
   answers: initial,
-  catalogPages,
 }: StartSetupShow) {
   const [step, setStep] = React.useState(initial.step)
   const [answered, setAnswered] = React.useState<Step[]>(initial.answered)
@@ -116,15 +116,9 @@ export default function SetupPage({
       <Container className="flex flex-col gap-5 pt-10 pb-2">
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">{`Step ${step + 1} of ${STEPS.length}`}</p>
-          {catalogPages ? (
-            <Link href={browseHref} className="text-sm text-muted-foreground hover:text-foreground">
-              Skip and browse everything
-            </Link>
-          ) : (
-            <a href={browseHref} className="text-sm text-muted-foreground hover:text-foreground">
-              Skip and browse everything
-            </a>
-          )}
+          <Link href={browseHref} className="text-sm text-muted-foreground hover:text-foreground">
+            Skip and browse everything
+          </Link>
         </div>
         <StepProgress current={step} onStepClick={setStep} />
       </Container>
@@ -267,20 +261,18 @@ export default function SetupPage({
             <Button size="lg" disabled={!canContinue} onClick={next}>
               Continue <ArrowRightIcon />
             </Button>
-          ) : catalogPages ? (
+          ) : (
             <Button size="lg" variant="brand" asChild>
-              <Link href={`${catalogResources.index().url}?${resultsQuery}`}>
+              <Link href={`${browseHref}?${resultsQuery}`}>
                 Show matching resources <ArrowRightIcon />
               </Link>
             </Button>
-          ) : (
-            <Button size="lg" variant="brand" asChild>
-              <a href={browseHref}>
-                Browse resources <ArrowRightIcon />
-              </a>
-            </Button>
           )}
         </div>
+      </Container>
+
+      <Container className="max-w-4xl pb-16">
+        <AgentPrompt task="choose the QUL data this project needs and add it." />
       </Container>
     </SiteShell>
   )

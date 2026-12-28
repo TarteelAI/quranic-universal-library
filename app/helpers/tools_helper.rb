@@ -214,6 +214,15 @@ module ToolsHelper
         cta_bg: 'rgba(56, 165, 126, 0.9)'
       ),
       ToolCard.new(
+        title: 'Export images',
+        description: 'Draw a word, an ayah or a mushaf page alone in any Quran script to capture it as a picture, ' \
+                     'and check the lines of a whole mushaf.',
+        url: '/exports',
+        type: 'quranic-text',
+        icon: 'qaf.svg',
+        tags: [['Quran Script', 'quran-script'], ['Mushaf Layout', 'mushaf-layout']],
+      ),
+      ToolCard.new(
         title: 'Ayah audio cutter',
         description: 'Cut ayah by ayah audio out of a full surah recitation.',
         url: '/gapless-ayah-extractor',

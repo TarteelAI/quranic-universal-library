@@ -236,7 +236,7 @@ module Exporter
       )
 
       json = exporter.export_json
-      # sqlite = exporter.export_sqlite
+      sqlite = exporter.export_sqlite
 
       downloadable_resource = DownloadableResource.where(
         resource_content: resource,
@@ -249,7 +249,7 @@ module Exporter
       downloadable_resource = set_tags(downloadable_resource, ['Mutashabihat'])
 
       create_download_file(downloadable_resource, json, 'json')
-      # create_download_file(downloadable_resource, sqlite, 'sqlite')
+      create_download_file(downloadable_resource, sqlite, 'sqlite')
     end
 
     def export_similar_ayah

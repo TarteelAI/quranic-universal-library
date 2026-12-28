@@ -16,7 +16,7 @@
         </details>
 
         <nav class="mb-6 flex flex-wrap items-center gap-1.5 text-sm text-gray-500" aria-label="Breadcrumb">
-          <a href="<%= docs_index_path %>" class="hover:text-gray-800">Docs</a>
+          <a href="<%= docs_index_page_path %>" class="hover:text-gray-800">Docs</a>
           <% if @docs_category.present? %>
             <span class="text-gray-300">/</span>
             <a href="<%= docs_path(@docs_category.slug) %>" class="hover:text-gray-800"><%= @docs_category.title %></a>

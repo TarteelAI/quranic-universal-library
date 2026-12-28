@@ -68,7 +68,6 @@ export default function AppsPage({
   platforms,
   types,
   submissionTypes,
-  catalogPages,
 }: SiteAppsIndex) {
   const { url } = usePage()
   const [submitting, setSubmitting] = useState(() => new URLSearchParams(url.split('?')[1]).has('submit'))
@@ -138,7 +137,7 @@ export default function AppsPage({
             )}
             <ul aria-label="Apps" className="mt-6 grid gap-x-10 gap-y-3 md:grid-cols-2">
               {apps.map((app) => (
-                <AppRow key={app.id} app={app} catalogPages={catalogPages} />
+                <AppRow key={app.id} app={app} />
               ))}
             </ul>
           </>
@@ -178,7 +177,7 @@ function ChipGroup({ label, children }: { label: string; children: ReactNode }) 
   )
 }
 
-function AppRow({ app, catalogPages }: { app: SiteApp; catalogPages: boolean }) {
+function AppRow({ app }: { app: SiteApp }) {
   return (
     <li className="-mx-3 flex items-start gap-4 rounded-xl p-3 transition-colors hover:bg-card">
       <AppIcon app={app} />
@@ -208,7 +207,7 @@ function AppRow({ app, catalogPages }: { app: SiteApp; catalogPages: boolean }) 
           {app.uses.map((use) => (
             <li key={use.key}>
               <NavAnchor
-                link={{ href: catalogType({ type: use.key }).url, inertia: catalogPages }}
+                link={{ href: catalogType({ type: use.key }).url, inertia: true }}
                 className={cn(
                   'inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium hover:underline',
                   categoryTile(use.category),

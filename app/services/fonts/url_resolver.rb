@@ -40,6 +40,8 @@ module Fonts
         'woff2' => 'nastaleeq/Hanafi/compressed-v4.2.2/with-waqf-lazmi/font'
       },
       'digitalkhatt' => { 'otf' => 'dk/DigitalKhattQuranicV1' },
+      'digitalkhatt-v2' => { 'otf' => 'dk/DigitalKhattV2' },
+      'digitalkhatt-indopak' => { 'otf' => 'dk/DigitalKhattIndoPak' },
       'me_quran' => { 'ttf' => 'me_quran_volt_newmet' },
       'pdms-saleem' => { 'ttf' => 'pdms-saleem-quranfont' },
       'qpc-warsh' => { 'woff2' => 'quran_fonts/qpc/uthmanic-warsh-v21', 'ttf' => 'quran_fonts/qpc/uthmanic-warsh-v21' },
@@ -48,7 +50,10 @@ module Fonts
         'ttf' => 'surah-names/v4/surah-name-v4'
       },
       'quran-common' => { 'woff2' => 'common/quran-common', 'woff' => 'common/quran-common', 'ttf' => 'common/quran-common' },
-      'bismillah' => { 'woff2' => 'bismillah/bismillah' }
+      'bismillah' => { 'woff2' => 'bismillah/bismillah' },
+      # The outline fonts an export can draw a mushaf page in (`?font=`), for tracing sheets.
+      'qpc-dotted' => { 'otf' => 'KFGQPCDotFont' },
+      'qpc-outline' => { 'otf' => 'Outlinedv001' }
     }.freeze
 
     # Other spellings of a code found in mushaf font names and script meta.

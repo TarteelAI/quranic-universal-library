@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 # The header menus and the footer links of the new pages (the v7 site shell). Each link says
-# whether a new page serves it: `inertia` links are Inertia visits, the rest are plain links
-# to the old pages (contributor tools, sign-in, the CMS, and any page whose group is off),
-# which load in full.
+# whether a new page serves it: `inertia` links are Inertia visits, the rest (the old tools, the
+# CMS, sign-in) load in full.
 class SiteNav
   # The icon names a link can carry (the frontend maps each to a lucide icon): the contribution
   # tools (SiteNav::ContributeTools) and the help links of the Contribute menu.
@@ -11,7 +10,7 @@ class SiteNav
     'languages', 'case-sensitive', 'book-open-text', 'info', 'layout-panel-top', 'palette', 'type', 'audio-waveform',
     'timer', 'scissors', 'workflow', 'mic', 'whole-word', 'split', 'sprout', 'tags', 'network', 'repeat', 'copy',
     'list-tree', 'layers', 'git-compare', 'file-diff', 'audio-lines', 'columns', 'hash', 'book-open', 'circle-help',
-    'award',
+    'award', 'image-down',
   ].freeze
 
   Link = Data.define(:label, :href, :description, :category, :icon, :external, :inertia) do
@@ -51,10 +50,8 @@ class SiteNav
 
   # `tools` are the contributor tools (ToolsHelper#developer_tools): anything with a title and a url.
   def initialize(tools:)
-    @catalog = PageGroups.enabled?(:catalog)
     @apps = PageGroups.enabled?(:apps)
-    @content = PageGroups.enabled?(:content)
-    @home = Link.new(label: 'Home', href: '/', inertia: PageGroups.enabled?(:home))
+    @home = Link.new(label: 'Home', href: '/', inertia: true)
     @tools = tools
     @requests = PageGroups.enabled?(:requests)
     @request = request_link
@@ -77,33 +74,29 @@ class SiteNav
     Rails.application.routes.url_helpers
   end
 
-  def catalog_link(label, href, **options)
-    Link.new(label:, href:, inertia: @catalog, **options)
+  def catalog_link(label, href, **)
+    Link.new(label:, href:, inertia: true, **)
   end
 
   def type_link(type, **options)
     catalog_link(type.title, "/resources/#{type.key}", **options)
   end
 
-  # Docs, FAQ, credits, the tools overview and the changelog: new pages while `content` is on.
-  def content_link(label, href, **options)
-    Link.new(label:, href:, inertia: @content, **options)
+  def content_link(label, href, **)
+    Link.new(label:, href:, inertia: true, **)
   end
 
   def doc_link(label, slug, **options)
     content_link(label, routes.docs_path(slug), **options)
   end
 
-  # The old changelog URL redirects to the new one while `content` is on.
   def changelog_link
-    content_link('Changelog', @content ? routes.changelog_page_path : routes.change_logs_path)
+    content_link('Changelog', routes.changelog_page_path)
   end
 
-  # The signed-in user's profile and account settings: new pages while the `account` group is on.
   def account_links
-    inertia = PageGroups.enabled?(:account)
-    [Link.new(label: 'Profile', href: routes.profile_path, inertia:),
-     Link.new(label: 'Account settings', href: routes.edit_profile_path, inertia:),]
+    [Link.new(label: 'Profile', href: routes.account_profile_path, inertia: true),
+     Link.new(label: 'Account settings', href: routes.account_settings_path, inertia: true),]
   end
 
   # The request form: the requests page's dialog while `requests` is on (`?request=new` opens it
@@ -164,7 +157,7 @@ class SiteNav
       type_link(type, description: type.summary, category: type.category.key)
     end
     Menu.new(
-      label: 'Resources', href: '/resources', overview: 'Browse all resources', inertia: @catalog,
+      label: 'Resources', href: '/resources', overview: 'Browse all resources', inertia: true,
       groups: [Group.new(heading: 'Resource types', links: types, wide: true)], aside: resources_aside,
     )
   end
@@ -177,7 +170,7 @@ class SiteNav
     ]
     fix_links = [
       Link.new(label: 'Fix a translation', href: routes.translations_path),
-      content_link('All contribution tools', routes.tools_path),
+      content_link('All contribution tools', routes.tools_page_path),
     ]
     [
       Group.new(heading: 'Jump to', links: jump_to),
@@ -195,7 +188,7 @@ class SiteNav
     ]
 
     Menu.new(
-      label: 'Docs', href: routes.docs_index_path, overview: 'All docs', inertia: @content,
+      label: 'Docs', href: routes.docs_index_page_path, overview: 'All docs', inertia: true,
       groups: [Group.new(heading: 'Learn', links:, wide: true)], aside: [],
     )
   end
@@ -209,7 +202,7 @@ class SiteNav
     ]
 
     Menu.new(
-      label: 'Developers', href: routes.docs_path('api'), overview: 'API docs', inertia: @content,
+      label: 'Developers', href: routes.docs_path('api'), overview: 'API docs', inertia: true,
       groups: [Group.new(heading: 'Build with QUL', links:)],
       aside: [Group.new(heading: 'Source code', links: [github_link])],
     )
@@ -226,14 +219,14 @@ class SiteNav
     about = [
       doc_link('How to contribute data', 'contribute-data', icon: 'book-open',
                                                             description: 'A guide to fixing and adding data.',),
-      content_link('FAQ', routes.faq_path, icon: 'circle-help', description: 'Answers to common questions.'),
-      content_link('Credits', routes.credits_path, icon: 'award', description: 'Who made the data and tools.'),
+      content_link('FAQ', routes.faq_page_path, icon: 'circle-help', description: 'Answers to common questions.'),
+      content_link('Credits', routes.credits_page_path, icon: 'award', description: 'Who made the data and tools.'),
     ]
     help = [@request, *requests_links, changelog_link]
     community = [*apps_links, Link.new(label: 'Discord', href: DISCORD_URL, external: true), github_link]
 
     Menu.new(
-      label: 'Contribute', href: routes.tools_path, overview: 'All contribution tools', inertia: @content, dense: true,
+      label: 'Contribute', href: routes.tools_page_path, overview: 'All contribution tools', inertia: true, dense: true,
       groups: [*contribute_tool_groups, Group.new(heading: 'About contributing', links: about)],
       aside: [
         Group.new(heading: 'Help improve the data', links: help),
@@ -263,15 +256,15 @@ class SiteNav
       doc_link('Getting started', 'getting-started'),
       doc_link('Resource guides', 'resource-guides-index'),
       doc_link('API', 'api'),
-      content_link('All docs', routes.docs_index_path),
+      content_link('All docs', routes.docs_index_page_path),
     ]
   end
 
   def footer_groups
     contribute = [
-      content_link('Contribution tools', routes.tools_path),
-      content_link('FAQ', routes.faq_path),
-      content_link('Credits', routes.credits_path),
+      content_link('Contribution tools', routes.tools_page_path),
+      content_link('FAQ', routes.faq_page_path),
+      content_link('Credits', routes.credits_page_path),
     ]
 
     [

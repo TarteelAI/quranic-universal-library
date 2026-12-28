@@ -22,9 +22,11 @@ module Requests
     end
 
     # The source files come as multipart `request[source_files][]`; the model checks their bytes.
+    # A request waits for review in the CMS before it is listed, unless sent by an editor who can review it.
     def create
       fields = request_params
-      resource_request = ResourceRequest.new(fields.except(:source_files).merge(user: current_user))
+      resource_request = ResourceRequest.new(fields.except(:source_files))
+      resource_request.assign_attributes(user: current_user, reviewed: can?(:update, ResourceRequest))
       resource_request.source_uploads = fields[:source_files]
 
       if resource_request.save(context: :submission)
@@ -51,8 +53,7 @@ module Requests
 
     private
 
-    # Sign-in is an old page, so an Inertia request leaves the app with a full visit. It returns to
-    # the page the write came from when that page is on this site.
+    # Sign-in starts a new session, so an Inertia request goes there with a full visit.
     def require_sign_in
       return if user_signed_in?
 

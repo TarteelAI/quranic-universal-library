@@ -3,7 +3,7 @@
 module Catalog
   # Props of a type page (Catalog::TypesController#show): the type, every type for the links
   # between type pages, a card per published resource of the type (one page of them when the
-  # type is searched), the type's total, the search state, the status and format labels, the
+  # type is searched), the type's total, the search state, the status, format and sort labels, the
   # "Which one should I pick?" text, the type's guide and the comparison table.
   class TypesShowResource < ApplicationResource
     one :type, resource: TypeResource
@@ -17,6 +17,7 @@ module Catalog
     one :search, resource: TypeSearchResource
     many :statuses, source: proc { Taxonomy.statuses }, resource: OptionResource
     many :formats, source: proc { Taxonomy.formats }, resource: OptionResource
+    many :sorts, source: proc { Taxonomy.sorts }, resource: OptionResource
 
     # Only where a resource of the type has a status other than the default.
     typelize pick: [:string, { nullable: true }]

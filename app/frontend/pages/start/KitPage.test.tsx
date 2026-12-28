@@ -2,7 +2,6 @@ import { cleanup, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { hydratePage, renderPage } from '@/test/inertia'
-import { nav } from '@/test/shell'
 import { kitPageProps } from '@/test/start'
 
 import KitPage from './KitPage'
@@ -54,10 +53,12 @@ describe('start/KitPage', () => {
     expect(screen.getByRole('button', { name: 'Download kit' })).toBeDefined()
   })
 
-  it('has no download while the bundle lookup is off (the catalog group)', () => {
-    renderPage(KitPage, { props: kitPageProps, shared: { nav: { ...nav, bundle: false } }, url: '/kits/madani-reader' })
-    expect(screen.queryByRole('link', { name: 'Sign in to download' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Download kit' })).toBeNull()
+  it('offers a coding agent the skill prompt and the qul add command for the kit', () => {
+    renderPage(KitPage, { props: kitPageProps, url: '/kits/madani-reader' })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).getByText('qul add --kit madani-reader')).toBeDefined()
+    expect(agent.textContent).toContain('add the QUL starter kit Madani reader (madani-reader) to this project.')
   })
 
   it('hydrates the server HTML without a mismatch', async () => {

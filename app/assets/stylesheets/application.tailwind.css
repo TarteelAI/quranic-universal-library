@@ -424,10 +424,6 @@
   transform: scale(1.05);
 }
 
-.resource-tabs {
-  @apply flex flex-nowrap overflow-x-auto list-none m-0 p-0 border-b border-gray-200;
-}
-
 /* Preview / Docs / Licence tabs on a resource page */
 .detail-tabs {
   @apply flex gap-2 overflow-x-auto border-b border-gray-200 mb-6;

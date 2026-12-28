@@ -33,7 +33,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
     end
   end
 
-  describe 'with the catalog page group on', page_groups: ['catalog'] do
+  describe 'the new pages' do
     it 'renders every published resource on the clone with SSR, including the ones with data errors' do
       resources = DownloadableResource.published.where.not(id: resource.id).includes(:downloadable_files).to_a
       contents = ResourceContent.where(id: resources.map(&:resource_content_id)).index_by(&:id)
@@ -185,7 +185,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
       restricted = create_download_resource(restricted: true)
       ResourcePermission.create!(resource_content_id: restricted.resource_content_id, copyright_notice: 'Old notice')
       ResourceLicence.find_or_initialize_by(resource_content_id: restricted.resource_content_id)
-        .update!(licence: Licence.create!(name: 'Spec licence', title: 'Spec licence'))
+        .update!(licence: Licence.create!(name: 'Spec licence', title: 'Spec licence'), published: true)
 
       get page_path(restricted)
 
@@ -210,6 +210,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
         )
         ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id).update!(
           licence:, credits: '<p>Resource credits</p>', notes: '<p>A note</p>', source_url: 'https://example.test/src',
+          confidence: 'published', published: true,
         )
 
         get page_path(resource, 'tab=licence')
@@ -221,18 +222,34 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
           terms: '<blockquote>As is.</blockquote>x()', notes: '<p>A note</p>',
           copyrightHolders: '<p>Spec publisher</p>', credits: ['<p>Licence credits</p>', '<p>Resource credits</p>'],
           specialThanks: [], contact: { label: 'spec@example.test', href: 'mailto:spec@example.test' },
+          confidence: 'published',
         )
         expect(props[:attribution]).to eq(
           line: 'Spec publisher',
-          qul: "#{resource.catalog_name}, via Quranic Universal Library (QUL): #{resource.licence_tab_url}",
+          qul: "For the full licence, see #{resource.licence_tab_url}",
         )
         expect(props[:source]).to eq(label: 'https://example.test/src', href: 'https://example.test/src')
+      end
+
+      it 'shows no licence, credit line or source until a super admin publishes the licence' do
+        licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', attribution: 'Licence line')
+        link = ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
+        link.update!(licence:, source_url: 'https://example.test/src', published: false)
+
+        get page_path(resource, 'tab=licence')
+        expect(props).to include(licence: nil, source: nil)
+        expect(props[:attribution][:line]).to eq(resource.catalog_name)
+
+        link.update!(published: true)
+        get page_path(resource, 'tab=licence')
+        expect(props[:licence][:title]).to eq('Spec licence')
+        expect(props[:attribution][:line]).to eq('Licence line')
       end
 
       it 'links the licence and source URLs only when they are web URLs' do
         licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', url: 'javascript:alert(1)')
         ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
-          .update!(licence:, source_url: 'data:text/html,x')
+          .update!(licence:, source_url: 'data:text/html,x', published: true)
 
         get page_path(resource, 'tab=licence')
         expect(props[:licence][:url]).to be_nil
@@ -243,14 +260,15 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
         expect(props[:licence][:url]).to eq('https://example.test/licence')
       end
 
-      it "prefers the resource's own credit line, and gives QUL's line alone without a licence" do
+      it "prefers the resource's own credit line, and gives the resource name without one" do
         get page_path(resource, 'tab=licence')
-        expect(props[:attribution]).to eq(line: nil, qul: "#{resource.catalog_name}, via Quranic Universal " \
-                                                          "Library (QUL): #{resource.licence_tab_url}",)
+        expect(props[:attribution]).to eq(
+          line: resource.catalog_name, qul: "For the full licence, see #{resource.licence_tab_url}",
+        )
 
         licence = Licence.create!(name: 'Spec licence', title: 'Spec licence', attribution: 'Licence line')
         ResourceLicence.find_or_initialize_by(resource_content_id: resource.resource_content_id)
-          .update!(licence:, attribution: 'Resource line')
+          .update!(licence:, attribution: 'Resource line', published: true)
         get page_path(resource, 'tab=licence')
         expect(props[:attribution][:line]).to eq('Resource line')
       end
@@ -272,9 +290,9 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
         expect(props[:changelog]).to eq(
           [
             { id: newer.id, title: 'Fixed', excerpt: 'Fixed a word', date: '4 March 2026',
-              path: "/change_logs/#{newer.id}", },
+              path: "/changelog/#{newer.id}", },
             { id: older.id, title: 'First', excerpt: 'First export', date: '2 January 2026',
-              path: "/change_logs/#{older.id}", },
+              path: "/changelog/#{older.id}", },
           ],
         )
       end
@@ -458,7 +476,8 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
     allowed_keys = [
       :resource, :type, :statuses, :files, :facts, :worksWith, :changelog, :licence, :tab, :downloadMode, :download,
       :attribution, :source, :line, :qul, :shortName, :allowed, :askFirst, :prohibited, :terms, :notes,
-      :copyrightHolders, :credits, :specialThanks, :contact, :href, :issueUrl, :canDownload, :restriction, :release,
+      :copyrightHolders, :credits, :specialThanks, :contact, :confidence, :href, :issueUrl, :canDownload, :restriction,
+      :release,
       :version, :updatedOn, :guidePath, :formatGuide,
       :schemas, :codeSample, :kind, :html, :language, :code, :columns, :id, :name, :toParam, :status, :scriptFamily,
       :language, :granularity, :summary, :info, :supersededBy, :rendering,
@@ -507,14 +526,6 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
 
       expect(Catalog::Taxonomy::ISSUE_TYPES.keys).to match_array(DownloadableResource::RESOURCE_TYPES)
       expect(options).to include(*Catalog::Taxonomy::ISSUE_TYPES.values)
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: [] do
-    it 'leaves the detail URL to the old page' do
-      get "/resources/tafsir/#{resource.id}"
-
-      expect(controller).to be_a(ResourcesController)
     end
   end
 end

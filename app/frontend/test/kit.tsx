@@ -2,8 +2,10 @@ import type { ReactElement } from 'react'
 
 import * as layout from '@/components/layout'
 import * as cardPreview from '@/components/previews/card-preview'
+import * as agentPrompt from '@/components/qul/agent-prompt'
 import * as appIcon from '@/components/qul/app-icon'
 import * as appSubmission from '@/components/qul/app-submission'
+import * as auth from '@/components/qul/auth'
 import * as bundle from '@/components/qul/bundle'
 import * as catalog from '@/components/qul/catalog'
 import * as chrome from '@/components/qul/chrome'
@@ -12,6 +14,7 @@ import * as data from '@/components/qul/data'
 import * as docs from '@/components/qul/docs'
 import * as downloadPanel from '@/components/qul/download-panel'
 import * as fileDrop from '@/components/qul/file-drop'
+import * as formField from '@/components/qul/form-field'
 import * as gatedForm from '@/components/qul/gated-form'
 import * as icons from '@/components/qul/icons'
 import * as licence from '@/components/qul/licence'
@@ -46,8 +49,10 @@ import { kitCard as kitCardProps } from './start'
 const modules = {
   layout,
   cardPreview,
+  agentPrompt,
   appIcon,
   appSubmission,
+  auth,
   bundle,
   catalog,
   chrome,
@@ -56,6 +61,7 @@ const modules = {
   docs,
   downloadPanel,
   fileDrop,
+  formField,
   gatedForm,
   icons,
   licence,
@@ -90,6 +96,7 @@ export const componentNames = Object.values(modules)
 
 const { Container, SiteShell } = layout
 const { CardPreview, LayoutThumbnail } = cardPreview
+const { AgentPrompt } = agentPrompt
 const { AppIcon } = appIcon
 const { AppSubmissionDialog } = appSubmission
 const { AddToBundle, BundleFormats, BundleToggle, BundleTray } = bundle
@@ -103,6 +110,8 @@ const { SchemaTable } = data
 const { CodeBlock, DocBody, DocContents, DocsLayout, DocsNav, Playground } = docs
 const { DownloadPanel, WorksWith } = downloadPanel
 const { FileDrop } = fileDrop
+const { Field, PasswordInput } = formField
+const { AuthCard, AuthHelp, AuthSwitch } = auth
 const { GatedForm } = gatedForm
 const { LicenceTab } = licence
 const { GoalCard, GoalIcon, KitCard, ResultCard } = start
@@ -128,7 +137,7 @@ const {
   DrawerTitle,
   DrawerTrigger,
 } = drawer
-const { Input, Label, Textarea } = input
+const { Input, Label, Select, Textarea } = input
 const { Checkbox, Kbd, Separator, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } = misc
 const {
   Dialog,
@@ -266,6 +275,15 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   CopyButton: { element: <CopyButton text={() => 'copied'} label="Copy link" />, text: 'aria-label="Copy link"' },
   SchemaTable: { element: <SchemaTable schema={resourcePageProps.schemas[0]} />, text: 'the ayah this row is for.' },
   WorksWith: { element: <WorksWith groups={resourcePageProps.worksWith} />, text: 'Digital Khatt' },
+  AgentPrompt: {
+    element: (
+      <AgentPrompt
+        task="add the QUL starter kit Madani reader to this project."
+        command="qul add --kit madani-reader"
+      />
+    ),
+    text: 'qul add --kit madani-reader',
+  },
   LicenceTab: {
     element: (
       <LicenceTab
@@ -408,6 +426,25 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
     ),
     text: 'Drop files here or choose them',
   },
+  AuthCard: {
+    element: (
+      <AuthCard page="sign-in" title="Welcome back">
+        <Input aria-label="Email" />
+      </AuthCard>
+    ),
+    text: 'Welcome back',
+  },
+  AuthHelp: { element: <AuthHelp page="password" />, text: 'Send it again' },
+  AuthSwitch: { element: <AuthSwitch page="sign-up" />, text: 'aria-current="page"' },
+  Field: {
+    element: (
+      <Field id="kit-email" label="Email" errors={['is invalid']}>
+        {(control) => <Input {...control} />}
+      </Field>
+    ),
+    text: 'aria-describedby="kit-email-error"',
+  },
+  PasswordInput: { element: <PasswordInput aria-label="Password" />, text: 'Show the password' },
   GatedForm: {
     element: (
       <GatedForm returnTo="/apps?submit=1" purpose="submit your app">
@@ -460,6 +497,14 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   Input: { element: <Input defaultValue="Urdu" />, text: 'Urdu' },
   Textarea: { element: <Textarea defaultValue="A note" />, text: 'A note' },
   Label: { element: <Label>Language</Label>, text: 'Language' },
+  Select: {
+    element: (
+      <Select aria-label="Sort" defaultValue="name">
+        <option value="name">Name</option>
+      </Select>
+    ),
+    text: 'Name',
+  },
   Separator: { element: <Separator />, text: 'data-orientation="horizontal"' },
   Skeleton: { element: <Skeleton />, text: 'animate-pulse' },
   Checkbox: { element: <Checkbox defaultChecked aria-label="Madani" />, text: 'Madani' },

@@ -2,12 +2,12 @@
 
 Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 
-- **Page group**: a set of URLs that the new Inertia pages serve together. The groups are
-  `home`, `catalog` (`/resources` and below), `apps`, `content` (docs, FAQ, credits, the tools
-  overview, the changelog), `start` (the guided setup and kits), `requests` (resource requests)
-  and `account` (the profile and account settings) (`PageGroups` in `app/services/page_groups.rb`).
-  `home`, `catalog`, `content` and `account` replace old ERB pages; `apps`, `start` and `requests`
-  are new and have no old page.
+- **Page group**: a set of URLs that the new Inertia pages serve together and that can be switched
+  on and off. The groups are `apps`, `start` (the guided setup and kits) and `requests` (resource
+  requests) (`PageGroups` in `app/services/page_groups.rb`); they are new and have no old page.
+  Home (`/`), the catalog (`/resources` and below), the content pages (docs, FAQ, credits, the
+  tools overview, the changelog) and the account pages (profile and settings) were page groups too; they are now
+  always the new pages and their old views are gone (DECISIONS.md).
 - **Page group setting**: one deploy-time setting, `QUL_PAGE_GROUPS`, that lists the page groups
   served by the new pages. When a group is not listed, its URLs are served by the old views, which
   stay in the code, or are 404s for a group with no old page.
@@ -46,3 +46,17 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
   unpublished until an editor publishes it.
 - **Gated form**: a form only a signed-in user can send (`GatedForm`). A visitor who is not
   signed in sees the whole form disabled, with a sign-in link that returns to the open form.
+- **Catalog index**: the public, edge-cached JSON list of every published resource at
+  `/api/catalog/index.json` (shape defined in `Catalog::PublicApi`).
+- **Download manifest**: the public, edge-cached JSON of every published resource and its files at
+  `/api/catalog/manifest.json`, keyed by resource slug (`Catalog::PublicApi`).
+- **Lockfile (`qul.lock`)**: the deterministic JSON file the `qul` CLI writes in a developer's
+  project (schema validated in `cli/src/lock.mjs`). `qul install` restores the listed files,
+  `qul check` compares the lock with QUL and `qul update` moves it forward.
+- **CLI token**: a user's expiring, revocable Bearer token for the `qul` CLI or a script
+  (`CliToken`, CMS database, stored as a SHA-256 digest), issued by `/cli/authorize` (localhost
+  callback or `--manual`) and revoked by `qul auth logout` or on `/profile/edit`.
+- **Agent skill (`SKILL.md`)**: the instructions QUL publishes for coding agents at
+  `/skill/SKILL.md` (source `config/agent/SKILL.md`): look at the project, choose resources from
+  the catalog JSON, download them with the `qul` CLI (signed in or not, by download mode), keep
+  `qul.lock` and check for updates.

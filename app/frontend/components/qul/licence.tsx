@@ -12,6 +12,30 @@ const RICH =
 
 const LABEL = 'text-xs font-medium tracking-wider text-muted-foreground uppercase'
 
+const CONFIDENCE = {
+  confirmed: {
+    label: 'Confirmed',
+    line: null,
+    variant: 'success',
+    tone: 'bg-success-subtle text-success',
+    usage: 'What you can do',
+  },
+  published: {
+    label: 'Published terms',
+    line: 'These terms come from the source. QUL shares this resource under them. Check with the rights holder for the full terms and licence.',
+    variant: 'info',
+    tone: 'bg-info-subtle text-info',
+    usage: "What the source's terms say",
+  },
+  unverified: {
+    label: 'Unverified',
+    line: 'This is our best reading of the licence, check with the rights holder for the full terms and licence.',
+    variant: 'warning',
+    tone: 'bg-warning-subtle text-warning',
+    usage: 'What we understand the terms to be',
+  },
+} as const
+
 function Rich({ html, className }: { html: string; className?: string }) {
   return <div className={cn(RICH, className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
@@ -63,8 +87,19 @@ const USAGE = [
   { key: 'prohibited', title: 'Not allowed', Icon: CircleXIcon, tone: 'text-error' },
 ] as const
 
-// How to credit: the credit line, if any, then the line QUL adds, both copied together.
-function HowToCredit({ attribution, description }: { attribution: CatalogAttribution; description: string }) {
+// How to credit: a short credit line and the licence tab that holds the full terms, copied
+// together, then the full credits and special thanks, which are too long to ask anyone to copy.
+function HowToCredit({
+  attribution,
+  description,
+  credits = [],
+  specialThanks = [],
+}: {
+  attribution: CatalogAttribution
+  description: string
+  credits?: string[]
+  specialThanks?: string[]
+}) {
   const text = [attribution.line, attribution.qul].filter(Boolean).join('\n')
   return (
     <Section
@@ -81,6 +116,22 @@ function HowToCredit({ attribution, description }: { attribution: CatalogAttribu
         )}
         <span className="text-muted-foreground">{attribution.qul}</span>
       </p>
+      {credits.length > 0 && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <span className={LABEL}>Credits</span>
+          {credits.map((html, index) => (
+            <Rich key={`credit-${index}`} html={html} className="text-sm" />
+          ))}
+        </div>
+      )}
+      {specialThanks.length > 0 && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <span className={LABEL}>Special thanks</span>
+          {specialThanks.map((html, index) => (
+            <Rich key={`thanks-${index}`} html={html} className="text-sm" />
+          ))}
+        </div>
+      )}
     </Section>
   )
 }
@@ -118,22 +169,32 @@ export type LicenceTabProps = {
 // the rights, and a rights holder can correct the licence through the issue form.
 function LicenceNotice({ issueUrl }: { issueUrl: string }) {
   return (
-    <footer className="border-t pt-5 text-xs text-muted-foreground">
+    <footer className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground">
       <p>
         QUL collects, digitises, and makes Quranic resources accessible to the community. Many of these resources have
         been collected from publicly available sources over the years.
       </p>
       <p>
-        All rights remain with their respective owners. Availability on QUL does not imply permission to redistribute,
-        modify, or use a resource commercially.
+        All rights remain with their respective owners. Unless explicitly stated otherwise, QUL does not own these
+        resources or grant any rights to them.
       </p>
       <p>
-        We make every effort to provide accurate licensing information. If you are a rights holder or have additional
-        information about a resource&apos;s licence, please{' '}
-        <a href={issueUrl} target="_blank" rel="noopener" className="underline underline-offset-2">
+        We make every effort to provide accurate licensing information based on details obtained from original sources,
+        publishers, and rights holders. However, this information is provided for reference only and may be incomplete,
+        outdated, or inaccurate. It does not constitute legal advice.
+      </p>
+      <p>
+        <strong className="font-medium text-foreground">
+          Availability on QUL does not imply permission to redistribute, modify, or use a resource commercially.
+        </strong>{' '}
+        You are responsible for verifying the applicable terms with the rights holder before using a resource.
+      </p>
+      <p>
+        If you are a rights holder or have additional information about a resource&apos;s licence, please{' '}
+        <a href={issueUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
           contact us
         </a>{' '}
-        so we can update our records.
+        so we can update our records or remove the resource as appropriate.
       </p>
     </footer>
   )
@@ -199,6 +260,7 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
   }
 
   const usage = USAGE.filter((item) => licence[item.key])
+  const confidence = CONFIDENCE[licence.confidence]
 
   return (
     <div className="flex flex-col gap-5">
@@ -206,8 +268,12 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
         <div className="flex flex-wrap items-center gap-2">
           <span className={LABEL}>Licence</span>
           {licence.shortName && <Badge variant="secondary">{licence.shortName}</Badge>}
+          <Badge variant={confidence.variant}>{confidence.label}</Badge>
         </div>
         <h2 className="text-xl font-medium text-balance">{licence.title}</h2>
+        {confidence.line && (
+          <p className={cn('max-w-prose rounded-lg px-3 py-2 text-sm', confidence.tone)}>{confidence.line}</p>
+        )}
         {licence.summary && <p className="max-w-prose text-pretty">{licence.summary}</p>}
         {licence.url && (
           <a
@@ -225,7 +291,7 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
       {usage.length > 0 && (
         <section aria-labelledby="licence-usage" className="flex flex-col gap-3">
           <h3 id="licence-usage" className="font-medium">
-            What you can do
+            {confidence.usage}
           </h3>
           <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
             {usage.map(({ key, title, Icon, tone }) => (
@@ -252,27 +318,16 @@ export function LicenceTab({ licence, attribution, source, restriction, issueUrl
         </Section>
       )}
 
-      <HowToCredit attribution={attribution} description="Put this wherever you use or redistribute the resource." />
+      <HowToCredit
+        attribution={attribution}
+        description="Put this wherever you use or redistribute the resource."
+        credits={licence.credits}
+        specialThanks={licence.specialThanks}
+      />
 
       {licence.terms && (
         <Section title="Terms and conditions">
           <Rich html={licence.terms} className="text-sm leading-relaxed" />
-        </Section>
-      )}
-
-      {(licence.credits.length > 0 || licence.specialThanks.length > 0) && (
-        <Section title="Credits" description="The people and organisations behind this resource.">
-          {licence.credits.map((html, index) => (
-            <Rich key={`credit-${index}`} html={html} className="text-sm" />
-          ))}
-          {licence.specialThanks.length > 0 && (
-            <div className="flex flex-col gap-2 border-t pt-3">
-              <span className={LABEL}>Special thanks</span>
-              {licence.specialThanks.map((html, index) => (
-                <Rich key={`thanks-${index}`} html={html} className="text-sm" />
-              ))}
-            </div>
-          )}
         </Section>
       )}
 

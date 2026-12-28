@@ -66,10 +66,7 @@ export function AuthSwitch({ page }: { page: 'sign-in' | 'sign-up' }) {
 
 const HELP_LINK = 'font-medium text-foreground underline-offset-4 hover:underline'
 
-/**
- * The links for a visitor stuck at sign-in, without the one to the current page. `inertia` marks
- * the links to new pages; the others are still Devise's ERB pages.
- */
+/** The links for a visitor stuck at sign-in, without the one to the current page. */
 export function AuthHelp({ page }: { page: AuthPage }) {
   const links = [
     page !== 'sign-in' &&
@@ -78,7 +75,6 @@ export function AuthHelp({ page }: { page: AuthPage }) {
         text: 'Remember your password?',
         label: 'Sign in',
         href: newUserSession().url,
-        inertia: true,
       },
     page !== 'password' &&
       page !== 'sign-in' && {
@@ -86,21 +82,18 @@ export function AuthHelp({ page }: { page: AuthPage }) {
         text: 'Forgot your password?',
         label: 'Reset it',
         href: newUserPassword().url,
-        inertia: true,
       },
     page !== 'confirmation' && {
       key: 'confirmation',
       text: 'No confirmation email?',
       label: 'Send it again',
       href: newUserConfirmation().url,
-      inertia: true,
     },
     page !== 'unlock' && {
       key: 'unlock',
       text: 'Account locked?',
       label: 'Get unlock instructions',
       href: newUserUnlock().url,
-      inertia: false,
     },
   ].filter((link) => !!link)
 
@@ -109,15 +102,9 @@ export function AuthHelp({ page }: { page: AuthPage }) {
       {links.map((link) => (
         <li key={link.key}>
           {link.text}{' '}
-          {link.inertia ? (
-            <Link href={link.href} className={HELP_LINK}>
-              {link.label}
-            </Link>
-          ) : (
-            <a href={link.href} className={HELP_LINK}>
-              {link.label}
-            </a>
-          )}
+          <Link href={link.href} className={HELP_LINK}>
+            {link.label}
+          </Link>
         </li>
       ))}
     </ul>

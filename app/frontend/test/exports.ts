@@ -3,6 +3,7 @@ import type {
   AyahsText,
   ExportsMushafPages,
   ExportsPagesAyah,
+  ExportsPagesImages,
   ExportsPagesIndex,
   ExportsPagesMushaf,
   ExportsPagesMushafPage,
@@ -44,6 +45,9 @@ export const wordProps: ExportsPagesWord = {
   nextKey: '1:1:3',
   fileName: 'word/code_v1/1/1/2',
   fontSize: 36,
+  color: null,
+  maxWidth: 800,
+  padding: 0,
   cssClass: '',
   script: 'code_v1',
   scripts,
@@ -57,6 +61,9 @@ export const ayahProps: ExportsPagesAyah = {
   nextKey: '1:2',
   fileName: 'ayah/text_qpc_hafs/1/1',
   fontSize: 48,
+  color: '#1e3a8a',
+  maxWidth: 600,
+  padding: 12,
   cssClass: '',
   script: 'text_qpc_hafs',
   scripts,
@@ -123,6 +130,8 @@ export const mushafPageProps: ExportsPagesMushafPage = {
   cssClass: 'tracing-mushaf',
   pageNumber: 2,
   outlineFont: null,
+  color: null,
+  padding: 0,
   pages: mushafPages,
 }
 
@@ -151,4 +160,16 @@ export const indexProps: ExportsPagesIndex = {
     { id: 6, name: 'Indopak 16 lines', pagesCount: 548 },
   ],
   outlineFonts: ['qpc-dotted', 'qpc-outline'],
+}
+
+export const imagesProps: ExportsPagesImages = {
+  kind: 'ayah',
+  wordScripts: indexProps.wordScripts,
+  ayahScripts: indexProps.ayahScripts,
+  mushafs: indexProps.mushafs,
+  outlineFonts: indexProps.outlineFonts,
+  surahs: [
+    { id: 1, name: 'Al-Fatihah', words: [4, 4, 2, 3, 4, 3, 9] },
+    { id: 2, name: 'Al-Baqarah', words: [1, 7, 6] },
+  ],
 }

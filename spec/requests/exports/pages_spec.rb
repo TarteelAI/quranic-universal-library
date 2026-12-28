@@ -29,6 +29,28 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
     expect(page.at('head title').text).to eq('Export images - QUL')
   end
 
+  it 'serves the image tool at /exports/images in the site layout, with the word counts of each surah' do
+    SsrServer.with_ssr { get '/exports/images', params: { kind: 'mushaf_page' }, headers: html }
+
+    expect(response).to have_http_status(:ok)
+    expect(inertia).to render_component('exports/ImageExportPage')
+    expect(inertia.props[:kind]).to eq('mushaf_page')
+    expect(inertia.props[:surahs].size).to eq(114)
+    expect(inertia.props[:surahs].first).to eq('id' => 1, 'name' => 'Al-Fatihah', 'words' => [4, 4, 2, 3, 4, 3, 9])
+    expect(inertia.props[:surahs].sum { |surah| surah['words'].size }).to eq(6236)
+    expect(inertia.props[:mushafs]).to include(id: mushaf.id, name: mushaf.name, pagesCount: mushaf.pages_count)
+    expect(inertia.props[:ayahScripts].pluck(:value)).to include('code_v4')
+    page = response.parsed_body
+    expect(page.at('head title').text).to eq('Save Quran images - QUL')
+    expect(response.body).to include('qul-theme')
+    expect(page.at('a[href="/exports"]')).to be_present
+  end
+
+  it 'starts the image tool on an ayah for an unknown kind' do
+    get '/exports/images', params: { kind: 'surah' }, headers: html
+    expect(inertia.props[:kind]).to eq('ayah')
+  end
+
   it 'is listed among the contribution tools' do
     get '/tools', headers: html
     tools = inertia.props[:groups].flat_map { |group| group[:tools] }
@@ -64,6 +86,21 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
     verse = Verse.find_by!(verse_key: '2:255')
     expect(inertia.props).to include(verseKey: '2:255', fileName: 'ayah/text_qpc_hafs/2/255', fontSize: 36)
     expect(inertia.props[:text]).to include(rendering: 'text', text: verse.text_qpc_hafs)
+  end
+
+  it 'draws in the colour, width and padding asked for, and ignores a colour it cannot read' do
+    SsrServer.with_ssr do
+      get '/exports/ayah', params: { ayah: '1:2', color: '1E3A8A', max_width: '9000', padding: '24' }, headers: html
+    end
+
+    expect(inertia.props).to include(color: '#1e3a8a', maxWidth: 4000, padding: 24)
+    style = response.parsed_body.at('#content')['style']
+    expect(style).to include('color:#1e3a8a', 'max-width:4000px', 'padding:24px')
+
+    get '/exports/word', params: { word: '1:1:1', color: 'red;background:url(x)' }, headers: html
+    expect(inertia.props).to include(color: nil, maxWidth: 800, padding: 0)
+    get '/exports/mushaf_page', params: { mushaf_id: mushaf.id, color: '#abc', padding: '-5' }, headers: html
+    expect(inertia.props).to include(color: '#abc', padding: 0)
   end
 
   it 'answers 404 for an unknown word or ayah' do

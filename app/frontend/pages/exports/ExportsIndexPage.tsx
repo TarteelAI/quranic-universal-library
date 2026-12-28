@@ -1,11 +1,12 @@
-import { BookOpenIcon, FileTextIcon, ScanLineIcon, WholeWordIcon } from 'lucide-react'
+import { Link } from '@inertiajs/react'
+import { ArrowRightIcon, BookOpenIcon, FileTextIcon, ImageDownIcon, ScanLineIcon, WholeWordIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
 import { PageHeader } from '@/components/qul/page-header'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Select } from '@/components/ui/input'
-import { exportsAyah, exportsMushaf, exportsMushafPage, exportsWord } from '@/routes'
+import { exportsAyah, exportsImages, exportsMushaf, exportsMushafPage, exportsWord } from '@/routes'
 import type { ExportsPagesIndex } from '@/types/serializers'
 
 const OUTLINE_FONT_LABELS: Record<string, string> = { 'qpc-dotted': 'Dotted', 'qpc-outline': 'Outline' }
@@ -24,6 +25,22 @@ export default function ExportsIndexPage({ wordScripts, ayahScripts, mushafs, ou
           title="Export images"
           description="Draw a word, an ayah or a mushaf page alone on the page, in any Quran script, to capture it as a picture or check how it renders. Each page has a toolbar to step through the Quran and change the look."
         />
+        <Link
+          href={exportsImages().url}
+          className="group mt-8 flex items-center gap-4 rounded-xl border bg-card p-5 transition-colors hover:border-foreground/30"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted [&_svg]:size-5">
+            <ImageDownIcon />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Save Quran images</span>
+            <span className="block text-sm text-muted-foreground">
+              Download a word, an ayah or a mushaf page as a PNG, JPEG or WebP picture, with its colour, size and
+              padding, one at a time or a range in a zip.
+            </span>
+          </span>
+          <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
       </Container>
       <Container className="grid gap-4 py-10 md:grid-cols-2">
         <ExportForm

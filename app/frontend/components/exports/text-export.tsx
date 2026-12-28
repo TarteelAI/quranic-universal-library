@@ -18,14 +18,19 @@ export type TextExportProps = {
   nextKey: string | null
   fileName: string
   fontSize: number
+  // The text colour (null: black), the widest the text may be and the space around it, in px.
+  color: string | null
+  maxWidth: number
+  padding: number
   cssClass: string
   script: string
   scripts: { value: string; label: string }[]
   text: AyahsText
 }
 
-// A word or an ayah alone in `#content`, the size `font_size` asks for, with a toolbar for
-// people: another key, the one before or after, the script and the size.
+// A word or an ayah alone in `#content`, the size, colour, width and padding the query string
+// asks for, with a toolbar for people: another key, the one before or after, the script and the
+// size.
 export function TextExport(props: TextExportProps) {
   const toolbar = useToolbarVisible()
   return (
@@ -38,7 +43,12 @@ export function TextExport(props: TextExportProps) {
         data-file-name={props.fileName}
         dir="rtl"
         lang="ar"
-        style={{ fontSize: `${props.fontSize}px` }}
+        style={{
+          fontSize: `${props.fontSize}px`,
+          color: props.color ?? undefined,
+          maxWidth: `${props.maxWidth}px`,
+          padding: props.padding ? `${props.padding}px` : undefined,
+        }}
       >
         <QuranText text={props.text} fontSize={props.fontSize} label={props.title} />
       </div>

@@ -1,0 +1,57 @@
+<% v = @validation %>
+<% draft_link = ->(ayah) { link_to ayah.verse_key, cms_draft_translation_path(ayah.draft_id), target: '_blank', class: 'me-2 d-inline-block' } %>
+<div id=title>
+  <%= v.resource.name %> (<%= v.resource.id %>): draft translation validation
+</div>
+
+<div id="body">
+  <div class="p-4">
+    <p class="mb-3">
+      <%= v.drafts_count %> ayahs have a pending draft out of <%= v.drafts_count + v.missing.size %>.
+      <% if v.issues? %>
+        <span class="status_tag no">Issues found</span>
+      <% else %>
+        <span class="status_tag yes">Every ayah has a draft</span>
+      <% end %>
+    </p>
+
+    <table class="table table-sm mb-4">
+      <tbody>
+        <tr><th>Missing (no draft)</th><td><%= v.missing.size %></td></tr>
+        <tr><th>Empty draft</th><td><%= v.empty.size %></td></tr>
+        <tr><th>More than one draft</th><td><%= v.duplicates.size %></td></tr>
+        <tr><th>Changed from the live text</th><td><%= v.changed.size %></td></tr>
+        <tr><th>Same as the live text</th><td><%= v.same.size %></td></tr>
+        <tr><th>New (no live text)</th><td><%= v.new_text.size %></td></tr>
+      </tbody>
+    </table>
+
+    <% if v.missing.any? %>
+      <h4>Missing ayahs</h4>
+      <ol class="list-group list-group-numbered mb-4">
+        <% v.missing.each do |ayah| %>
+          <li class="list-group-item">
+            <strong><%= ayah.verse_key %></strong>
+            <% if (text = v.missing_live_texts[ayah.verse_id]).present? %>
+              <div class="text-sm text-gray-500">Live: <%= strip_tags(text).truncate(300) %></div>
+            <% else %>
+              <span class="text-sm text-gray-500">no live text either</span>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+
+    <% [[:empty, 'Empty drafts', true], [:duplicates, 'Ayahs with more than one draft (the newest is linked)', true],
+        [:changed, 'Changed ayahs', false], [:same, 'Same ayahs', false], [:new_text, 'New ayahs', false]].each do |group, label, open| %>
+      <% ayahs = v.public_send(group) %>
+      <% next if ayahs.empty? %>
+      <details class="mb-3" <%= 'open' if open %>>
+        <summary><strong><%= label %></strong> (<%= ayahs.size %>)</summary>
+        <div class="p-2" style="max-height: 300px; overflow-y: auto">
+          <% ayahs.each do |ayah| %><%= draft_link.call(ayah) %><% end %>
+        </div>
+      </details>
+    <% end %>
+  </div>
+</div>

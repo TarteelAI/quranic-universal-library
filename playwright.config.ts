@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test'
 // (AGENTS.md, "Browser tests"). `yarn test:browser` starts Vite and Rails, or reuses the ones
 // already running on these ports (for example Rails in Docker).
 const baseURL = process.env.QUL_BROWSER_BASE_URL ?? 'http://localhost:3000'
-const pageGroups = process.env.QUL_PAGE_GROUPS ?? 'apps,start,requests,account'
+const pageGroups = process.env.QUL_PAGE_GROUPS ?? 'apps,start,requests'
 // A deployed server (staging) needs neither Vite nor Rails here.
 const local = new URL(baseURL).hostname === 'localhost'
 

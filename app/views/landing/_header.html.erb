@@ -46,7 +46,7 @@
                 <div class="text-sm font-semibold text-black truncate"><%= current_user.name %></div>
                 <div class="text-xs text-gray-500 truncate"><%= current_user.email %></div>
               </div>
-              <%= link_to 'Profile', profile_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { action: 'click->user-menu#close' } %>
+              <%= link_to 'Profile', account_profile_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { action: 'click->user-menu#close' } %>
               <%= link_to 'Sign Out', destroy_user_session_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { turbo_method: :delete, turbo_frame: '_top', action: 'click->user-menu#close' } %>
             </div>
           </details>

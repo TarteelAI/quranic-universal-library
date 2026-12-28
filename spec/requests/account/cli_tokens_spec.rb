@@ -3,7 +3,7 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# The qul CLI tokens on the account settings page (/profile/edit, `account` page group) and their
+# The qul CLI tokens on the account settings page (/profile/edit) and their
 # revoke (DELETE /profile/cli_tokens/:id, Account::CliTokensController).
 RSpec.describe 'CLI tokens on the account settings page', type: :request do
   include DownloadFiles
@@ -18,7 +18,7 @@ RSpec.describe 'CLI tokens on the account settings page', type: :request do
     response.status
   end
 
-  describe 'with the account page group on', page_groups: ['account'] do
+  describe 'on the settings page' do
     it "lists the user's active tokens, newest first, by name, prefix and dates only" do
       travel_to(Time.zone.local(2026, 12, 1, 9)) { CliToken.issue!(user:, name: 'qul CLI on ci') }
       laptop, laptop_token = CliToken.issue!(user:, name: 'qul CLI on laptop')
@@ -92,21 +92,6 @@ RSpec.describe 'CLI tokens on the account settings page', type: :request do
       delete "/profile/cli_tokens/#{token.id}"
       expect(response).to redirect_to(sign_in_path)
 
-      expect(token.reload.revoked_at).to be_nil
-    end
-  end
-
-  describe 'with the account page group off', page_groups: ['catalog'] do
-    it 'has no revoke route, and leaves /profile/edit to the old controller' do
-      token = CliToken.issue!(user:, name: 'qul CLI on laptop').first
-      sign_in user
-
-      get '/profile/edit'
-      expect(controller).to be_a(ProfilesController)
-      expect(response.body).not_to include('data-page', 'qul CLI on laptop')
-
-      delete "/profile/cli_tokens/#{token.id}"
-      expect(response).to have_http_status(:not_found)
       expect(token.reload.revoked_at).to be_nil
     end
   end

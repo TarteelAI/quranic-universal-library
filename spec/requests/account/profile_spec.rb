@@ -3,7 +3,7 @@
 require 'clone_helper'
 require_relative '../../support/download_files'
 
-# The signed-in user's own pages (`account` page group, Account::ProfilesController): the profile
+# The signed-in user's own pages (Account::ProfilesController): the profile
 # (/profile), the account settings (/profile/edit) and the update (PATCH /profile).
 RSpec.describe 'The profile and account settings (/profile, /profile/edit)', type: :request do
   include DownloadFiles
@@ -30,7 +30,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
     patch '/profile', params: { user: fields }, headers: inertia_headers
   end
 
-  describe 'with the account page group on', page_groups: ['requests', 'account'] do
+  describe 'the new pages', page_groups: ['requests'] do
     describe 'an anonymous visitor' do
       it 'is sent to sign-in, which returns to the page' do
         get '/profile', params: { tab: 'requests' }
@@ -157,7 +157,7 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
         ])
       end
 
-      it 'has no requests tab while the requests group is off', page_groups: ['account'] do
+      it 'has no requests tab while the requests group is off', page_groups: [] do
         get '/profile', params: { tab: 'requests' }
 
         expect(inertia.props).to include(tab: 'downloads', requests: nil)
@@ -307,60 +307,32 @@ RSpec.describe 'The profile and account settings (/profile, /profile/edit)', typ
     end
   end
 
-  describe 'with the account page group off', page_groups: [] do
-    it 'deletes the account from the old settings page once the email matches' do
-      sign_in user
+  describe "Devise's own account pages" do
+    before { sign_in user }
 
-      get '/profile/edit'
-      expect(response.body).to include('Delete my account')
-
-      delete '/profile', params: { email_confirmation: 'wrong@example.test' }
+    it 'send the account form to the account settings' do
+      get '/users/edit'
       expect(response).to redirect_to('/profile/edit')
-      expect(flash[:alert]).to eq('The email does not match your account.')
 
-      delete '/profile', params: { email_confirmation: user.email }
-      expect(response).to redirect_to('/')
-      expect(flash[:notice]).to eq('Your account has been deleted.')
-      expect(User.exists?(user.id)).to be(false)
+      put '/users', params: { user: { first_name: 'Changed' } }
+      expect(response).to redirect_to('/profile/edit')
+      expect(user.reload.first_name).not_to eq('Changed')
     end
 
-    it "leaves Devise's DELETE /users without effect" do
-      sign_in user
-
+    it 'leave DELETE /users without effect' do
       delete '/users'
 
       expect(response).to redirect_to('/profile/edit')
       expect(User.exists?(user.id)).to be(true)
     end
-
-    it 'serves the old profile page' do
-      sign_in user
-
-      get '/profile'
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include('data-page')
-      expect(response.body).to include('Edit profile')
-    end
   end
 
-  describe 'the account menu links (nav.profile, nav.settings)' do
-    it 'are Inertia links while the group is on', page_groups: ['account'] do
-      get '/resources'
+  it 'links the account menu (nav.profile, nav.settings) to the new pages', page_groups: [] do
+    get '/resources'
 
-      expect(inertia.props[:nav]).to include(
-        profile: a_hash_including(href: '/profile', inertia: true),
-        settings: a_hash_including(href: '/profile/edit', inertia: true),
-      )
-    end
-
-    it 'are plain links to the old pages while it is off', page_groups: [] do
-      get '/resources'
-
-      expect(inertia.props[:nav]).to include(
-        profile: a_hash_including(href: '/profile', inertia: false),
-        settings: a_hash_including(href: '/profile/edit', inertia: false),
-      )
-    end
+    expect(inertia.props[:nav]).to include(
+      profile: a_hash_including(href: '/profile', inertia: true),
+      settings: a_hash_including(href: '/profile/edit', inertia: true),
+    )
   end
 end

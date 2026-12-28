@@ -96,11 +96,10 @@ class SiteNav
     content_link('Changelog', routes.changelog_page_path)
   end
 
-  # The signed-in user's profile and account settings: new pages while the `account` group is on.
+  # The signed-in user's profile and account settings.
   def account_links
-    inertia = PageGroups.enabled?(:account)
-    [Link.new(label: 'Profile', href: routes.profile_path, inertia:),
-     Link.new(label: 'Account settings', href: routes.edit_profile_path, inertia:),]
+    [Link.new(label: 'Profile', href: routes.account_profile_path, inertia: true),
+     Link.new(label: 'Account settings', href: routes.account_settings_path, inertia: true),]
   end
 
   # The request form: the requests page's dialog while `requests` is on (`?request=new` opens it

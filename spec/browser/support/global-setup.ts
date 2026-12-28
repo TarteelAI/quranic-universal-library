@@ -11,9 +11,7 @@ export default async function globalSetup(config: FullConfig) {
     const response = await fetch(`${baseURL}${path}`, { headers })
     const html = await response.text()
     if (!html.includes('data-page="app"')) {
-      throw new Error(
-        `${baseURL}${path} is not an Inertia page. Start Rails with QUL_PAGE_GROUPS=apps,start,requests,account.`,
-      )
+      throw new Error(`${baseURL}${path} is not an Inertia page. Start Rails with QUL_PAGE_GROUPS=apps,start,requests.`)
     }
   }
 }

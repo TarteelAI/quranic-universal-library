@@ -12,10 +12,10 @@
 <p>
   <% if stats %>
     The drafts of <%= link_to @resource.name, cms_resource_content_url(@resource) %> were approved.
-    <%= @report.failed? ? 'Some follow-up steps failed, see below.' : 'This is what ran.' %>
+    <%= @report.failed? ? 'A step failed, so the steps after it did not run. Nothing is retried.' : 'This is what ran.' %>
   <% else %>
     Approving the drafts of <%= link_to @resource.name, cms_resource_content_url(@resource) %> failed.
-    Nothing else ran.
+    Nothing else ran and nothing is retried.
   <% end %>
 </p>
 

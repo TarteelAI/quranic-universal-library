@@ -2,13 +2,17 @@
 
 module Draft
   # Approves the drafts of a translation or tafsir and runs the follow-up steps the admin ticked
-  # in the Approve popup (Draft::ApprovalChecklist), in this order: the changelog, the re-export
-  # of the downloadable resource, the email to the people who downloaded it, the Tarteel JSON
-  # export and its upload to the CDN. It ends with one email to the admin that says what each
-  # step did (DraftApprovalMailer).
+  # in the Approve popup (Draft::ApprovalChecklist), in this order:
   #
-  # A step that fails is reported in the email and the steps that do not need it still run. When
-  # the approval changed no ayah, nothing else runs.
+  #   1. the changelog is published
+  #   2. the drafts are approved
+  #   3. the Tarteel JSON is exported and uploaded to the CDN
+  #   4. the downloadable resource is re-exported and the people who downloaded it are emailed
+  #   5. the admin gets one email that says what each step did (DraftApprovalMailer)
+  #
+  # The first step that fails stops the run: the later steps are not run, the admin still gets
+  # the email, and nothing is retried. The changelog and the approval are saved together, so a
+  # failed approval, or one that changes no ayah, leaves no changelog and nothing else runs.
   #
   # options (string keys, from the popup's form): changelog_title, changelog_text,
   # refresh_downloads, notify_users, tarteel_export, tarteel_format.
@@ -34,8 +38,22 @@ module Draft
       @report = Report.new(resource: resource, user: user, steps: [])
     end
 
+    STEPS = {
+      publish_change_log: 'Changelog',
+      approve: 'Drafts approved',
+      tarteel_export: 'Tarteel JSON',
+      tarteel_upload: 'CDN upload',
+      refresh_downloads: 'Downloadable resource',
+      notify_users: 'Emails to people who downloaded it',
+    }.freeze
+    FAILED = 'Not run, an earlier step failed'
+    NOTHING_CHANGED = 'No ayah changed, so there is nothing to publish'
+
     def call
-      follow_up if approve
+      publish_and_approve
+      (STEPS.keys - [:publish_change_log, :approve]).each do |name|
+        @stopped ? skip(STEPS[name], @stopped) : send(name, STEPS[name])
+      end
       report
     ensure
       DraftApprovalMailer.summary(report).deliver_now
@@ -43,10 +61,39 @@ module Draft
 
     private
 
+    # The changelog row is written first and kept only when the approval that follows works and
+    # changes an ayah. Its text gets the real count once the approval has run.
+    def publish_and_approve
+      ChangeLog.transaction(requires_new: true) do
+        publish_change_log
+        @stopped ? skip(STEPS[:approve], @stopped) : approve
+        next if report.changed_count.positive?
+
+        @stopped ||= NOTHING_CHANGED
+        withdraw_change_log
+        raise ActiveRecord::Rollback
+      end
+    end
+
+    def publish_change_log
+      step(STEPS[:publish_change_log]) do
+        report.change_log = ChangeLog.create!(
+          user: user, resource_content: resource, published: true, text: change_log_template,
+          title: options['changelog_title'].presence || @checklist.default_title, excerpt: change_log_template,
+        )
+        'Published'
+      end
+    end
+
+    def change_log_template
+      options['changelog_text'].presence || @checklist.default_text
+    end
+
     def approve
-      step('Drafts approved') do
-        report.stats = approve_job.perform_now(resource.id)
-        stats = report.stats
+      step(STEPS[:approve]) do
+        stats = report.stats = approve_job.perform_now(resource.id)
+        text = ApprovalChecklist.changelog_text(change_log_template, stats)
+        report.change_log.update!(excerpt: text, text: "<p>#{ERB::Util.html_escape(text)}</p>")
         "#{stats[:updated]} updated, #{stats[:created]} added, #{stats[:unchanged]} unchanged (ayahs)"
       end
     end
@@ -55,33 +102,33 @@ module Draft
       resource.tafsir? ? DraftContent::ApproveDraftTafsirJob : DraftContent::ApproveDraftTranslationJob
     end
 
-    def follow_up
-      if report.changed_count.zero?
-        skip('Follow-up steps', 'No ayah changed, so there is nothing to publish')
-        return
-      end
+    def withdraw_change_log
+      return unless report.change_log
 
-      create_change_log
-      notify_users(refresh_downloads)
-      tarteel_export
+      report.change_log = nil
+      published = report.steps.find { |step| step.label == STEPS[:publish_change_log] }
+      published.status = :skipped
+      published.detail = "Not published. #{@stopped}"
     end
 
-    def create_change_log
-      step('Changelog') do
-        text = ApprovalChecklist.changelog_text(options['changelog_text'].presence || @checklist.default_text,
-                                                report.stats,)
-        report.change_log = ChangeLog.create!(
-          user: user, resource_content: resource, published: true,
-          title: options['changelog_title'].presence || @checklist.default_title,
-          excerpt: text, text: "<p>#{ERB::Util.html_escape(text)}</p>",
-        )
-        'Published'
+    def tarteel_export(label)
+      return skip(label, 'Not selected') unless ticked?('tarteel_export')
+      return skip(label, "This resource has no #{ApprovalChecklist::TARTEEL_TAG} tag") unless @checklist.tarteel?
+
+      @export = TarteelExport.new(resource, user: user, format: options['tarteel_format'])
+      step(label) do
+        result = report.export = @export.export
+        [result.format, ActiveSupport::NumberHelper.number_to_human_size(result.byte_size)].compact.join(', ')
       end
     end
 
-    # True when the files were re-exported
-    def refresh_downloads
-      label = 'Downloadable resource'
+    def tarteel_upload(label)
+      return skip(label, 'No Tarteel JSON to upload') unless report.export
+
+      step(label) { @export.upload.url }
+    end
+
+    def refresh_downloads(label)
       return skip(label, 'Not selected') unless ticked?('refresh_downloads')
 
       downloadable = @checklist.downloadable
@@ -94,10 +141,9 @@ module Draft
       end
     end
 
-    def notify_users(refreshed)
-      label = 'Emails to people who downloaded it'
+    def notify_users(label)
       return skip(label, 'Not selected') unless ticked?('notify_users')
-      return skip(label, 'The downloadable resource was not re-exported') unless refreshed
+      return skip(label, 'The downloadable resource was not re-exported') unless report.downloadable
 
       step(label) do
         count = @checklist.downloaders_count
@@ -106,33 +152,19 @@ module Draft
       end
     end
 
-    def tarteel_export
-      label = 'Tarteel JSON'
-      return skip(label, 'Not selected') unless ticked?('tarteel_export')
-      return skip(label, "This resource has no #{ApprovalChecklist::TARTEEL_TAG} tag") unless @checklist.tarteel?
-
-      export = TarteelExport.new(resource, user: user, format: options['tarteel_format'])
-      exported = step(label) { export_detail(report.export = export.export) }
-      return skip('CDN upload', 'The Tarteel JSON was not exported') unless exported
-
-      step('CDN upload') { export.upload.url }
-    end
-
-    def export_detail(result)
-      [result.format, ActiveSupport::NumberHelper.number_to_human_size(result.byte_size)].compact.join(', ')
-    end
-
     def ticked?(name)
       ActiveModel::Type::Boolean.new.cast(options[name]) == true
     end
 
     # Runs one step and records how it went; true when it worked. The block returns the detail.
+    # A step that fails stops the run.
     def step(label)
       report.steps << Step.new(label: label, status: :done, detail: yield)
       true
     rescue StandardError => e
       Sentry.capture_exception(e, extra: { resource_content_id: resource.id, step: label })
       report.steps << Step.new(label: label, status: :failed, detail: e.message.to_s.truncate(300))
+      @stopped = FAILED
       false
     end
 

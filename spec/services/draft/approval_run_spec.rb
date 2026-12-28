@@ -63,7 +63,9 @@ RSpec.describe Draft::ApprovalRun do
     expect(change_log).to have_attributes(title: 'Spec Approval updated', published: true, user: admin)
     expect(change_log.excerpt).to eq('Imported the new version. This update changed 2 ayahs: 1:2 and 1:3.')
 
-    expect(steps(report)).to include('Drafts approved' => :done, 'Changelog' => :done,
+    expect(report.steps.map(&:label)).to eq(['Changelog', 'Drafts approved', 'Tarteel JSON', 'CDN upload',
+                                             'Downloadable resource', 'Emails to people who downloaded it',])
+    expect(steps(report)).to include('Changelog' => :done, 'Drafts approved' => :done,
                                      'Downloadable resource' => :skipped, 'Tarteel JSON' => :skipped,)
     expect(summary.to).to eq([admin.email])
     expect(summary.subject).to eq('Approved: Spec Approval, 2 ayahs updated')
@@ -76,8 +78,21 @@ RSpec.describe Draft::ApprovalRun do
     report = described_class.new(resource, admin, everything).call
 
     expect(resource.change_logs).to be_empty
-    expect(steps(report)).to eq('Drafts approved' => :done, 'Follow-up steps' => :skipped)
+    expect(steps(report).except('Drafts approved').values.uniq).to eq([:skipped])
+    expect(report.steps.first.detail).to eq('Not published. No ayah changed, so there is nothing to publish')
     expect(summary.subject).to eq('Approved: Spec Approval, 0 ayahs updated')
+  end
+
+  it 'leaves no changelog and runs nothing else when the approval fails' do
+    allow_any_instance_of(DraftContent::ApproveDraftTranslationJob).to receive(:import_data).and_raise('import broke')
+
+    report = described_class.new(resource, admin, everything).call
+
+    expect(resource.change_logs).to be_empty
+    expect(steps(report)).to include('Changelog' => :skipped, 'Drafts approved' => :failed, 'Tarteel JSON' => :skipped,
+                                     'Downloadable resource' => :skipped,)
+    expect(summary.subject).to start_with('Needs attention: Spec Approval')
+    expect(summary.html_part.body.to_s).to include('import broke', 'Approving the drafts')
   end
 
   context 'with a downloadable resource and the Tarteel tag' do
@@ -123,18 +138,19 @@ RSpec.describe Draft::ApprovalRun do
       FileUtils.rm_f(report.export.path) if report&.export
     end
 
-    it 'reports a failed step, skips what needs it and still runs the rest' do
-      allow_any_instance_of(DownloadableResource).to receive(:refresh_export!).and_raise('export broke')
+    it 'stops at the first step that fails and tells the admin' do
       allow(cdn).to receive(:upload).and_raise(TarteelCdn::NotConfigured, 'Set TARTEEL_CDN_BUCKET')
 
       report = described_class.new(resource, admin, everything).call
 
-      expect(steps(report)).to include('Downloadable resource' => :failed,
-                                       'Emails to people who downloaded it' => :skipped,
-                                       'Tarteel JSON' => :done, 'CDN upload' => :failed,)
+      expect(steps(report)).to eq('Changelog' => :done, 'Drafts approved' => :done, 'Tarteel JSON' => :done,
+                                  'CDN upload' => :failed, 'Downloadable resource' => :skipped,
+                                  'Emails to people who downloaded it' => :skipped,)
+      expect(report.steps.last.detail).to eq('Not run, an earlier step failed')
+      expect(resource.change_logs.count).to eq(1)
       expect(resource.reload.meta_value('exported-version')).to be_nil
       expect(summary.subject).to start_with('Needs attention: Spec Approval')
-      expect(summary.html_part.body.to_s).to include('export broke', 'Set TARTEEL_CDN_BUCKET')
+      expect(summary.html_part.body.to_s).to include('Set TARTEEL_CDN_BUCKET')
     ensure
       FileUtils.rm_f(report.export.path) if report&.export
     end

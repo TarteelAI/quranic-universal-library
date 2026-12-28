@@ -5,6 +5,11 @@
 # fields after a deliberate version bump (it rewrites this file, keep this
 # header in the pin task output). Never edit sha256 by hand.
 #
+# With QIRAT_DATA_PATH set (a URL or a local folder), every file is read from
+# <QIRAT_DATA_PATH>/<source>/<path> instead of its upstream URL, and its sha256
+# is still verified. rake qiraat:mirror[folder] writes that copy. A source with
+# on_demand: true is fetched only when a task names it.
+#
 # Licences:
 #   quran-text        CC BY 4.0 for the work (attribution waived inside a product);
 #                     the Quranic text and the fonts remain under KFGQPC terms.

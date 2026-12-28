@@ -2,8 +2,8 @@
 
 # The header menus and the footer links of the new pages (the v7 site shell). Each link says
 # whether a new page serves it: `inertia` links are Inertia visits, the rest are plain links
-# to the old pages (contributor tools, sign-in, the CMS, and any page whose group is off),
-# which load in full. Home, the catalog and the content pages are always new pages.
+# that load in full: the old pages (contributor tools, the CMS, and any page whose group is
+# off) and sign-in, which starts the session again. Home, the catalog and the content pages are always new pages.
 class SiteNav
   # The icon names a link can carry (the frontend maps each to a lucide icon): the contribution
   # tools (SiteNav::ContributeTools) and the help links of the Contribute menu.

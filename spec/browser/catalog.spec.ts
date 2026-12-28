@@ -22,7 +22,7 @@ test.describe('type pages', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('a new page links out to an old page, and the old page links back in', async ({ page }) => {
+  test('a new page links to the detail page, the docs and sign-in, and back to the catalog', async ({ page }) => {
     await page.goto('/resources/tafsir')
     expect(await isInertiaPage(page)).toBe(true)
 
@@ -38,13 +38,12 @@ test.describe('type pages', () => {
     await page.waitForLoadState()
     expect(await isInertiaPage(page)).toBe(true)
 
-    // Sign-in stays an old page. At phone width its link is in the closed menu.
+    // Sign-in is a new page that loads in full. At phone width its link is in the closed menu.
     await page.locator('a[href^="/users/sign_in"]').first().dispatchEvent('click')
     await expect(page).toHaveURL(/\/users\/sign_in/)
     await page.waitForLoadState()
-    expect(await isInertiaPage(page)).toBe(false)
-    // The old page's own bundle (Turbo) loads and runs there.
-    await page.waitForFunction(() => 'Turbo' in window)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome back')
+    expect(await isInertiaPage(page)).toBe(true)
 
     await page.locator('a[href="/resources"]').first().dispatchEvent('click')
     await expect(page).toHaveURL(/\/resources$/)

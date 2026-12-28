@@ -20,7 +20,8 @@ module Site
 
     private
 
-    # Sign-in is an old page, so an Inertia request leaves the app with a full visit.
+    # Sign-in is always loaded in full (it starts the session again), so an Inertia request goes
+    # there with a full visit.
     def require_sign_in
       return if user_signed_in?
 

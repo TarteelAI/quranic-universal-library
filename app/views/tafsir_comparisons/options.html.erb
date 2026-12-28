@@ -1,0 +1,29 @@
+<div id="title">Compare with another tafsir</div>
+
+<div id="body">
+  <div class="p-4">
+    <%= form_with url: compare_tafsir_path(@tafisr.id), method: :get, data: { turbo: false } do %>
+      <%= hidden_field_tag :resource_id, @resource.id, id: nil %>
+
+      <p class="text-sm text-gray-500 mb-4">
+        <%= @resource.name %>, <%= @tafisr.ayah_range_label %>, stays on the left. The tafsir you pick shows on the right for the same ayahs.
+      </p>
+
+      <div class="mb-4">
+        <%= label_tag :compare_id, 'Tafsir to compare with', class: 'form-label' %>
+        <%= select_tag :compare_id,
+                       options_from_collection_for_select(@tafsir_list, :id, :humanize, params[:compare_id]),
+                       include_blank: true,
+                       required: true,
+                       class: 'form-select w-full',
+                       style: 'width: 100%',
+                       data: { placeholder: 'Select tafsir', controller: 'select2', parent: '#ajax-modal' } %>
+      </div>
+
+      <div class="flex justify-end gap-2 mb-2">
+        <button type="button" class="px-4 py-2 text-sm font-medium bg-gray-200 hover:bg-gray-300 text-gray-800 rounded transition-colors" data-bs-dismiss="modal">Cancel</button>
+        <%= submit_tag 'Compare', name: nil, class: 'btn btn-success btn-sm' %>
+      </div>
+    <% end %>
+  </div>
+</div>

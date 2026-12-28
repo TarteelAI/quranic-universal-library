@@ -162,6 +162,46 @@ describe('zipStream', () => {
     expect(failed).toEqual([{ path: entries[0].path, reason: 'the server refused the download' }])
   })
 
+  it('waits as long as the server asks when it answers 429, then takes the file', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('slow down', { status: 429, headers: { 'Retry-After': '0.01' } }))
+      .mockResolvedValueOnce(new Response('JSON-BYTES'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { stream, failed } = await zipStream({
+      title: 'Kit',
+      origin: 'https://qul.tarteel.ai',
+      items: [translation],
+      entries: zipEntries([translation]).slice(0, 1),
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    })
+    const text = await new Response(stream).text()
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(failed).toEqual([])
+    expect(text).toContain('JSON-BYTES')
+  })
+
+  it('stops waiting when the signal aborts', async () => {
+    const abort = new AbortController()
+    vi.stubGlobal('fetch', () => {
+      setTimeout(() => abort.abort(), 5)
+      return Promise.resolve(new Response('slow down', { status: 429, headers: { 'Retry-After': '60' } }))
+    })
+    const { stream } = await zipStream({
+      title: 'Kit',
+      origin: 'https://qul.tarteel.ai',
+      items: [translation],
+      entries: zipEntries([translation]),
+      signal: abort.signal,
+      onProgress: () => {},
+    })
+
+    await expect(new Response(stream).arrayBuffer()).rejects.toThrow()
+  })
+
   it('stops when the signal aborts', async () => {
     const abort = new AbortController()
     vi.stubGlobal(

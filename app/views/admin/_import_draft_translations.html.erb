@@ -1,0 +1,84 @@
+<div id="title">
+  Import draft translations
+</div>
+
+<div id="body">
+  <%= form_tag import_file_cms_draft_translations_path, multipart: true, method: :post, class: 'p-6',
+               data: { controller: 'draft-translation-import' } do %>
+    <div class="mb-4">
+      <label class="block font-semibold mb-1" for="draft_file">File</label>
+      <%= file_field_tag :draft_file, required: true, accept: 'application/json,.json',
+                         class: 'w-full border border-gray-300 rounded px-3 py-2',
+                         data: { action: 'change->draft-translation-import#read' } %>
+      <p class="text-sm text-gray-500 mt-1" data-draft-translation-import-target="summary">
+        Exported with "Export draft translations" on a translation's page, here or on another server.
+      </p>
+    </div>
+
+    <fieldset class="mb-4">
+      <legend class="block font-semibold mb-1">Make the drafts in</legend>
+      <label class="mr-4">
+        <%= radio_button_tag :target, 'existing', true, data: { action: 'change->draft-translation-import#toggle' } %>
+        an existing translation
+      </label>
+      <label>
+        <%= radio_button_tag :target, 'new', false, data: { action: 'change->draft-translation-import#toggle' } %>
+        a new translation
+      </label>
+    </fieldset>
+
+    <div class="mb-4" data-draft-translation-import-target="existing">
+      <label class="block font-semibold mb-1" for="resource_content_id">Translation</label>
+      <% resources = ResourceContent.translations.one_verse.order(:name).pluck(:id, :name, :language_name) %>
+      <%= select_tag :resource_content_id,
+                     options_for_select(resources.map { |id, name, lang| ["#{name} — #{lang} (#{id})", id] }, @selected_resource_id),
+                     include_blank: 'Select a translation', class: 'w-full border border-gray-300 rounded px-3 py-2' %>
+      <p class="text-sm text-gray-500 mt-1">
+        A draft in the file replaces this translation's draft of the same ayah, unless a user sent it.
+      </p>
+    </div>
+
+    <div class="mb-4" data-draft-translation-import-target="new" hidden>
+      <div class="mb-3">
+        <label class="block font-semibold mb-1" for="name">Name</label>
+        <%= text_field_tag :name, nil, class: 'w-full border border-gray-300 rounded px-3 py-2',
+                           data: { draft_translation_import_target: 'name' } %>
+      </div>
+      <div class="mb-3">
+        <label class="block font-semibold mb-1" for="language_id">Language</label>
+        <%= select_tag :language_id,
+                       options_for_select(Language.order(:name).pluck(:name, :id, :iso_code).map { |name, id, iso| [name, id, { 'data-iso' => iso }] }),
+                       include_blank: 'Select a language', class: 'w-full border border-gray-300 rounded px-3 py-2',
+                       data: { draft_translation_import_target: 'language' } %>
+      </div>
+      <div class="mb-3">
+        <label class="block font-semibold mb-1" for="author_name">Author</label>
+        <%= text_field_tag :author_name, nil, class: 'w-full border border-gray-300 rounded px-3 py-2',
+                           data: { draft_translation_import_target: 'author' } %>
+        <p class="text-sm text-gray-500 mt-1">An author with this name is used, or made when there is none.</p>
+      </div>
+      <div class="mb-3">
+        <label class="block font-semibold mb-1" for="description">Description</label>
+        <%= text_area_tag :description, nil, rows: 3, class: 'w-full border border-gray-300 rounded px-3 py-2',
+                          data: { draft_translation_import_target: 'description' } %>
+      </div>
+      <div class="mb-3">
+        <label class="block font-semibold mb-1" for="licence_id">Licence</label>
+        <%= select_tag :licence_id, options_for_select(Licence.order(:name).pluck(:name, :id)),
+                       include_blank: 'No licence yet', class: 'w-full border border-gray-300 rounded px-3 py-2',
+                       data: { draft_translation_import_target: 'licence' } %>
+      </div>
+      <p class="text-sm text-gray-500">
+        The new translation is not approved. When the file has footnotes, a footnote resource named
+        after it ("… footnotes") is made too.
+      </p>
+    </div>
+
+    <p class="text-sm text-gray-500 mb-4">
+      The file holds no database ids: the footnotes go on the translation's footnote resource (made
+      when it has none) and replace its live footnotes in order when a draft is approved.
+    </p>
+
+    <%= submit_tag 'Import', class: 'btn btn-primary', data: { disable_with: 'Importing...' } %>
+  <% end %>
+</div>

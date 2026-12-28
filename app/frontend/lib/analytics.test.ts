@@ -17,4 +17,13 @@ describe('pageLocation', () => {
   it('keeps the query string of other pages', () => {
     expect(pageLocation(at('https://qul.tarteel.ai/resources?q=ibn'))).toBe('https://qul.tarteel.ai/resources?q=ibn')
   })
+
+  it('leaves the query out for the CLI consent page only', () => {
+    expect(pageLocation(new URL('https://qul.tarteel.ai/cli/authorize?client_name=qul+on+laptop&state=s'))).toBe(
+      'https://qul.tarteel.ai/cli/authorize',
+    )
+    expect(pageLocation(new URL('https://qul.tarteel.ai/resources?q=tafsir'))).toBe(
+      'https://qul.tarteel.ai/resources?q=tafsir',
+    )
+  })
 })

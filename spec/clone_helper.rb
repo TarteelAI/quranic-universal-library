@@ -36,6 +36,9 @@ RSpec.configure do |config|
   # No request spec calls GitHub: the repository has no contributors unless an example lists them.
   config.before(type: :request) { allow(GithubService).to receive(:fetch_contributors).and_return([]) }
 
+  # Every request spec comes from one address, so an example starts with no request counted by `rate_limit`.
+  config.before(type: :request) { RateLimits::STORE.clear }
+
   # QUL_PAGE_GROUPS for one example group: `page_groups: %w[requests]`, or `page_groups: []` for none.
   config.around(:example, :page_groups) do |example|
     original = ENV.fetch('QUL_PAGE_GROUPS', nil)

@@ -23,7 +23,7 @@ Typelizer.configure do |config|
     %r{\A/docs(/:key|/search-index)?\z},
     %r{\A/changelog(/:id)?\z},
     %r{\A/requests(/:id/vote)?\z},
-    %r{\A/profile(/edit)?\z},
+    %r{\A/profile(/edit|/cli_tokens/:id)?\z},
     %r{\A/tools\z},
     %r{\A/search\z},
     %r{\A/exports(/images|/word|/ayah|/mushaf_page|/mushaf)?\z},

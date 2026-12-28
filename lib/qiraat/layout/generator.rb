@@ -34,6 +34,22 @@ module Qiraat
 
       BATCH = 5000
       CENTERED_PAGES = [1, 2].freeze # the Complex sets the first two pages centred, as mushaf 5 records
+
+      # The other lines the Complex prints centred: a surah's last line, and the line before it
+      # on 604, when they are too short to fill the width. Measured from the quran-svg v1.1.2
+      # page artwork (ink at least 15 px from both edges of a 359 px page, the two gaps within
+      # 12 px of each other); for Hafs this gives the 17 lines mushaf 5 records. Shubah and Duri
+      # print the same lines; Warsh and Qalun break pages 255 and 603 differently. Susi and Bazzi
+      # have no artwork, but they break these lines as Duri does, so they take its set.
+      CENTERED_LINES = [
+        [255, 2], [528, 9], [534, 6], [545, 6], [586, 1], [593, 2], [594, 5], [600, 10], [602, 5],
+        [602, 11], [602, 15], [603, 10], [603, 15], [604, 4], [604, 9], [604, 14], [604, 15],
+      ].freeze
+      CENTERED_LINES_MADANI = (CENTERED_LINES - [[255, 2]] + [[603, 5]]).sort.freeze
+
+      def self.centered_lines(key)
+        ['warsh', 'qalun'].include?(key) ? CENTERED_LINES_MADANI : CENTERED_LINES
+      end
       LINES_PER_PAGE = 15
 
       # The Complex's per-ayah page/line files, relative to the kfgqpc-resources mirror
@@ -240,6 +256,7 @@ module Qiraat
           taken = @alignments.select { |a| a[0] == p }.map { |a| a[1] }
           (1..@page_lines[p]).each { |l| @alignments << [p, l, :center, nil] unless taken.include?(l) }
         end
+        center_short_lines
 
         report[:pages] = page
         report[:unmapped_positions] = unmapped
@@ -351,6 +368,20 @@ module Qiraat
       end
 
       # ---------------------------------------------------------------- write
+
+      # Adds CENTERED_LINES; one that lands on a header or past the page's last line is reported.
+      def center_short_lines
+        report[:centered_lines_not_placed] = []
+        self.class.centered_lines(key).each do |p, l|
+          next if @page_lines[p].zero? # a page this run did not lay out (the spec fixtures)
+
+          if l > @page_lines[p] || @alignments.any? { |a| a[0] == p && a[1] == l }
+            report[:centered_lines_not_placed] << "#{p}:#{l}"
+          else
+            @alignments << [p, l, :center, nil]
+          end
+        end
+      end
 
       def write
         @mushaf = upsert_mushaf

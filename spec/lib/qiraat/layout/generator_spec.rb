@@ -40,6 +40,17 @@ RSpec.describe Qiraat::Layout::Generator do
     end
   end
 
+  describe '.centered_lines' do
+    it 'gives Warsh and Qalun their own short surah-end lines on 255 and 603, and the rest the Hafs set' do
+      expect(described_class.centered_lines('duri')).to include([255, 2], [604, 14], [604, 15])
+      expect(described_class.centered_lines('duri')).not_to include([603, 5])
+      expect(described_class.centered_lines('bazzi')).to eq(described_class.centered_lines('hafs'))
+      expect(described_class.centered_lines('qalun')).to include([603, 5])
+      expect(described_class.centered_lines('qalun')).not_to include([255, 2])
+      expect(described_class.centered_lines('warsh').size).to eq(17)
+    end
+  end
+
   describe 'warsh' do
     let!(:report) { generate('warsh').call }
     let(:mushaf) { Mushaf.find_by!(script: Script.find_by!(slug: 'qpc-warsh'), layout_source: 'generated') }

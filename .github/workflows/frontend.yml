@@ -1,16 +1,21 @@
-name: Frontend (qul-next)
+name: Frontend
 
 # The part of bin/gate that needs no database. RSpec, the Typelizer drift check and the
 # Playwright tests need the snapshot and stay local (AGENTS.md, "Quality gate").
-# Never add main here: deploy.yml deploys every push to main.
+# It only runs checks and deploys nothing: staging.yml and deploy.yml do that.
 on:
   push:
     branches: [qul-next, 'sprint/**', 'stack/**']
   pull_request:
-    branches: [qul-next, 'sprint/**', 'stack/**']
+    branches: [main, qul-next, 'release/**', 'sprint/**', 'stack/**']
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels the run it replaces. Pushes and schedules always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -24,6 +29,10 @@ jobs:
         with:
           node-version-file: .node-version
           cache: yarn
+
+      # The qul CLI has no dependencies, so it runs before the install.
+      - name: qul CLI tests
+        run: node --test cli/test/*.test.mjs
 
       # Install scripts only download Cypress and Puppeteer browsers, which nothing here uses.
       - name: Install

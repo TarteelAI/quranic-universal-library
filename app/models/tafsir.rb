@@ -83,6 +83,7 @@ class Tafsir < QulQuranRecord
     draft_tafsir.comment = params[:comment].to_s.strip.presence
     draft_tafsir.user = user
     draft_tafsir.save(validate: false)
+    Draft::TafsirRangeComment.new(draft_tafsir, range_change, author: user).create
     draft_tafsir
   end
 

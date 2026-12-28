@@ -19,6 +19,8 @@
   more_action << link_to('Tafsir view', tafsir_path(@tafisr.id, resource_id: @resource.id), class: 'block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100')
   more_action << link_to('Tafsir with arabic view', tafsir_path(@tafisr.id, resource_id: @resource.id, view_type: 'page_with_arabic'), class: 'block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100')
   more_action << link_to('Proofreading view(With pdf)', tafsir_path(@tafisr.id, resource_id: @resource.id, view_type: 'page_with_pdf'), class: 'block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100')
+  # Opens a popup to pick the second tafsir, then shows both side by side
+  more_action << link_to('Compare with another tafsir', '#', class: 'block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100', data: { controller: 'ajax-modal', url: compare_options_tafsir_path(@tafisr.id, resource_id: @resource.id) })
 
   actions << link_to('Suggest a fix', edit_tafsir_path(@tafisr.id, resource_id: @resource.id), class: 'btn btn-success')
 

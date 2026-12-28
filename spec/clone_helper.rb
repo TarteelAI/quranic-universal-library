@@ -36,6 +36,9 @@ RSpec.configure do |config|
   # No request spec calls GitHub: the repository has no contributors unless an example lists them.
   config.before(type: :request) { allow(GithubService).to receive(:fetch_contributors).and_return([]) }
 
+  # Every request spec comes from one address, so an example starts with no request counted by `rate_limit`.
+  config.before(type: :request) { RateLimits::STORE.clear }
+
   # The page group setting (PageGroups) for one example group: `page_groups: %w[requests]` serves
   # the requests pages, `page_groups: []` turns every switchable group off (home, the catalog, the
   # content and the account pages are always new pages).

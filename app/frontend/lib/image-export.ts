@@ -124,6 +124,34 @@ function frameShows(frame: HTMLIFrameElement, url: string) {
 }
 
 /**
+ * Whether a font the drawing names failed to load. `fonts.ready` resolves then too, and the text
+ * would be drawn in a fallback font: for a page font, as other letters.
+ */
+export function fontFailed(content: HTMLElement): boolean {
+  const doc = content.ownerDocument
+  const failed = Array.from(doc.fonts ?? [], (face) => face)
+    .filter((face) => face.status === 'error')
+    .map((face) => face.family.replace(/^["']|["']$/g, '').toLowerCase())
+  if (failed.length === 0) return false
+
+  const view = doc.defaultView
+  if (!view) return false
+  return [content, ...content.querySelectorAll<HTMLElement>('*')].some((element) =>
+    view
+      .getComputedStyle(element)
+      .fontFamily.split(',')
+      .some((family) =>
+        failed.includes(
+          family
+            .trim()
+            .replace(/^["']|["']$/g, '')
+            .toLowerCase(),
+        ),
+      ),
+  )
+}
+
+/**
  * Loads the export page in the frame and resolves with its `#content` once it and every font
  * and picture it draws with have loaded. Fails when the page draws no `#content` (an error page,
  * or a mushaf that cannot be drawn) or takes longer than `timeout`, loading included.
@@ -173,6 +201,7 @@ export async function drawInFrame(
   }
 
   await doc.fonts.ready
+  if (fontFailed(content)) throw new ExportError('A font could not be loaded. Check the connection and try again.')
   await Promise.all(Array.from(content.querySelectorAll('img'), (img) => img.decode().catch(() => undefined)))
   signal?.throwIfAborted()
   return { content, fileName: content.dataset.fileName ?? '' }

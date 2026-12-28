@@ -5,6 +5,7 @@ import {
   drawInFrame,
   exportUrl,
   fileName,
+  fontFailed,
   type Look,
   RANGE_LIMIT,
   rangeItems,
@@ -144,6 +145,30 @@ describe('drawInFrame', () => {
 
     await expect(drawn).rejects.toThrow('stopped')
     expect(listeners.size).toBe(0)
+  })
+})
+
+describe('fontFailed', () => {
+  const withFonts = (faces: { family: string; status: string }[]) => {
+    const content = document.createElement('div')
+    content.innerHTML = '<span style="font-family: p1-v4, serif">x</span>'
+    document.body.append(content)
+    Object.defineProperty(document, 'fonts', { configurable: true, value: new Set(faces) })
+    return content
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'fonts')
+    document.body.replaceChildren()
+  })
+
+  it('is true when a font the drawing names did not load', () => {
+    expect(fontFailed(withFonts([{ family: '"p1-v4"', status: 'error' }]))).toBe(true)
+  })
+
+  it('is false when every font loaded, or the failed one is not in the drawing', () => {
+    expect(fontFailed(withFonts([{ family: 'p1-v4', status: 'loaded' }]))).toBe(false)
+    expect(fontFailed(withFonts([{ family: 'Geist Mono Variable', status: 'error' }]))).toBe(false)
   })
 })
 

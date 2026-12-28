@@ -273,6 +273,8 @@ ActiveAdmin.register Draft::Tafsir do
         end
       end
     end
+
+    active_admin_comments
   end
 
   sidebar 'Draft tafsirs', only: :index do

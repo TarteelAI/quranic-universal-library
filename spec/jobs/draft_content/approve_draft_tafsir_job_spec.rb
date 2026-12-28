@@ -42,6 +42,38 @@ RSpec.describe DraftContent::ApproveDraftTafsirJob do
     expect(changed.reload.text).to end_with('(revised)')
   end
 
+  # A draft row past the callbacks, with exactly this ayah, range and text
+  def draft_row(verse_id, range, text)
+    draft = Draft::Tafsir.create!(resource_content_id: resource.id, verse_id: verse_id,
+                                  start_verse_id: range.first, end_verse_id: range.last,)
+    draft.update_columns(verse_id: verse_id, verse_key: Verse.find(verse_id).verse_key, draft_text: text,
+                         start_verse_id: range.first, end_verse_id: range.last, comments: nil, need_review: false,)
+    draft
+  end
+
+  it 'says on each draft it left out why' do
+    first = live.first.start_verse_id
+    key = ->(id) { Verse.find(id).verse_key }
+    group = draft_row(first, [first, first + 1], 'group text')
+    member = draft_row(first + 1, [first, first + 1], 'group text')
+    overlap = draft_row(first + 1, [first + 1, first + 2], 'other text')
+    empty = draft_row(first + 3, [first + 3, first + 3], '')
+
+    described_class.perform_now(resource.id)
+
+    expect(group.reload).to have_attributes(imported: true, comments: nil)
+    expect(member.reload).to have_attributes(
+      imported: true,
+      comments: "Part of the group #{key[first]} - #{key[first + 1]}, which was imported from draft #{group.id}.",
+    )
+    expect(overlap.reload).to have_attributes(imported: false, need_review: true)
+    expect(overlap.comments).to start_with(
+      "Not imported: #{key[first + 1]} is in the group #{key[first]} - #{key[first + 1]} imported from " \
+      "draft #{group.id}, and this draft has another range, #{key[first + 1]} - #{key[first + 2]}.",
+    )
+    expect(empty.reload).to have_attributes(imported: false, comments: 'Not imported: the draft has no text.')
+  end
+
   it 'exports and uploads the Tarteel JSON of a tafsir' do
     cdn = instance_double(UploadToCdn)
     allow(UploadToCdn).to receive(:new).and_return(cdn)

@@ -100,13 +100,13 @@ RSpec.describe Draft::ApprovalRun do
       DownloadableResource.create!(name: 'Spec Approval', resource_content: resource, resource_type: 'translation',
                                    cardinality_type: resource.cardinality_type, language: english, published: true,)
     end
-    let(:cdn) { instance_double(TarteelCdn) }
+    let(:cdn) { instance_double(UploadToCdn) }
 
     before do
       tag = Tag.find_or_create_by!(name: Draft::ApprovalChecklist::TARTEEL_TAG)
       ResourceTag.create!(tag: tag, resource: resource)
-      allow(TarteelCdn).to receive(:new).and_return(cdn)
-      allow(cdn).to receive(:upload) { |_path, name| "https://cdn.example.test/translations/#{name}" }
+      allow(UploadToCdn).to receive(:new).and_return(cdn)
+      allow(cdn).to receive(:upload) { |_path, key| "https://cdn.example.test/#{key}" }
       allow_any_instance_of(DownloadableResource).to receive(:refresh_export!)
       allow_any_instance_of(DownloadableResource).to receive(:notify_users)
     end
@@ -118,7 +118,7 @@ RSpec.describe Draft::ApprovalRun do
       export = report.export
       expect(export.format).to eq('Text chunks (new JSON)')
       expect(JSON.parse(File.read(export.path))['1:2']).to include('t' => ['All praise is for God'])
-      expect(cdn).to have_received(:upload).with(export.path, export.file_name)
+      expect(cdn).to have_received(:upload).with(export.path, "translations/#{export.file_name}")
 
       resource.reload
       expect(resource.meta_value('exported-version')).to eq(export.version)
@@ -139,7 +139,7 @@ RSpec.describe Draft::ApprovalRun do
     end
 
     it 'stops at the first step that fails and tells the admin' do
-      allow(cdn).to receive(:upload).and_raise(TarteelCdn::NotConfigured, 'Set TARTEEL_CDN_BUCKET')
+      allow(cdn).to receive(:upload).and_raise('upload broke')
 
       report = described_class.new(resource, admin, everything).call
 
@@ -150,7 +150,7 @@ RSpec.describe Draft::ApprovalRun do
       expect(resource.change_logs.count).to eq(1)
       expect(resource.reload.meta_value('exported-version')).to be_nil
       expect(summary.subject).to start_with('Needs attention: Spec Approval')
-      expect(summary.html_part.body.to_s).to include('Set TARTEEL_CDN_BUCKET')
+      expect(summary.html_part.body.to_s).to include('upload broke')
     ensure
       FileUtils.rm_f(report.export.path) if report&.export
     end

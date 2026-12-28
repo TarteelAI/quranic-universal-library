@@ -43,9 +43,9 @@ RSpec.describe DraftContent::ApproveDraftTafsirJob do
   end
 
   it 'exports and uploads the Tarteel JSON of a tafsir' do
-    cdn = instance_double(TarteelCdn)
-    allow(TarteelCdn).to receive(:new).and_return(cdn)
-    allow(cdn).to receive(:upload) { |_path, name| "https://cdn.example.test/translations/#{name}" }
+    cdn = instance_double(UploadToCdn)
+    allow(UploadToCdn).to receive(:new).and_return(cdn)
+    allow(cdn).to receive(:upload) { |_path, key| "https://cdn.example.test/#{key}" }
     # the real export reads every ayah of the tafsir, which takes minutes on the clone
     allow_any_instance_of(TarteelExport::TafsirFile).to receive(:export_data) do |job|
       File.write(job.file_name, '{"1:1":{"text":"spec"}}')

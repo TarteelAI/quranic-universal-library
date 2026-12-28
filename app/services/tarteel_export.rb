@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Exports the JSON file of a translation or tafsir that the Tarteel app downloads, uploads it to
-# the Tarteel CDN (TarteelCdn) and records the exported version on the resource, where the asset
-# manifest, the resource page and the translation diffs read it.
+# the CDN (UploadToCdn, the bucket the asset manifest is uploaded to) and records the exported
+# version on the resource, where the asset manifest, the resource page and the translation diffs
+# read it.
 #
 # The file is the one the "Export data" form of the CMS makes (Export::TranslationJob,
 # Export::TafsirJob), named <key>-<version>.json. The version is the resource's update time.
@@ -12,6 +13,8 @@ class TarteelExport
     'nested_array' => 'Nested array (old JSON)',
   }.freeze
   DEFAULT_FORMAT = 'text_chunks'
+  # The folder of the files on the CDN; the asset manifest builds their URLs with it
+  CDN_FOLDER = 'translations'
 
   Result = Struct.new(:path, :file_name, :key, :version, :previous_version, :byte_size, :format, :url,
                       keyword_init: true,)
@@ -60,7 +63,7 @@ class TarteelExport
 
   # Uploads the exported file and records its version, without moving the resource's update time
   def upload
-    @result.url = TarteelCdn.new.upload(@result.path, @result.file_name)
+    @result.url = UploadToCdn.new.upload(@result.path, "#{CDN_FOLDER}/#{@result.file_name}")
 
     resource.set_meta_value('exported-version', @result.version)
     resource.set_meta_value('exported-tag', @result.key)

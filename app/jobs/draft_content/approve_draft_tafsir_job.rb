@@ -11,12 +11,16 @@ module DraftContent
       imported_ids = []
       imported_ayahs = {}
       draft_ids = []
+      # Says on each draft left out why it was (Draft::TafsirSkippedDrafts)
+      skipped = Draft::TafsirSkippedDrafts.new(verses)
 
       Draft::Tafsir.where(resource_content_id: @resource.id).find_each(batch_size: BATCH_SIZE) do |draft|
-        next if draft.draft_text.blank? || imported_ayahs[draft.verse_key]
-
         verse = verses[draft.verse_id]
-        next unless verse
+
+        if draft.draft_text.blank? || imported_ayahs[draft.verse_key] || verse.nil?
+          skipped.skip(draft)
+          next
+        end
 
         tafsir = Tafsir.for_verse(verse, @resource) || Tafsir.new
         set_tafsir_attributes(tafsir, draft, verse, verses)
@@ -27,6 +31,7 @@ module DraftContent
         imported_ayahs[verse.verse_key] = true
         group_ayah_keys(draft.start_verse_id, draft.end_verse_id, verses).each { |key| imported_ayahs[key] = true }
 
+        skipped.imported(draft)
         draft_ids << draft.id
         if draft_ids.size >= BATCH_SIZE
           Draft::Tafsir.where(id: draft_ids).update_all(imported: true)
@@ -35,6 +40,7 @@ module DraftContent
       end
 
       Draft::Tafsir.where(id: draft_ids).update_all(imported: true) if draft_ids.any?
+      skipped.settle
       archive_old_tafsirs(imported_ids)
     end
 

@@ -268,6 +268,8 @@ ActiveAdmin.register Draft::Translation do
         end
       end
     end
+
+    active_admin_comments
   end
 
   sidebar 'Draft Translations', only: :index do

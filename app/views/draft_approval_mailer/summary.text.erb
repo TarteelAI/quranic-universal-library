@@ -1,0 +1,28 @@
+As-Salaam-Alaikum <%= @user.name %>,
+
+<% if @report.stats %>
+The drafts of <%= @resource.name %> were approved.
+Ayahs updated: <%= @report.stats[:updated] %>, added: <%= @report.stats[:created] %>, unchanged: <%= @report.stats[:unchanged] %>
+<% else %>
+Approving the drafts of <%= @resource.name %> failed. Nothing else ran.
+<% end %>
+<% if @report.change_log %>
+
+Changelog: <%= @report.change_log.title %>
+<%= @report.change_log.excerpt %>
+<%= changelog_entry_page_url(@report.change_log.id) %>
+<% end %>
+
+What ran
+<% @report.steps.each do |step| %>
+- <%= step.label %>: <%= step.status.to_s.capitalize %><%= " (#{step.detail})" if step.detail.present? %>
+<% end %>
+<% if @report.export %>
+
+Tarteel export
+Exported version: <%= @report.export.version %><%= " (was #{@report.export.previous_version})" if @report.export.previous_version %>
+<%= "Format: #{@report.export.format}\n" if @report.export.format -%>
+CDN URL: <%= @report.export.url || 'Not uploaded' %>
+<% end %>
+
+<%= cms_resource_content_url(@resource) %>

@@ -14,6 +14,11 @@
 <% credits = [licence.credits, example&.credits].compact_blank %>
 <% thanks = [licence.special_thanks, example&.special_thanks].compact_blank %>
 <% holders = licence.copyright_holders %>
+<% confidence = example && {
+     'confirmed' => { label: 'Confirmed', tone: 'bg-green-100 text-green-800', line: nil },
+     'published' => { label: 'Published terms', tone: 'bg-blue-100 text-blue-800', line: "These terms come from the source. QUL shares this resource under them. Check with the rights holder for the full terms and licence." },
+     'unverified' => { label: 'Unverified', tone: 'bg-amber-100 text-amber-800', line: 'This is our best reading of the licence, check with the rights holder for the full terms and licence.' }
+   }[example.confidence] %>
 
 <div class="bg-gray-50 rounded-xl p-5 flex flex-col gap-5" style="font-size: 14px">
   <% if example %>
@@ -42,8 +47,17 @@
           <% else %>
             <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-red-100 text-red-800">Not marked for publishing on QUL</span>
           <% end %>
+          <% if confidence %>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 <%= confidence[:tone] %>"><%= confidence[:label] %></span>
+          <% end %>
+          <% if example && !example.published? %>
+            <span class="text-xs font-medium rounded-full px-2.5 py-0.5 bg-red-100 text-red-800">Not shown on QUL yet</span>
+          <% end %>
         </div>
         <h2 class="m-0 text-2xl font-semibold"><%= licence.title %></h2>
+        <% if confidence&.dig(:line) %>
+          <p class="m-0 rounded-lg px-3 py-2 text-sm <%= confidence[:tone] %>"><%= confidence[:line] %></p>
+        <% end %>
         <% if licence.summary.present? %>
           <p class="m-0 text-gray-700 leading-relaxed"><%= licence.summary %></p>
         <% end %>
@@ -89,24 +103,23 @@
           <% elsif attribution %>
             The licence’s credit line.
           <% else %>
-            No credit line on the licence or the resource, so QUL gives the resource name and this page.
+            No credit line on the licence or the resource, so QUL gives the resource name and the licence tab.
           <% end %>
         </p>
         <div class="font-mono text-xs leading-relaxed bg-gray-50 border border-gray-200 rounded-lg p-3 break-words">
           <%= attribution || resource_name || '[Resource name]' %><br>
-          <span class="text-gray-500">via Quranic Universal Library (QUL): <%= tab_url %></span>
+          <span class="text-gray-500">For the full licence, see <%= tab_url %></span>
         </div>
+        <% [['Credits', credits], ['Special thanks', thanks]].each do |title, parts| %>
+          <% next if parts.empty? %>
+          <div class="border-t border-gray-200 pt-2">
+            <p class="m-0 mb-1 text-xs font-medium uppercase tracking-wider text-gray-500"><%= title %></p>
+            <% parts.each do |html| %>
+              <div class="<%= rich %>"><%= safe_html html %></div>
+            <% end %>
+          </div>
+        <% end %>
       </section>
-
-      <% [['Credits', credits], ['Special thanks', thanks]].each do |title, parts| %>
-        <% next if parts.empty? %>
-        <section class="<%= card %>">
-          <h3 class="m-0 mb-2 text-base font-semibold"><%= title %></h3>
-          <% parts.each do |html| %>
-            <div class="<%= rich %>"><%= safe_html html %></div>
-          <% end %>
-        </section>
-      <% end %>
     </div>
 
     <% if holders.present? || licence.contact.present? || example&.source_url.present? %>

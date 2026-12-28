@@ -53,6 +53,14 @@ describe('start/KitPage', () => {
     expect(screen.getByRole('button', { name: 'Download kit' })).toBeDefined()
   })
 
+  it('offers a coding agent the skill prompt and the qul add command for the kit', () => {
+    renderPage(KitPage, { props: kitPageProps, url: '/kits/madani-reader' })
+
+    const agent = screen.getByRole('region', { name: 'Use with an AI agent' })
+    expect(within(agent).getByText('qul add --kit madani-reader')).toBeDefined()
+    expect(agent.textContent).toContain('add the QUL starter kit Madani reader (madani-reader) to this project.')
+  })
+
   it('hydrates the server HTML without a mismatch', async () => {
     const { logged, unmount } = await hydratePage(KitPage, { props: kitPageProps, url: '/kits/madani-reader' })
 

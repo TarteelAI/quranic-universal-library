@@ -4,16 +4,14 @@
   <% if count > 0 %>
     <p class="mb-1"><%= count %> draft translation<%= 's' unless count == 1 %> available.</p>
     <%= link_to 'Export draft translations', export_draft_translations_cms_resource_content_path(resource), class: 'button' %>
+    <p class="mt-1 text-sm">The file holds no database ids, so it imports into another database.</p>
   <% else %>
     <p class="mb-1">No draft translations to export.</p>
   <% end %>
 
   <hr class="my-3">
 
-  <%= form_with model: resource, url: import_draft_translations_cms_resource_content_path(resource),
-                method: :post, enctype: 'multipart/form-data' do |form| %>
-    <h4>Import draft translations</h4>
-    <%= form.file_field :draft_file, required: true, accept: 'application/json,.json' %>
-    <%= form.submit 'Upload & import', data: { disable_with: 'Importing...', confirm: 'This will create or overwrite draft translations for this resource. Continue?' } %>
-  <% end %>
+  <% url = import_file_form_cms_draft_translations_path(resource_content_id: resource.id) %>
+  <%= link_to 'Import draft translations', url, class: 'button',
+              data: { controller: 'ajax-modal', url: url, css_class: 'modal-lg' } %>
 </div>

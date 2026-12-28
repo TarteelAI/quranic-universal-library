@@ -11,6 +11,30 @@ RSpec.describe 'Export pages (/exports/*)', type: :request do
 
   before { host! 'localhost' }
 
+  it 'lists the export pages at /exports in the site layout, as a contribution tool' do
+    SsrServer.with_ssr { get '/exports', headers: html }
+
+    expect(response).to have_http_status(:ok)
+    expect(inertia).to render_component('exports/ExportsIndexPage')
+    expect(inertia.props[:wordScripts].pluck(:value)).to include('code_v1')
+    expect(inertia.props[:wordScripts].pluck(:value)).not_to include('image')
+    expect(inertia.props[:ayahScripts].pluck(:value)).to include('image')
+    expect(inertia.props[:mushafs]).to include(id: mushaf.id, name: mushaf.name, pagesCount: mushaf.pages_count)
+    expect(inertia.props[:outlineFonts]).to eq(['qpc-dotted', 'qpc-outline'])
+    page = response.parsed_body
+    expect(page.css('form[method="get"]').pluck('action')).to eq(
+      ['/exports/word', '/exports/ayah', '/exports/mushaf_page', '/exports/mushaf'],
+    )
+    expect(response.body).to include('qul-theme')
+    expect(page.at('head title').text).to eq('Export images - QUL')
+  end
+
+  it 'is listed among the contribution tools' do
+    get '/tools', headers: html
+    tools = inertia.props[:groups].flat_map { |group| group[:tools] }
+    expect(tools).to include(include(label: 'Export images', href: '/exports', icon: 'image-down'))
+  end
+
   it 'draws a word in a page font, with its file name, and no theme or analytics' do
     SsrServer.with_ssr do
       get '/exports/word', params: { word: '1:1:2', script: 'code_v2', font_size: '400' }, headers: html

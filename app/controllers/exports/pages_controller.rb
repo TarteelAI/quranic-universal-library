@@ -8,8 +8,22 @@ module Exports
   #
   # The layout leaves out the theme and analytics: these pages are captured by scripts, and the
   # picture must not depend on the visitor's theme.
+  #
+  # /exports is the index of these pages, a contribution tool in the site's own layout: a form for
+  # each that opens it.
   class PagesController < InertiaController
-    before_action { @render_target = true }
+    before_action(except: :index) { @render_target = true }
+
+    def index
+      @word_scripts = WordText.scripts
+      @ayah_scripts = Ayahs::Page::SCRIPTS
+      @mushafs = Mushaf.where(enabled: true).order(:id).pluck(:id, :name, :pages_count)
+      render_inertia 'exports/ExportsIndexPage', meta: page_meta(
+        title: 'Export images - QUL',
+        description: 'Draw a word, an ayah or a mushaf page alone in any Quran script, to capture as a picture, ' \
+                     'and check the lines of a whole mushaf.',
+      )
+    end
 
     def word
       @key = options.word

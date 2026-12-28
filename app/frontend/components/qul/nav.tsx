@@ -18,6 +18,7 @@ import {
   InfoIcon,
   LanguagesIcon,
   LayersIcon,
+  ImageDownIcon,
   LayoutPanelTopIcon,
   ListTreeIcon,
   type LucideIcon,
@@ -156,6 +157,7 @@ const ICONS: Record<NonNullable<SiteNavLink['icon']>, LucideIcon> = {
   'book-open': BookOpenIcon,
   'circle-help': CircleHelpIcon,
   award: AwardIcon,
+  'image-down': ImageDownIcon,
 }
 
 /** The glyph of a link's icon name (SiteNavLink#icon). */

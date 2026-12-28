@@ -28,6 +28,7 @@ Typelizer.configure do |config|
     %r{\A/tools\z},
     %r{\A/search\z},
     %r{\A/ayah/:key\z},
+    %r{\A/exports(/word|/ayah|/mushaf_page|/mushaf)?\z},
     # The catalog, its type pages, the resource detail pages, card previews and file downloads.
     lambda { |route|
       route[:verb] == 'get' &&

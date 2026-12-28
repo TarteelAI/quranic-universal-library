@@ -40,6 +40,8 @@ module Fonts
         'woff2' => 'nastaleeq/Hanafi/compressed-v4.2.2/with-waqf-lazmi/font'
       },
       'digitalkhatt' => { 'otf' => 'dk/DigitalKhattQuranicV1' },
+      'digitalkhatt-v2' => { 'otf' => 'dk/DigitalKhattV2' },
+      'digitalkhatt-indopak' => { 'otf' => 'dk/DigitalKhattIndoPak' },
       'me_quran' => { 'ttf' => 'me_quran_volt_newmet' },
       'pdms-saleem' => { 'ttf' => 'pdms-saleem-quranfont' },
       'qpc-warsh' => { 'woff2' => 'quran_fonts/qpc/uthmanic-warsh-v21', 'ttf' => 'quran_fonts/qpc/uthmanic-warsh-v21' },

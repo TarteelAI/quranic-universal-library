@@ -311,6 +311,8 @@ Rails.application.routes.draw do
   resources :tafsirs, except: :destroy do
     get :range_preview, on: :collection
     post :quran_text_location, on: :collection
+    get :compare, on: :member, to: 'tafsir_comparisons#show'
+    get :compare_options, on: :member, to: 'tafsir_comparisons#options'
   end
   resources :topics, only: [:index, :show, :edit, :update]
   # ayah_theme is taken by /ayah/:key/theme

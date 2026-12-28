@@ -21,6 +21,9 @@ module V1
         )
 
         @pagination = finder.pagination
+        # Like surah_segments, answer 404 when the recitation has no audio for this
+        # chapter. This used to answer 200 with no segments and a total_count.
+        missing_ayah_audio if segments.load.empty? && !ayah_audio_files?
         segments
       end
 
@@ -85,6 +88,16 @@ module V1
       def missing_surah_audio
         raise ::Api::RecordNotFound.new(
           "No surah audio file found for recitation #{recitation_id} and chapter #{chapter_id}."
+        )
+      end
+
+      def ayah_audio_files?
+        ::AudioFile.where(recitation_id: recitation_id, chapter_id: chapter_id).exists?
+      end
+
+      def missing_ayah_audio
+        raise ::Api::RecordNotFound.new(
+          "No ayah audio files found for recitation #{recitation_id} and chapter #{chapter_id}."
         )
       end
     end

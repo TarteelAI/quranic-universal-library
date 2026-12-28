@@ -19,5 +19,7 @@ describe('account/SettingsPage on the server', () => {
     expect(body).toContain('value="Fake"')
     expect(body).toContain('value="reader@example.test"')
     expect(body).toContain('Verified')
+    expect(body).toContain('qul CLI on laptop')
+    expect(body).toContain('qul_4fK9aQ2x')
   })
 })

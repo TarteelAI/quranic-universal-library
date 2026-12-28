@@ -22,7 +22,7 @@ RSpec.describe 'The requests page (/requests)', type: :request do
     Nokogiri::HTML(response.body).at('head')
   end
 
-  describe 'with the requests page group on', page_groups: ['catalog', 'requests'] do
+  describe 'with the requests page group on', page_groups: ['requests'] do
     it 'lists the visible requests by votes, server-rendered, with a title, description and canonical link' do
       popular = create_request('Hausa translation', votes: 2, resource_type: 'translation', language: 'Hausa',
                                                     status: 'planned',)
@@ -142,7 +142,7 @@ RSpec.describe 'The requests page (/requests)', type: :request do
     end
   end
 
-  describe 'with the requests page group off', page_groups: ['catalog'] do
+  describe 'with the requests page group off', page_groups: [] do
     it 'is a 404' do
       get '/requests'
 

@@ -1,18 +1,17 @@
 # frozen_string_literal: true
 
 module Account
-  # What the profile page (/profile) shows the signed-in user about their own account: who they
-  # are, a count for each tab, and the rows of the open tab. It reads what the old profile page
-  # reads (ProfilePresenter) and one list more, the resource requests the user sent.
-  #
-  # `tool_for` and `cms_path_for` answer with links to old pages (ProfilesHelper), so this class
-  # needs no controller or view.
+  # The profile page's data: who the user is, a count for each tab, and the rows of the open tab.
+  # `tool_for` and `cms_path_for` come from ProfilesHelper, so this class needs no controller or view.
   class Profile
     TABS = ['downloads', 'contributions', 'resources', 'requests'].freeze
+    # Two-letter marks for the contribution types the tools write; others get their capitals.
+    CONTRIBUTION_ICONS = { 'Translation' => 'TR', 'Tafsir' => 'TF', 'Word' => 'WD', 'Verse' => 'VS',
+                           'FootNote' => 'FN', 'Transliteration' => 'TL', 'ArabicTransliteration' => 'AT', }.freeze
     CONTRIBUTIONS_PER_PAGE = 25
     DATE = '%-d %B %Y'
 
-    # The query parameter each tab filters on, as the old page named them.
+    # The query parameter each tab filters on.
     FILTER_PARAMS = { 'downloads' => 'download_type', 'contributions' => 'item_type',
                       'resources' => 'resource_type', }.freeze
 
@@ -104,7 +103,7 @@ module Account
 
     def to_h
       {
-        person:, counts:, tab:, filter:, page:, pages:, catalog: PageGroups.enabled?(:catalog),
+        person:, counts:, tab:, filter:, page:, pages:,
         downloads: (downloads if tab == 'downloads'),
         contributions: (contributions if tab == 'contributions'),
         accesses: (accesses if tab == 'resources'),
@@ -197,7 +196,7 @@ module Account
     end
 
     def resource_path(resource)
-      Rails.application.routes.url_helpers.detail_resources_path(resource.resource_type, resource.to_param)
+      Rails.application.routes.url_helpers.catalog_resource_path(resource.resource_type, resource.to_param)
     end
 
     def updated_since?(resource, download)
@@ -252,7 +251,7 @@ module Account
     end
 
     def contribution_icon(item_type)
-      ProfilePresenter::CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
+      CONTRIBUTION_ICONS[item_type] || item_type.gsub(/[a-z]/, '')[0, 2].presence ||
         item_type[0, 2].upcase
     end
 

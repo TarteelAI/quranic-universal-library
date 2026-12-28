@@ -104,9 +104,7 @@ export const homePageProps: SiteHomeShow = {
     { key: 'audio', label: 'Audio and recitation', blurb: 'Play reciters.', features: ['audio', 'nav'] },
   ],
   kits: [kitCard],
-  catalogPages: true,
   appsPage: true,
-  contentPages: true,
   startPages: true,
 }
 
@@ -141,5 +139,4 @@ export const appsPageProps: SiteAppsIndex = {
     { key: 'quran-script', label: 'Quran script' },
     { key: 'translation', label: 'Translation' },
   ],
-  catalogPages: true,
 }

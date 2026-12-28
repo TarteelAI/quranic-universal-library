@@ -116,8 +116,10 @@ function Initials({ user, className }: { user: AuthUser; className?: string }) {
   )
 }
 
-// Sign-in returns to the page it was opened from (Users::SessionsController stores the path).
+// Sign-in returns to the page it was opened from (Users::SessionsController stores the path),
+// except from the account pages: returning to sign-in or a reset form after signing in loops.
 function signInUrl(url: string) {
+  if (url.startsWith('/users/')) return newUserSession().url
   return newUserSession({ query: { user_return_to: url } }).url
 }
 

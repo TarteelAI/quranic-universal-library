@@ -37,7 +37,7 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
     response.parsed_body.deep_symbolize_keys
   end
 
-  describe 'with the catalog page group on', page_groups: ['catalog'] do
+  describe 'the new pages' do
     it 'gives each catalog result and type page card its preview kind, and no preview data' do
       get '/resources', params: { sort: 'name', page: 1 }
       results = inertia.props[:results]
@@ -266,14 +266,6 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
                                                                "#{key} #{count}"
                                                              end.join(', ')}")
       expect(counts.keys.grep(/preview\z/).map { |key| key.split.first }).to match_array(Previews::Card::KINDS.keys)
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: [] do
-    it 'has no card preview URL' do
-      get preview_path(named('mushaf-layout', 'KFGQPC V2 layout'))
-
-      expect(response).to have_http_status(:not_found)
     end
   end
 end

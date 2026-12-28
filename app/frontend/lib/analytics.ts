@@ -11,9 +11,10 @@ declare global {
 // The layout's gtag config sends none itself (send_page_view: false). Inertia swaps the head a
 // moment after the navigate event, so the title is read a little later.
 //
-// The CLI's consent page is sent without its query, which names the user's computer.
+// The CLI's consent page is sent without its query, which names the user's computer, and so are
+// the account pages, whose query strings can hold an email or a return path.
 export function pageLocation({ origin, pathname, href }: Pick<Location, 'origin' | 'pathname' | 'href'>) {
-  return pathname === '/cli/authorize' ? origin + pathname : href
+  return pathname === '/cli/authorize' || pathname.startsWith('/users/') ? origin + pathname : href
 }
 
 export function trackPageViews() {

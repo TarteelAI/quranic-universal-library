@@ -1,0 +1,71 @@
+<% c = @checklist %>
+<div id=title>
+  Approve <%= c.resource.name %> (<%= c.resource.id %>)
+</div>
+
+<div id="body">
+  <div class="p-4">
+    <table class="table table-sm mb-3">
+      <tbody>
+        <% c.counts.each do |label, count| %>
+          <tr><th><%= label %></th><td><%= count %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <%= form_with url: import_draft_cms_resource_content_path(c.resource, approved: true), method: :put, data: { turbo: false } do |form| %>
+      <%= form.hidden_field :checklist, value: 1 %>
+
+      <div class="mb-3">
+        <%= form.label :changelog_title, 'Changelog title', class: 'form-label' %>
+        <%= form.text_field :changelog_title, value: c.default_title, class: 'form-control', required: true %>
+      </div>
+
+      <div class="mb-3">
+        <%= form.label :changelog_text, 'Changelog text', class: 'form-label' %>
+        <%= form.text_area :changelog_text, value: c.default_text, rows: 3, class: 'form-control', required: true %>
+        <div class="text-sm text-gray-600 mt-1">
+          <code><%= Draft::ApprovalChecklist::AYAHS_TOKEN %></code> becomes the number of ayahs the approval changed,
+          and names them when there are <%= DraftContent::ApproveDraftContentJob::VERSE_KEYS_LIMIT %> or fewer.
+        </div>
+      </div>
+
+      <% if c.downloadable %>
+        <div class="mb-2">
+          <%= form.check_box :refresh_downloads, checked: true %>
+          <%= form.label :refresh_downloads, "Re-export the downloadable resource (#{c.downloadable.name})" %>
+        </div>
+        <div class="mb-2">
+          <%= form.check_box :notify_users, checked: true %>
+          <%= form.label :notify_users, "Email the #{pluralize(c.downloaders_count, 'user')} who downloaded it, with this changelog" %>
+        </div>
+      <% else %>
+        <p class="text-sm text-gray-600 mb-2">This <%= c.kind %> has no downloadable resource to re-export.</p>
+      <% end %>
+
+      <% if c.tarteel? %>
+        <div class="mb-2">
+          <%= form.check_box :tarteel_export, checked: true %>
+          <%= form.label :tarteel_export, 'Export the Tarteel JSON and upload it to the CDN' %>
+        </div>
+        <% if c.tarteel_formats.any? %>
+          <div class="mb-2 ms-4">
+            <%= form.label :tarteel_format, 'Tarteel JSON format', class: 'form-label' %>
+            <%= form.select :tarteel_format, c.tarteel_formats.map { |key, label| [label, key] },
+                            { selected: TarteelExport::DEFAULT_FORMAT }, class: 'form-select' %>
+          </div>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-gray-600 mb-2">This <%= c.kind %> has no Tarteel tag, so no Tarteel JSON is exported.</p>
+      <% end %>
+
+      <p class="text-sm text-gray-600 mt-3">
+        The drafts are approved in the background. You get an email when every step has run.
+      </p>
+
+      <div class="mb-4 mt-3">
+        <%= form.submit 'Approve and run', class: 'btn btn-danger', data: { disable_with: 'Please wait...' } %>
+      </div>
+    <% end %>
+  </div>
+</div>

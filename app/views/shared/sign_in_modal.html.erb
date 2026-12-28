@@ -1,0 +1,12 @@
+<div id="title" class="text-lg font-medium">
+  Sign in to continue
+</div>
+<div id="body">
+  <div class="p-4 space-y-4">
+    <p>You need to sign in or create an account before sending this request.</p>
+    <p class="flex gap-3">
+      <%= link_to 'Sign in', new_user_session_path(user_return_to: return_to), class: 'btn btn-dark' %>
+      <%= link_to 'Create account', new_user_registration_path, class: 'btn btn-light' %>
+    </p>
+  </div>
+</div>

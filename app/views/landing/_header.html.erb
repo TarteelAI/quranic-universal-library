@@ -18,11 +18,11 @@
       </div>
 
       <div class="flex gap-2 md:gap-4 items-center">
-        <%= link_to 'Resources', resources_path, class: 'nav-link--desktop', data: { header_nav_target: 'resources' } %>
-        <%= link_to 'Tools', tools_path, class: 'nav-link--desktop', data: { header_nav_target: 'tools' } %>
-        <%= link_to 'Docs', docs_index_path, class: 'nav-link--desktop' %>
+        <%= link_to 'Resources', catalog_resources_path, class: 'nav-link--desktop', data: { header_nav_target: 'resources' } %>
+        <%= link_to 'Tools', tools_page_path, class: 'nav-link--desktop', data: { header_nav_target: 'tools' } %>
+        <%= link_to 'Docs', docs_index_page_path, class: 'nav-link--desktop' %>
         <%= link_to 'Community', 'https://t.zip/discord?utm_source=github&utm_campaign=qul', target: '_blank', class: 'text-black hover:text-[#46ac7a] transition-colors hidden md:flex' %>
-        <%= link_to 'FAQ', faq_path, class: 'nav-link--desktop', data: { header_nav_target: 'faq' } %>
+        <%= link_to 'FAQ', faq_page_path, class: 'nav-link--desktop', data: { header_nav_target: 'faq' } %>
         <%= link_to 'https://github.com/TarteelAI/quranic-universal-library', class: 'text-black hover:text-[#46ac7a] transition-colors hidden md:flex items-center', target: '_blank' do %>
           <span class="me-2">Github</span>
           <svg
@@ -46,7 +46,7 @@
                 <div class="text-sm font-semibold text-black truncate"><%= current_user.name %></div>
                 <div class="text-xs text-gray-500 truncate"><%= current_user.email %></div>
               </div>
-              <%= link_to 'Profile', profile_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { action: 'click->user-menu#close' } %>
+              <%= link_to 'Profile', account_profile_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { action: 'click->user-menu#close' } %>
               <%= link_to 'Sign Out', destroy_user_session_path, class: 'block px-4 py-2 text-sm text-black hover:bg-gray-50', data: { turbo_method: :delete, turbo_frame: '_top', action: 'click->user-menu#close' } %>
             </div>
           </details>
@@ -81,12 +81,12 @@
           </div>
           <div class="p-4 overflow-y-auto" style="max-height: calc(100vh - 80px);">
             <div class="flex flex-col gap-3 font-bold mt-4">
-              <%= link_to 'Resources', resources_path, class: 'nav-link--drawer', data: { header_nav_target: 'resources' } %>
-              <%= link_to 'Tools', tools_path, class: 'nav-link--drawer', data: { header_nav_target: 'tools' } %>
-              <%= link_to 'Docs', docs_index_path, class: 'nav-link--drawer' %>
-              <%= link_to 'Credits', credits_path, class: 'nav-link--drawer' %>
+              <%= link_to 'Resources', catalog_resources_path, class: 'nav-link--drawer', data: { header_nav_target: 'resources' } %>
+              <%= link_to 'Tools', tools_page_path, class: 'nav-link--drawer', data: { header_nav_target: 'tools' } %>
+              <%= link_to 'Docs', docs_index_page_path, class: 'nav-link--drawer' %>
+              <%= link_to 'Credits', credits_page_path, class: 'nav-link--drawer' %>
               <%= link_to 'Community', 'https://t.zip/discord?utm_source=qul%20header&utm_campaign=qul', target: '_blank', class: 'text-black hover:text-[#46ac7a] transition-colors text-lg' %>
-              <%= link_to 'FAQ', faq_path, class: 'nav-link--drawer', data: { header_nav_target: 'faq' } %>
+              <%= link_to 'FAQ', faq_page_path, class: 'nav-link--drawer', data: { header_nav_target: 'faq' } %>
               <%= link_to 'https://github.com/TarteelAI/quranic-universal-library', class: 'text-black hover:text-[#46ac7a] transition-colors text-lg flex items-center', target: '_blank' do %>
                 <span class="me-2">Github</span>
                 <svg

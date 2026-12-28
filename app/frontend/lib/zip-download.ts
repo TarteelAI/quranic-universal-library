@@ -1,4 +1,4 @@
-import { catalogDownload, detailResources } from '@/routes'
+import { catalogDownload, catalogResource } from '@/routes'
 import type { CatalogBundleItem } from '@/types/serializers'
 
 import { shownFiles } from './bundle'
@@ -85,7 +85,7 @@ export function readme(
     const files = entries.filter((entry) => entry.item === item && !failed.some((f) => f.path === entry.path))
     if (!resource || files.length === 0) continue
     lines.push(`## ${resource.name}`, '')
-    lines.push(`- Page: ${origin}${detailResources({ type: resource.type, id: resource.toParam }).url}`)
+    lines.push(`- Page: ${origin}${catalogResource({ type: resource.type, slug: resource.toParam }).url}`)
     if (item.licence) lines.push(`- Licence: ${item.licence.name}${item.licence.url ? ` (${item.licence.url})` : ''}`)
     lines.push(...files.map((entry) => `- \`${entry.path}\` (${formatBytes(entry.byteSize)})`), '')
   }
@@ -100,6 +100,21 @@ export function readme(
 /** Whether this browser can write the zip to disk as it is built (Chromium). */
 export function canStream() {
   return typeof window !== 'undefined' && 'showSaveFilePicker' in window
+}
+
+// The save dialog of Chromium (the File System Access API), which the DOM types do not include.
+// remove() is newer than the dialog: Chromium 110.
+export type SavedFile = { createWritable: () => Promise<WritableStream<Uint8Array>>; remove?: () => Promise<void> }
+
+/**
+ * The file the visitor picks for the zip, or null where the zip cannot be streamed. Call it first
+ * on a click: the dialog needs the click. Rejects with an AbortError when the visitor cancels.
+ */
+export async function pickZipFile(name: string): Promise<SavedFile | null> {
+  if (!canStream()) return null
+  const picker = (window as unknown as { showSaveFilePicker: (options: object) => Promise<SavedFile> })
+    .showSaveFilePicker
+  return picker({ suggestedName: name, types: [{ description: 'Zip', accept: { 'application/zip': ['.zip'] } }] })
 }
 
 // Why a file's response is not the file: a status the download route or the storage it

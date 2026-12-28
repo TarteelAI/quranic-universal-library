@@ -114,9 +114,7 @@ module Catalog
     end
 
     def sign_in_return_path(resource, file)
-      return request.fullpath unless PageGroups.enabled?(:catalog)
-
-      detail_resources_path(type: resource.resource_type, id: resource.to_param, download: file.id)
+      catalog_resource_path(type: resource.resource_type, slug: resource.to_param, download: file.id)
     end
 
     def protect_against_forgery?

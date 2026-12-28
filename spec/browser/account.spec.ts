@@ -2,8 +2,6 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from './support/test'
 
-// Needs the `account` page group on the server (QUL_PAGE_GROUPS in playwright.config.ts).
-
 const READER = { email: 'reader@example.test', password: 'fake-account-password', name: 'Fake' }
 
 async function hydrated(page: Page) {

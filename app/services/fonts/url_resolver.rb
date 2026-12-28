@@ -28,8 +28,11 @@ module Fonts
     end
 
     # A riwayah font in woff2 and ttf, v3.0 first, then each older version given (P5.4).
+    # The v3.0 files sit in their own folder, `quran_fonts/qpc/v30/`; the older ones stay in
+    # `quran_fonts/qpc/`.
     def self.riwayah(name, *older)
-      paths = ['v30', *older].map { |version| "quran_fonts/qpc/uthmanic-#{name}-#{version}" }
+      paths = ["quran_fonts/qpc/v30/uthmanic-#{name}-v30"] +
+              older.map { |version| "quran_fonts/qpc/uthmanic-#{name}-#{version}" }
       { 'woff2' => paths, 'ttf' => paths }
     end
 

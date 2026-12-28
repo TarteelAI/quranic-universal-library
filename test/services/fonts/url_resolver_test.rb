@@ -99,8 +99,14 @@ class FontsUrlResolverTest < Minitest::Test
       font = resolver.named("qpc-#{riwayah}")
 
       assert_equal "qpc-#{riwayah}", font.family
-      assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/uthmanic-#{riwayah}-v30.woff2", font.sources.first.url
+      assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/v30/uthmanic-#{riwayah}-v30.woff2", font.sources.first.url
     end
+  end
+
+  def test_the_older_riwayah_files_stay_in_the_qpc_folder
+    urls = resolver.named('qpc-warsh').sources.map(&:url)
+
+    assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/uthmanic-warsh-v21.woff2", urls[2]
   end
 
   def test_a_riwayah_font_falls_back_to_the_older_file_after_every_v3_format

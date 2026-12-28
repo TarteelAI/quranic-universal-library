@@ -1,5 +1,5 @@
 // KFGQPC faces (P5.4). Each riwayah family lists the v3.0 release first
-// (the CDN path Naveed uploads to, then the development copy under
+// (the CDN path quran_fonts/qpc/v30/, then the development copy under
 // public/fonts/qpc made by rake qiraat:fonts:copy), then local() and the
 // file the CDN serves today, so a browser takes the newest source that
 // exists; an older face installed on the machine must not win over v3.0.
@@ -16,8 +16,8 @@
 @font-face {
   font-family: "qpc-douri";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-douri-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-douri-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-douri-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-douri-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicDouri-V20.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicDouri-V20.ttf") format('truetype'),
   local('KFGQPCDouriUthmanicScript-Regul'),
@@ -28,8 +28,8 @@
 @font-face {
   font-family: "qpc-qaloun";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-qaloun-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-qaloun-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-qaloun-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-qaloun-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicQaloun-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicQaloun-v-3.0.ttf") format('truetype'),
   local('KFGQPCQalounUthmanicScript-Regu'),
@@ -40,8 +40,8 @@
 @font-face {
   font-family: "qpc-shuba";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-shuba-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-shuba-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-shuba-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-shuba-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicShubah-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicShubah-v-3.0.ttf") format('truetype'),
   local('KFGQPCShubaUthmanicScript-Regul'),
@@ -52,8 +52,8 @@
 @font-face {
   font-family: "qpc-sousi";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-sousi-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-sousi-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-sousi-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-sousi-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicSousi-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicSousi-v-3.0.ttf") format('truetype'),
   local('KFGQPCSousiUthmanicScript-Regul'),
@@ -64,8 +64,8 @@
 @font-face {
   font-family: "qpc-warsh";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-warsh-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-warsh-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-warsh-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-warsh-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicWarsh-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicWarsh-v-3.0.ttf") format('truetype'),
   local('KFGQPCWarshUthmanicScript-Regul'),
@@ -77,8 +77,8 @@
   font-family: "qpc-bazzi";
   font-display: block;
   src: local('KFGQPCBazziUthmanicScript-Regul'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-bazzi-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-bazzi-v30.ttf?v=#{$asset-version}") format('truetype'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-bazzi-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-bazzi-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicBazzi-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicBazzi-v-3.0.ttf") format('truetype');
 }
@@ -87,8 +87,8 @@
 @font-face {
   font-family: "qpc-hafs-v3";
   font-display: block;
-  src: url("#{$font-cdn}/quran_fonts/qpc/uthmanic-hafs-v30.woff2?v=#{$asset-version}") format('woff2'),
-  url("#{$font-cdn}/quran_fonts/qpc/uthmanic-hafs-v30.ttf?v=#{$asset-version}") format('truetype'),
+  src: url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-hafs-v30.woff2?v=#{$asset-version}") format('woff2'),
+  url("#{$font-cdn}/quran_fonts/qpc/v30/uthmanic-hafs-v30.ttf?v=#{$asset-version}") format('truetype'),
   url("/fonts/qpc/UthmanicHafs-v-3.0.woff2") format('woff2'),
   url("/fonts/qpc/UthmanicHafs-v-3.0.ttf") format('truetype');
 }

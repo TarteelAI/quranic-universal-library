@@ -114,6 +114,34 @@ function problem(response: Response) {
   return null
 }
 
+// How often one file waits out the download limit (429) before it is left out.
+const MAX_WAITS = 3
+
+function wait(seconds: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort)
+      resolve()
+    }, seconds * 1000)
+    if (signal.aborted) abort()
+    else signal.addEventListener('abort', abort, { once: true })
+  })
+}
+
+// Fetches a file, waiting as long as the server asks when the visitor is over the download limit.
+async function fetchFile(url: string, signal: AbortSignal) {
+  for (let waits = 0; ; waits++) {
+    const response = await fetch(url, { signal })
+    if (response.status !== 429 || waits === MAX_WAITS) return response
+    await response.body?.cancel()
+    await wait(Number(response.headers.get('retry-after')) || 60, signal)
+  }
+}
+
 export interface ZipOptions {
   title: string
   /** The site's origin, for the README's links */
@@ -148,7 +176,7 @@ export async function zipStream({ title, origin, items, entries, signal, onProgr
     for (const entry of entries) {
       let response: Response | null = null
       try {
-        response = await fetch(entry.url, { signal })
+        response = await fetchFile(entry.url, signal)
       } catch (error) {
         if (signal.aborted) throw error
       }

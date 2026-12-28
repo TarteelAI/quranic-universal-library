@@ -87,6 +87,13 @@ class Draft::Translation < ApplicationRecord
       resource_content_id: resource_content.id
     ).first_or_initialize
 
+    # A draft that is exactly the live translation leaves the live row as it is
+    if translation.persisted? &&
+       Draft::TranslationApproval.unchanged?(self, translation.text, translation.foot_notes.pluck(:id, :text).to_h)
+      update_columns(imported: true)
+      return translation
+    end
+
     translation.text = draft_text.strip
     translation.language_name = language.name
     translation.language_id = language.id

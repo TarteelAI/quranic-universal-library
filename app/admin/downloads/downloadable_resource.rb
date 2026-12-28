@@ -9,6 +9,7 @@ ActiveAdmin.register DownloadableResource do
   filter :resource_content, as: :searchable_select,
          ajax: { resource: ResourceContent }
 
+  filter :licence, as: :select, collection: -> { ResourceLicence.filter_options }
   filter :files_count
   filter :published
   filter :updated_at

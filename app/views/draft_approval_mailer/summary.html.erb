@@ -1,0 +1,88 @@
+<%
+  stats = @report.stats
+  export = @report.export
+  change_log = @report.change_log
+  colors = { done: '#1f7a4d', failed: '#b42318', skipped: '#666666' }
+  cell = 'padding: 8px 0; border-bottom: 1px solid #eeeeee; vertical-align: top;'
+%>
+<p>
+  <strong>As-Salaam-Alaikum, <%= @user.name %></strong>
+</p>
+
+<p>
+  <% if stats %>
+    The drafts of <%= link_to @resource.name, cms_resource_content_url(@resource) %> were approved.
+    <%= @report.failed? ? 'A step failed, so the steps after it did not run. Nothing is retried.' : 'This is what ran.' %>
+  <% else %>
+    Approving the drafts of <%= link_to @resource.name, cms_resource_content_url(@resource) %> failed.
+    Nothing else ran and nothing is retried.
+  <% end %>
+</p>
+
+<% if stats %>
+  <table style="width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 18px;">
+    <tr>
+      <% [['ayahs updated', stats[:updated]], ['ayahs added', stats[:created]], ['unchanged', stats[:unchanged]]].each do |label, count| %>
+        <td style="border: 1px solid #e3e3e3; border-radius: 6px; padding: 10px 12px; width: 33%;">
+          <strong style="display: block; font-size: 22px; color: #111111;"><%= number_with_delimiter(count) %></strong>
+          <span style="font-size: 13px; color: #666666;"><%= label %></span>
+        </td>
+      <% end %>
+    </tr>
+  </table>
+<% end %>
+
+<% if change_log %>
+  <div style="margin: 0 0 18px; padding: 14px 16px; border: 1px dotted #2563eb; background-color: #eff6ff; border-radius: 8px;">
+    <strong style="color: #1e3a8a;"><%= change_log.title %></strong>
+    <p style="margin: 6px 0;"><%= change_log.excerpt %></p>
+    <%= link_to 'View changelog', changelog_entry_page_url(change_log.id), style: 'color: #2563eb; font-weight: 600;' %>
+  </div>
+<% end %>
+
+<h3 style="margin: 0 0 6px; font-size: 16px;">What ran</h3>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 18px;">
+  <% @report.steps.each do |step| %>
+    <tr>
+      <td style="<%= cell %> color: #666666; width: 38%; padding-right: 12px;"><%= step.label %></td>
+      <td style="<%= cell %> word-break: break-word;">
+        <strong style="color: <%= colors[step.status] %>;"><%= step.status.to_s.capitalize %></strong>
+        <%= " · #{step.detail}" if step.detail.present? %>
+      </td>
+    </tr>
+  <% end %>
+</table>
+
+<% if export %>
+  <h3 style="margin: 0 0 6px; font-size: 16px;">Tarteel export</h3>
+  <table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 18px;">
+    <tr>
+      <td style="<%= cell %> color: #666666; width: 38%; padding-right: 12px;">Exported version</td>
+      <td style="<%= cell %>">
+        <%= export.version %>
+        <% if export.previous_version %><span style="color: #666666;">(was <%= export.previous_version %>)</span><% end %>
+      </td>
+    </tr>
+    <% if export.format %>
+      <tr>
+        <td style="<%= cell %> color: #666666; padding-right: 12px;">Format</td>
+        <td style="<%= cell %>"><%= export.format %></td>
+      </tr>
+    <% end %>
+    <tr>
+      <td style="<%= cell %> color: #666666; padding-right: 12px;">CDN URL</td>
+      <td style="<%= cell %> word-break: break-all;">
+        <%= export.url ? link_to(export.url, export.url) : 'Not uploaded' %>
+      </td>
+    </tr>
+  </table>
+<% end %>
+
+<p>
+  <%= link_to "Open the #{@resource.tafsir? ? 'tafsir' : 'translation'} in the CMS", cms_resource_content_url(@resource), class: 'cta-button' %>
+</p>
+<% if @report.downloadable %>
+  <p style="font-size: 13px;">
+    <%= link_to 'Public resource page', catalog_resource_url(@report.downloadable.resource_type, @report.downloadable.to_param) %>
+  </p>
+<% end %>

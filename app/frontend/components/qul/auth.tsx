@@ -93,7 +93,7 @@ export function AuthHelp({ page }: { page: AuthPage }) {
       text: 'No confirmation email?',
       label: 'Send it again',
       href: newUserConfirmation().url,
-      inertia: false,
+      inertia: true,
     },
     page !== 'unlock' && {
       key: 'unlock',

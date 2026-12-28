@@ -93,4 +93,13 @@ class FontsUrlResolverTest < Minitest::Test
     assert_raises(ArgumentError) { resolver.named('v2', page: 0) }
     assert_raises(ArgumentError) { resolver.named('v2', page: '3') }
   end
+
+  def test_riwayah_mushafs_draw_in_the_v3_riwayah_fonts
+    ['warsh', 'qaloun', 'shuba', 'douri', 'sousi', 'bazzi'].each do |riwayah|
+      font = resolver.named("qpc-#{riwayah}")
+
+      assert_equal "qpc-#{riwayah}", font.family
+      assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/uthmanic-#{riwayah}-v30.woff2", font.sources.first.url
+    end
+  end
 end

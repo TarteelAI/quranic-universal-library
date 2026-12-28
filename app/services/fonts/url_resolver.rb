@@ -44,7 +44,25 @@ module Fonts
       'digitalkhatt-indopak' => { 'otf' => 'dk/DigitalKhattIndoPak' },
       'me_quran' => { 'ttf' => 'me_quran_volt_newmet' },
       'pdms-saleem' => { 'ttf' => 'pdms-saleem-quranfont' },
-      'qpc-warsh' => { 'woff2' => 'quran_fonts/qpc/uthmanic-warsh-v21', 'ttf' => 'quran_fonts/qpc/uthmanic-warsh-v21' },
+      # the KFGQPC riwayah fonts, v3.0 as the old stylesheet loads them (P5.4)
+      'qpc-warsh' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-warsh-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-warsh-v30',
+      },
+      'qpc-qaloun' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-qaloun-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-qaloun-v30',
+      },
+      'qpc-shuba' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-shuba-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-shuba-v30',
+      },
+      'qpc-douri' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-douri-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-douri-v30',
+      },
+      'qpc-sousi' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-sousi-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-sousi-v30',
+      },
+      'qpc-bazzi' => {
+        'woff2' => 'quran_fonts/qpc/uthmanic-bazzi-v30', 'ttf' => 'quran_fonts/qpc/uthmanic-bazzi-v30',
+      },
       'surah-name-v4' => {
         'woff2' => 'surah-names/v4/surah-name-v4', 'woff' => 'surah-names/v4/surah-name-v4',
         'ttf' => 'surah-names/v4/surah-name-v4'

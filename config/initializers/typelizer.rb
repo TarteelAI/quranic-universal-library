@@ -12,9 +12,10 @@ Typelizer.configure do |config|
   config.routes.include = [
     %r{\A/__dev/},
     %r{\A/users/sign_(in|out)\z},
-    # The Devise pages the sign-in page links to, and the sign-up form's post.
+    # The Devise pages the sign-in page links to, and the posts of the Devise forms.
     ->(route) { route[:verb] == 'get' && route[:path].match?(%r{\A/users/(sign_up|(password|confirmation|unlock)/new)\z}) },
-    ->(route) { route[:verb] == 'post' && route[:path] == '/users' },
+    ->(route) { route[:verb] == 'post' && route[:path].match?(%r{\A/users(/password|/confirmation|/unlock)?\z}) },
+    ->(route) { route[:verb] == 'patch' && route[:path] == '/users/password' },
     %r{\A/\z},
     %r{\A/spotlight\z},
     %r{\A/bundle\z},

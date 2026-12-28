@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require "fileutils"
-require "time"
-require "json"
-require "securerandom"
-require "digest"
-require "active_support/security_utils"
+require 'fileutils'
+require 'time'
+require 'json'
+require 'securerandom'
+require 'digest'
+require 'active_support/security_utils'
 
 # Site wide maintenance switch.
 #
@@ -25,33 +25,33 @@ require "active_support/security_utils"
 # static assets that page needs. Anyone holding the bypass token keeps full
 # access to the site.
 class MaintenanceMode
-  DEFAULT_FLAG_PATH = "#{Rails.root}/tmp/maintenance/qul"
+  DEFAULT_FLAG_PATH = "#{Rails.root.join('tmp', 'maintenance', 'qul', 'qul', 'maintenance', 'qul', 'qul')}"
 
-  BYPASS_PARAM  = "qul_access"
-  BYPASS_COOKIE = "qul_maintenance_access"
-  BYPASS_HEADER = "HTTP_X_QUL_MAINTENANCE"
+  BYPASS_PARAM  = 'qul_access'
+  BYPASS_COOKIE = 'qul_maintenance_access'
+  BYPASS_HEADER = 'HTTP_X_QUL_MAINTENANCE'
   BYPASS_TTL    = 12 * 60 * 60 # seconds
 
   # Paths that keep working while the site is down. /health is what the
   # maintenance page polls to notice we are back.
   OPEN_PREFIXES = [
-    "/health",
-    "/fonts/",
-    "/favicon",
-    "/maintenance.html",
-    "/apple-touch-icon",
-    "/site.webmanifest"
+    '/health',
+    '/fonts/',
+    '/favicon',
+    '/maintenance.html',
+    '/apple-touch-icon',
+    '/site.webmanifest',
   ].freeze
 
   class << self
     def flag_path
-      ENV["MAINTENANCE_FLAG_PATH"].presence || DEFAULT_FLAG_PATH
+      ENV['MAINTENANCE_FLAG_PATH'].presence || DEFAULT_FLAG_PATH
     end
 
     def on?
       File.exist?(flag_path)
     end
-    alias_method :enabled?, :on?
+    alias enabled? on?
 
     def off?
       !on?
@@ -65,10 +65,10 @@ class MaintenanceMode
       eta ||= Time.now.utc + (minutes * 60) if minutes
 
       payload = {
-        "started_at" => Time.now.utc.iso8601,
-        "eta" => normalize_time(eta),
-        "message" => message.presence,
-        "token" => token.presence || bypass_token
+        'started_at' => Time.now.utc.iso8601,
+        'eta' => normalize_time(eta),
+        'message' => message.presence,
+        'token' => token.presence || bypass_token,
       }.compact
 
       FileUtils.mkdir_p(File.dirname(flag_path))
@@ -78,15 +78,15 @@ class MaintenanceMode
       log_banner(payload)
       true
     end
-    alias_method :enable!, :on!
+    alias enable! on!
 
     def off!
       FileUtils.rm_f(flag_path)
       reset_cache!
-      Rails.logger&.info("[MaintenanceMode] OFF — site is live again") if defined?(Rails)
+      Rails.logger&.info('[MaintenanceMode] OFF — site is live again') if defined?(Rails)
       false
     end
-    alias_method :disable!, :off!
+    alias disable! off!
 
     # Contents of the flag file, re-read only when the file changes.
     def status
@@ -103,16 +103,16 @@ class MaintenanceMode
     end
 
     def message
-      status["message"].presence ||
+      status['message'].presence ||
         "We're upgrading QUL's infrastructure. Everything will be back shortly, insh'Allah."
     end
 
     def eta
-      status["eta"].presence
+      status['eta'].presence
     end
 
     def started_at
-      status["started_at"].presence
+      status['started_at'].presence
     end
 
     # Seconds to advertise in Retry-After. Falls back to 10 minutes.
@@ -126,10 +126,10 @@ class MaintenanceMode
     end
 
     def bypass_token
-      from_flag = status["token"].presence
+      from_flag = status['token'].presence
       return from_flag if from_flag
 
-      ENV["MAINTENANCE_BYPASS_TOKEN"].presence || derived_token
+      ENV['MAINTENANCE_BYPASS_TOKEN'].presence || derived_token
     end
 
     def bypass?(token)
@@ -138,7 +138,7 @@ class MaintenanceMode
       false
     end
 
-    def bypass_url(host = "https://qul.tarteel.ai")
+    def bypass_url(host = 'https://qul.tarteel.ai')
       "#{host}/?#{BYPASS_PARAM}=#{bypass_token}"
     end
 
@@ -175,10 +175,10 @@ class MaintenanceMode
 
       Rails.logger.info("[MaintenanceMode] ON — #{payload.to_json}")
       Rails.logger.info("[MaintenanceMode] bypass: #{bypass_url}")
-      puts "Maintenance mode is ON." if $stdout.tty?
+      puts 'Maintenance mode is ON.' if $stdout.tty?
       puts "Bypass link: #{bypass_url}" if $stdout.tty?
     end
   end
 end
 
-require_relative "maintenance_mode/middleware"
+require_relative 'maintenance_mode/middleware'

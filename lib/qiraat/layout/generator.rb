@@ -47,10 +47,15 @@ module Qiraat
         # bazzi: the Complex publishes no data CSV for the Bazzi edition
       }.freeze
 
-      # pdf.quran.ws mirrors the Complex PDFs under this pattern; verified for warsh,
-      # the others are checked page by page in P5.6
+      # The pdf.quran.ws name of each edition's printed mushaf, by quran-text key.
+      # It spells Duri as 'douri'. It has no Susi or Bazzi PDF, so those mushafs get no pdf_url.
+      PDF_NAMES = {
+        'hafs' => 'hafs', 'shubah' => 'shubah', 'warsh' => 'warsh', 'qalun' => 'qalun', 'duri' => 'douri',
+      }.freeze
+
       def self.pdf_url(key)
-        "https://pdf.quran.ws/pdfs/#{key}/quran-#{key}-mushaf.pdf"
+        name = PDF_NAMES[key] or return nil
+        "https://pdf.quran.ws/pdfs/#{name}/quran-#{name}-mushaf.pdf"
       end
 
       attr_reader :key, :report, :mushaf, :rows, :alignments

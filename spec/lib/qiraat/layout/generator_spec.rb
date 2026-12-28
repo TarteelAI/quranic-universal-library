@@ -31,6 +31,15 @@ RSpec.describe Qiraat::Layout::Generator do
     )
   end
 
+  describe '.pdf_url' do
+    it 'uses the pdf.quran.ws file name, douri for Duri, and gives none for Susi and Bazzi' do
+      expect(described_class.pdf_url('qalun')).to eq('https://pdf.quran.ws/pdfs/qalun/quran-qalun-mushaf.pdf')
+      expect(described_class.pdf_url('duri')).to eq('https://pdf.quran.ws/pdfs/douri/quran-douri-mushaf.pdf')
+      expect(described_class.pdf_url('susi')).to be_nil
+      expect(described_class.pdf_url('bazzi')).to be_nil
+    end
+  end
+
   describe 'warsh' do
     let!(:report) { generate('warsh').call }
     let(:mushaf) { Mushaf.find_by!(script: Script.find_by!(slug: 'qpc-warsh'), layout_source: 'generated') }

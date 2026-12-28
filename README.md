@@ -73,8 +73,9 @@ cp .env.sample .env            # then fill in the database variables
 bin/dev                        # Rails on :3000, esbuild, Tailwind and the Vite dev server on :3036
 ```
 
-Open `http://localhost:3000` (not `127.0.0.1`). `QUL_PAGE_GROUPS=home,catalog,apps` in `.env`
-serves the new pages; unset, every URL uses the old views. Without the Vite dev server the new
+Open `http://localhost:3000` (not `127.0.0.1`). Home, the catalog and the docs are
+always the new pages; `QUL_PAGE_GROUPS=apps,start,requests,account` in `.env` turns on the rest
+(see `.env.sample`). Without the Vite dev server the new
 pages render in the browser only.
 
 ## Contributing

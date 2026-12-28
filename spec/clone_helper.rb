@@ -39,8 +39,9 @@ RSpec.configure do |config|
   # Every request spec comes from one address, so an example starts with no request counted by `rate_limit`.
   config.before(type: :request) { RateLimits::STORE.clear }
 
-  # The page group setting (PageGroups) for one example group: `page_groups: %w[catalog]` serves
-  # the catalog with the new pages, `page_groups: []` serves every group with the old views.
+  # The page group setting (PageGroups) for one example group: `page_groups: %w[account]` serves
+  # the profile with the new pages, `page_groups: []` turns every switchable group off (home, the
+  # catalog and the content pages are always new pages).
   config.around(:example, :page_groups) do |example|
     original = ENV.fetch('QUL_PAGE_GROUPS', nil)
     ENV['QUL_PAGE_GROUPS'] = Array(example.metadata[:page_groups]).join(',')

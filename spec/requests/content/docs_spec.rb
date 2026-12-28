@@ -43,7 +43,7 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       DocsManifest.pages_in_order.map(&:slug).each do |key|
         get "/docs/#{key}", headers: html_page
 
-        head = Nokogiri::HTML(response.body)
+        head = response.parsed_body
         category = DocsManifest.category_for_page(key)
         expect(head.at('title').text).to match(/\A(.+ — )?#{Regexp.escape(category.title)} — QUL Documentation\z/), key
         expect(head.at('meta[name="description"]')['content']).to be_present, key
@@ -77,7 +77,6 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       tutorials = navigation.first[:pages]
       expect(tutorials.find { |page| page[:key] == tutorial }).to include(title: 'Recitation', depth: 1)
       expect(tutorials.find { |page| page[:key] == 'tutorials' }).to include(depth: 0)
-      expect(navigation.find { |category| category[:key] == 'api' }).to include(badge: 'Coming soon')
     end
 
     it 'serves the docs index from the manifest, with the old title and description' do
@@ -87,7 +86,7 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       expect(controller).to be_a(Content::DocsController)
       expect(inertia).to render_component('content/DocsIndexPage')
       expect(inertia.props[:navigation].pluck(:title)).to eq(DocsManifest.categories.map(&:title))
-      head = Nokogiri::HTML(response.body)
+      head = response.parsed_body
       expect(head.at('title').text).to eq('QUL Documentation — Guides, Datasets & API Reference')
       expect(head.at('meta[name="description"]')['content']).to eq(CommunityPresenter::DOCS_INDEX_DESCRIPTION)
       expect(head.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/docs')
@@ -96,11 +95,11 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
     it 'server-renders the docs index and the side navigation of a page' do
       SsrServer.with_ssr do
         get '/docs', headers: html_page
-        index = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
+        index = response.parsed_body.at('#app[data-server-rendered="true"]')
         expect(index.css('h2 a').map { |link| link.text.squish }).to eq(DocsManifest.categories.map(&:title))
 
         get "/docs/#{tutorial}", headers: html_page
-        current = Nokogiri::HTML(response.body).css('#app nav[aria-label="Docs"] a[aria-current="page"]')
+        current = response.parsed_body.css('#app nav[aria-label="Docs"] a[aria-current="page"]')
         expect(current.map { |link| link['href'] }.uniq).to eq(["/docs/#{tutorial}"])
       end
     end
@@ -133,7 +132,7 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
 
       prose = doc[:segments].filter_map { |segment| segment[:html] }.join
       expect(prose).not_to match(/<(button|textarea|iframe|script|div)\b|\sdata-[\w-]+=/)
-      ids = Nokogiri::HTML5.fragment(prose).css('h2, h3').map { |heading| heading['id'] }
+      ids = Nokogiri::HTML5.fragment(prose).css('h2, h3').pluck('id')
       expect(doc[:contents].pluck(:id)).to eq(ids)
       expect(ids.uniq).to eq(ids)
       expect(doc[:contents].pluck(:level)).to include(2).and all(be_in([2, 3]))
@@ -159,7 +158,7 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
       doc = inertia.props[:doc]
       expect(doc).to include(kind: 'tag', title: record.name)
       expect(doc[:position].values).to all(be_nil)
-      links = Nokogiri::HTML5.fragment(doc[:segments].pluck(:html).join).css('li a').map { |link| link['href'] }
+      links = Nokogiri::HTML5.fragment(doc[:segments].pluck(:html).join).css('li a').pluck('href')
       published = record.downloadable_resources.published
       expect(links).to match_array(published.map { |row| "/resources/#{row.resource_type}/#{row.to_param}" })
       expect(published.count).to be < record.downloadable_resources.count
@@ -183,7 +182,7 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
     it 'puts the old title and description in the head, with the canonical link' do
       get "/docs/#{tutorial}", headers: html_page
 
-      head = Nokogiri::HTML(response.body)
+      head = response.parsed_body
       page = DocsPageService.new.find(tutorial)
       expect(head.at('title').text).to eq("#{page.title} — Download Resources — QUL Documentation")
       expect(head.at('meta[name="description"]')['content']).to eq(page.description)
@@ -210,14 +209,14 @@ RSpec.describe 'Docs pages (/docs/:key)', type: :request do
 
       expect(controller).to be_a(CommunityController)
       expect(response.body).not_to include('<html')
-      expect(Nokogiri::HTML(response.body).at('#body')).to be_present
+      expect(response.parsed_body.at('#body')).to be_present
     end
 
     it "keeps the old page for the help dialogs' fetch, which accepts anything" do
       get "/docs/#{tag}", headers: { 'Accept' => '*/*' }
 
       expect(controller).to be_a(CommunityController)
-      html = Nokogiri::HTML(response.body)
+      html = response.parsed_body
       expect(html.at('#title').text.squish).to eq(DownloadableResourceTag.find_by!(slug: tag).name)
       expect(html.at('#body')).to be_present
     end

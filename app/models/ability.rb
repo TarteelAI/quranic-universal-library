@@ -6,8 +6,11 @@ class Ability
   def initialize(user) # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- one list of rules, in order
     return if user.nil?
 
+    # Read-only access to /cms for every signed-in account is intended.
+    # Restricted resources are disabled below with `cannot`.
     can :read, :all
     can :read, ActiveAdmin::Page, name: 'Dashboard'
+
     cannot :read, User
     cannot :impersonate, User
     cannot :read, DownloadableResource
@@ -43,6 +46,8 @@ class Ability
       can :manage, Draft::Translation
       can :manage, Draft::Tafsir
       can :manage, Draft::FootNote
+      # Comments on a CMS page: admins read and add them, only a super admin deletes one
+      can :create, ActiveAdmin::Comment
       can :manage, Faq
       can :manage, App
       can :manage, ResourceRequest

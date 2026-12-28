@@ -76,7 +76,7 @@ describe('site/SearchPage', () => {
     const list = screen.getByRole('region', { name: 'Results' })
     expect(within(list).getByText('21 ayahs · page 1 of 2')).toBeTruthy()
     expect(list.querySelector('mark')?.textContent).toBe('ٱللَّهِ')
-    expect(within(list).getByRole('link', { name: '1:1' }).getAttribute('href')).toBe('/ayah/1%3A1')
+    expect(within(list).getByRole('link', { name: '1:1' }).getAttribute('href')).toBe('/ayah/1:1')
     expect(within(list).getByText('QPC Hafs')).toBeTruthy()
     expect(within(list).getByRole('link', { name: /Next/ }).getAttribute('href')).toContain('page=2')
   })

@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/overlays'
-import { ayah, search } from '@/routes'
+import { search } from '@/routes'
 import type { SiteSearchIndex } from '@/types/serializers'
 
 type Options = { q: string; exact: boolean; across: boolean; script: string }
@@ -210,9 +210,9 @@ function Results({
         {ayahs.map((result) => (
           <li key={result.key} className="rounded-xl border bg-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <a href={ayah.show({ key: result.key }).url} className="text-sm font-semibold hover:underline">
+              <Link href={`/ayah/${result.key}`} className="text-sm font-semibold hover:underline">
                 {result.key}
-              </a>
+              </Link>
               {result.matchedIn.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-muted-foreground">Matched in</span>

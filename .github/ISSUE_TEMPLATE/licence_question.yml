@@ -1,0 +1,30 @@
+name: "Licence question"
+description: "Ask what licence a resource has, or whether you can use it."
+labels: ["licence"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every resource on QUL has a **Licence** tab with its source, licence, terms and how to credit it. Open the resource and check that tab first: it usually answers the question.
+
+        We'll reply with a link to the resource's Licence tab and close this issue. If the tab doesn't answer your question, comment and we'll reopen it.
+
+  - type: input
+    id: resource_name
+    attributes:
+      label: "Resource name"
+    validations:
+      required: true
+
+  - type: input
+    id: resource_link
+    attributes:
+      label: "Resource link"
+      description: "The resource's page on QUL, e.g. https://qul.tarteel.ai/resources/translation/131"
+
+  - type: textarea
+    id: question
+    attributes:
+      label: "Your licence question"
+    validations:
+      required: true

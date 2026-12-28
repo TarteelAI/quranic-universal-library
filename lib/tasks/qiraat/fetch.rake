@@ -54,8 +54,6 @@ namespace :qiraat do
     qiraat_sources['sources'].each do |key, src|
       next unless only_key ? key == only_key : (on_demand || !src['on_demand'])
 
-      next unless src['files'] # quran-svg is a sparse clone (rake qiraat:svg:fetch), not a file list
-
       src['files'].each do |file|
         next if only_path && file['path'] != only_path
 
@@ -95,7 +93,7 @@ namespace :qiraat do
     qiraat_each_file(args[:only]) do |key, _src, file, local, url|
       qiraat_download(url, local) unless File.exist?(local)
       sha = qiraat_sha256(local)
-      entry = (data['sources'][key]['files'] || []).find { |f| f['path'] == file['path'] }
+      entry = data['sources'][key]['files'].find { |f| f['path'] == file['path'] }
       entry['sha256'] = sha
       entry['size_bytes'] = File.size(local)
       puts "#{key}/#{file['path']} #{sha[0, 12]} #{File.size(local)}"

@@ -164,6 +164,27 @@ sources:
     repo: https://github.com/quran-ws/quran-svg
     ref: b4155f07e4aea087d2c458069acff9f7c7e749f6
     ref_date: '2026-09-15'
+    release: v1.1.2
     licence: CC-BY-4.0 (polygon layer, per-page JSON); page artwork KFGQPC
-    fetch: sparse clone by rake qiraat:svg:fetch (mushafs/<hafs|warsh|qalon|douri|shubah>/kfqc/json), not by rake qiraat:fetch
-    cdn: https://cdn.quran.ws/svg/pages/v1.1.1/<edition>-kfqc/NNN.json (the same files, version folder v1.1.1)
+    note: the v1.1.2 release zips of the per-page polygon JSON, byte for byte the files of mushafs/<edition>/kfqc/json at ref; rake qiraat:svg:fetch unpacks them
+    files:
+    - path: hafs-kfqc-json.zip
+      url: https://github.com/quran-ws/quran-svg/releases/download/v1.1.2/hafs-kfqc-json.zip
+      sha256: 27dd192cec6b5f919ffd6e7df5216464aa57a671e326fc1a37a9d82dee3f6c13
+      size_bytes: 492327
+    - path: shubah-kfqc-json.zip
+      url: https://github.com/quran-ws/quran-svg/releases/download/v1.1.2/shubah-kfqc-json.zip
+      sha256: 5e9d8f1a4e261261ca7c192511dcd3f99df2352d30aaa0818935faf6e8c68651
+      size_bytes: 492252
+    - path: warsh-kfqc-json.zip
+      url: https://github.com/quran-ws/quran-svg/releases/download/v1.1.2/warsh-kfqc-json.zip
+      sha256: 7afc9145135a2571d225bc4c70c949f8e6266a48405ba6cafbc083ffcb300ff4
+      size_bytes: 489024
+    - path: qalon-kfqc-json.zip
+      url: https://github.com/quran-ws/quran-svg/releases/download/v1.1.2/qalon-kfqc-json.zip
+      sha256: c175a217a96c0a0ee3a2a722fd43ecef7a50e89b4b5b452f3cb234240c838796
+      size_bytes: 489272
+    - path: douri-kfqc-json.zip
+      url: https://github.com/quran-ws/quran-svg/releases/download/v1.1.2/douri-kfqc-json.zip
+      sha256: 76ad9de9636dfe6225a4d05240e1a4235e2f41cfbedce1ffee427ffd69e19008
+      size_bytes: 484501

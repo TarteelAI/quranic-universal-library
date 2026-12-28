@@ -311,6 +311,29 @@
         22
       ],
       "note": "activity is checked with valid_activity? before render"
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "5a1d8210d8018544cd640dcc9c3da5c64364bed7ba4049e2544dbf5d7d40908e",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "lib/qiraat/backfill/mushaf_scripts.rb",
+      "line": 107,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Word.connection.select_one(\"SELECT #{scripts.map do\n \"count(*) FILTER (WHERE mw.text IS DISTINCT FROM w.#{Word.connection.quote_column_name(s.column_name)}) AS c#{s.id}\"\n end.join(\", \")}\\nFROM mushaf_words mw JOIN words w ON w.id = mw.word_id\\nWHERE mw.mushaf_id = #{mushaf.id.to_i} AND mw.char_type_name = 'word'\\n\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Qiraat::Backfill::MushafScripts",
+        "method": "mismatch_counts"
+      },
+      "user_input": "Word.connection.quote_column_name(s.column_name)",
+      "confidence": "High",
+      "cwe_id": [
+        89
+      ],
+      "note": "False positive: the only interpolations are script column names passed through quote_column_name, integer script ids, and mushaf.id.to_i. No request input reaches this query (a rake-run backfill)."
     }
   ],
   "brakeman_version": "8.1.0"

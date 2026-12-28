@@ -102,4 +102,13 @@ class FontsUrlResolverTest < Minitest::Test
       assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/uthmanic-#{riwayah}-v30.woff2", font.sources.first.url
     end
   end
+
+  def test_a_riwayah_font_falls_back_to_the_older_file_after_every_v3_format
+    warsh = resolver.named('qpc-warsh').sources.map { |source| File.basename(source.url) }
+    bazzi = resolver.named('qpc-bazzi').sources.map { |source| File.basename(source.url) }
+
+    assert_equal ['uthmanic-warsh-v30.woff2', 'uthmanic-warsh-v30.ttf',
+                  'uthmanic-warsh-v21.woff2', 'uthmanic-warsh-v21.ttf',], warsh
+    assert_equal ['uthmanic-bazzi-v30.woff2', 'uthmanic-bazzi-v30.ttf'], bazzi
+  end
 end

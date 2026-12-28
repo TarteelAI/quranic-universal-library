@@ -1,0 +1,68 @@
+<%
+  compare_params = { resource_id: @resource.id, compare_id: @compare_resource.id }
+  # Move by tafsir, not by ayah: the ayah right before or after this tafsir's range
+  previous_ayah = Verse.find_by(id: @tafisr.start_verse_id - 1)
+  next_ayah = Verse.find_by(id: @tafisr.end_verse_id + 1)
+
+  actions = []
+  actions << link_to('Suggest a fix', edit_tafsir_path(@tafisr.id, resource_id: @resource.id), class: 'btn btn-success')
+  actions << link_to('Change tafsir', '#', class: 'btn btn-success', data: { controller: 'ajax-modal', url: compare_options_tafsir_path(@tafisr.id, compare_params) })
+  actions << link_to('Stop comparing', tafsir_path(@tafisr.id, resource_id: @resource.id), class: 'btn btn-outline')
+
+  if previous_ayah
+    actions << link_to('Previous tafsir', compare_tafsir_path(@tafisr.id, compare_params.merge(verse_key: previous_ayah.verse_key)), class: 'btn btn-dark', title: "Tafsir of ayah #{previous_ayah.verse_key}")
+  end
+
+  if next_ayah
+    actions << link_to('Next tafsir', compare_tafsir_path(@tafisr.id, compare_params.merge(verse_key: next_ayah.verse_key)), class: 'btn btn-dark', title: "Tafsir of ayah #{next_ayah.verse_key}")
+  end
+%>
+
+<%= render 'tools/header',
+           name: "Ayah tafsir",
+           title: "Compare tafsirs <div style='font-size: 0.5em'>#{@tafisr.ayah_range_label}</div>",
+           key: 'ayah_tafsir',
+           actions: actions,
+           wide_container: true,
+           breadcrumb_parents: [{ label: 'Filter', path: tafsirs_path(resource_id: @resource.id) }]
+%>
+
+<div class="page-wrapper container px-4">
+  <%= render SplitScreenComponent.new do |component| %>
+    <%= component.with_left do %>
+      <div class="p-3">
+        <h2 class="text-lg">
+          <%= @resource.name %>
+          <span class="text-sm text-gray-500">(<%= @tafisr.ayah_group_info %>)</span>
+        </h2>
+
+        <div class="tafsir <%= @tafisr.language_name %>">
+          <%= safe_html @tafisr.text %>
+        </div>
+      </div>
+    <% end %>
+
+    <%= component.with_right do %>
+      <div class="p-3">
+        <% if @compare_tafsirs.empty? %>
+          <h2 class="text-lg"><%= @compare_resource.name %></h2>
+
+          <p class="text-gray-600">
+            <%= @compare_resource.name %> has no tafsir for these ayahs.
+          </p>
+        <% end %>
+
+        <% @compare_tafsirs.each do |tafsir| %>
+          <h2 class="text-lg">
+            <%= link_to @compare_resource.name, tafsir_path(tafsir.id, resource_id: @compare_resource.id) %>
+            <span class="text-sm text-gray-500">(<%= tafsir.ayah_group_info %>)</span>
+          </h2>
+
+          <div class="tafsir mb-6 <%= tafsir.language_name %>">
+            <%= safe_html tafsir.text %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

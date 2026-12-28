@@ -184,7 +184,7 @@ module ApplicationHelper
     if current_user && current_user.super_admin?
       "#{user.name}(#{user.email})"
     else
-      [user.first_name, user.last_name].compact_blank.join(' ')
+      user.full_name
     end
   end
 

@@ -1,9 +1,4 @@
 class WordTranslationsController < CommunityController
-  # Zhuyin, Pinyin and Simplified Chinese have no ayah translation of their
-  # own: they show the references flagged for Chinese. With no reference the
-  # verse lookup below finds nothing and the page does not open.
-  REFERENCE_LANGUAGE_IDS = { 195 => 185, 196 => 185, 197 => 185 }.freeze
-
   before_action :normalize_page_param, only: %i[index]
   before_action :authenticate_user!, only: [:new, :create]
   # Groups are saved straight to the live translation, not as a draft
@@ -17,23 +12,12 @@ class WordTranslationsController < CommunityController
   end
 
   def show
-    @verse = Verse
-               .includes(:translations, :words)
-               .where(translations: { resource_content_id: eager_load_translations })
-               .find(params[:id])
+    @verse = Verse.find(params[:id])
     @riwayah = @presenter.riwayah
   end
 
   def new
-    verses = Verse
-               .includes(:chapter, :translations)
-               .where(translations: { resource_content_id: eager_load_translations })
-
-    @verse = if params[:ayah].include?(':')
-               verses.find_by(verse_key: params[:ayah])
-             else
-               verses.find_by(id: params[:ayah])
-             end
+    @verse = @presenter.find_verse(params[:ayah])
 
     if @verse.blank?
       return redirect_back fallback_location: word_translations_path(@presenter.link_params), alert: 'Verse not found'
@@ -104,18 +88,6 @@ class WordTranslationsController < CommunityController
       :group_text,
       :group_word_id
     ]
-  end
-
-  # The verse translations shown beside the words: the resources flagged as
-  # word-by-word references for the language (meta_data wbw-reference, seeded
-  # by rake qiraat:seed:wbw_reference_translations from the former per-language
-  # id lists), else the two highest-priority translations of the language.
-  def eager_load_translations
-    reference_language_id = REFERENCE_LANGUAGE_IDS.fetch(language.id, language.id)
-    flagged = ResourceContent.wbw_reference.where(language_id: reference_language_id).order(:id).pluck(:id)
-    return flagged if flagged.any?
-
-    ResourceContent.translations.one_verse.where(language_id: language.id).order('priority desc').pluck(:id).first(2)
   end
 
   def resource

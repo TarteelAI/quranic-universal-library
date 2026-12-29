@@ -44,6 +44,20 @@ RSpec.describe 'Word-by-word tool reference translations', type: :request do
     end
   end
 
+  it 'opens the ayah page of Pinyin with the Chinese references' do
+    resource = create_resource(196, ResourceContent::CardinalityType::OneWord, 'Word')
+    get "/word_translations/#{verse.id}?resource_id=#{resource.id}"
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('Chinese reference')
+  end
+
+  it 'opens the ayah page of a language without references' do
+    Language.create!(id: 9001, name: 'spec language 9001', iso_code: 'spec-9001') unless Language.exists?(9001)
+    resource = create_resource(9001, ResourceContent::CardinalityType::OneWord, 'Word')
+    get "/word_translations/#{verse.id}?resource_id=#{resource.id}"
+    expect(response).to have_http_status(:ok)
+  end
+
   it 'keeps the Chinese references out of other languages' do
     open_tool(38)
     expect(response).to have_http_status(:ok)

@@ -87,6 +87,26 @@ class Word < QulQuranRecord
     21 => 'text_qpc_hafs_tajweed'
   }
 
+  # The layouts whose mushaf_words.text is copied from each script column. Saving a word updates
+  # them. A layout missing here keeps its old text.
+  SCRIPT_MUSHAFS = {
+    'text_qpc_nastaleeq_hafs' => [14, 15], # QPC text with their nastaleeq font
+    'text_qpc_nastaleeq' => [23], # QPC text with Quranwbw font
+    'text_indopak_nastaleeq' => [6, 7, 8, 17, 18, 29],
+    'text_qpc_hafs' => [5, 13, 27],
+    'text_uthmani' => [4], # me_quran
+    'text_indopak' => [3], # pdms font
+    'code_v1' => [2],
+    'code_v2' => [1, 19],
+    'text_uthmani_tajweed' => [16],
+    'text_qpc_hafs_tajweed' => [21],
+    'text_digital_khatt' => [20],
+    'text_digital_khatt_v1' => [22],
+    'text_digital_khatt_indopak' => [24],
+    'text_indonesian_sign_language' => [31],
+    'text_indopak_misbah' => [32]
+  }.freeze
+
   has_paper_trail on: %i[update destroy], ignore: %i[created_at updated_at]
 
   belongs_to :verse
@@ -191,6 +211,10 @@ class Word < QulQuranRecord
     drafts.each { |draft| draft.save(validate: false) } if errors.empty?
 
     errors
+  end
+
+  def self.mushaf_ids_for_column(column)
+    SCRIPT_MUSHAFS.fetch(column, [])
   end
 
   def self.without_root
@@ -350,79 +374,11 @@ class Word < QulQuranRecord
   protected
 
   def update_mushaf_word_text
-    if saved_change_to_attribute?('text_qpc_nastaleeq_hafs') # QPC text with their nastaleeq font
-      update_text_for_mushaf([14, 15], text_qpc_nastaleeq_hafs)
-      update_ayah_script('text_qpc_nastaleeq_hafs')
-    end
+    SCRIPT_MUSHAFS.each_key do |column|
+      next unless saved_change_to_attribute?(column)
 
-    if saved_change_to_attribute?('text_qpc_nastaleeq') # QPC text with Quranwbw font
-      update_text_for_mushaf([23], text_qpc_nastaleeq)
-      update_ayah_script('text_qpc_nastaleeq')
-    end
-
-    if saved_change_to_attribute?('text_indopak_nastaleeq')
-      update_text_for_mushaf([6, 7, 8, 17], text_indopak_nastaleeq)
-      update_ayah_script('text_indopak_nastaleeq')
-    end
-
-    if saved_change_to_attribute?('text_qpc_hafs')
-      update_text_for_mushaf([5, 27, 13], text_qpc_hafs)
-      update_ayah_script('text_qpc_hafs')
-    end
-
-    if saved_change_to_attribute?('text_uthmani') # me_quran
-      update_text_for_mushaf(4, text_uthmani)
-      update_ayah_script('text_uthmani')
-    end
-
-    if saved_change_to_attribute?('text_indopak') # pdms font
-      update_text_for_mushaf(3, text_indopak)
-      update_ayah_script('text_indopak')
-    end
-
-    if saved_change_to_attribute?('code_v1')
-      update_text_for_mushaf(2, code_v1)
-      update_ayah_script('code_v1')
-    end
-
-    if saved_change_to_attribute?('code_v2')
-      update_text_for_mushaf([1, 19], code_v2)
-      update_ayah_script('code_v2')
-    end
-
-    if saved_change_to_attribute?('text_uthmani_tajweed')
-      update_text_for_mushaf(16, text_uthmani_tajweed)
-      update_ayah_script('text_uthmani_tajweed')
-    end
-
-    if saved_change_to_attribute?('text_qpc_hafs_tajweed')
-      update_text_for_mushaf(21, text_qpc_hafs_tajweed)
-      update_ayah_script('text_qpc_hafs_tajweed')
-    end
-
-    if saved_change_to_attribute?('text_digital_khatt')
-      update_text_for_mushaf(20, text_digital_khatt)
-      update_ayah_script('text_digital_khatt')
-    end
-
-    if saved_change_to_attribute?('text_digital_khatt_v1')
-      update_text_for_mushaf(22, text_digital_khatt_v1)
-      update_ayah_script('text_digital_khatt_v1')
-    end
-
-    if saved_change_to_attribute?('text_digital_khatt_indopak')
-      update_text_for_mushaf(24, text_digital_khatt_indopak)
-      update_ayah_script('text_digital_khatt_indopak')
-    end
-
-    if saved_change_to_attribute?('text_indonesian_sign_language')
-      update_text_for_mushaf(31, text_indonesian_sign_language)
-      update_ayah_script('text_indonesian_sign_language')
-    end
-
-    if saved_change_to_attribute?('text_indopak_misbah')
-      update_text_for_mushaf(32, text_indopak_misbah)
-      update_ayah_script('text_indopak_misbah')
+      update_text_for_mushaf(self.class.mushaf_ids_for_column(column), public_send(column))
+      update_ayah_script(column)
     end
   end
 

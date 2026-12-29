@@ -1,4 +1,9 @@
 class WordTranslationsController < CommunityController
+  # Zhuyin, Pinyin and Simplified Chinese have no ayah translation of their
+  # own: they show the references flagged for Chinese. With no reference the
+  # verse lookup below finds nothing and the page does not open.
+  REFERENCE_LANGUAGE_IDS = { 195 => 185, 196 => 185, 197 => 185 }.freeze
+
   before_action :normalize_page_param, only: %i[index]
   before_action :authenticate_user!, only: [:new, :create]
   # Groups are saved straight to the live translation, not as a draft
@@ -106,7 +111,8 @@ class WordTranslationsController < CommunityController
   # by rake qiraat:seed:wbw_reference_translations from the former per-language
   # id lists), else the two highest-priority translations of the language.
   def eager_load_translations
-    flagged = ResourceContent.wbw_reference.where(language_id: language.id).order(:id).pluck(:id)
+    reference_language_id = REFERENCE_LANGUAGE_IDS.fetch(language.id, language.id)
+    flagged = ResourceContent.wbw_reference.where(language_id: reference_language_id).order(:id).pluck(:id)
     return flagged if flagged.any?
 
     ResourceContent.translations.one_verse.where(language_id: language.id).order('priority desc').pluck(:id).first(2)

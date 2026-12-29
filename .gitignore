@@ -23,6 +23,10 @@ data/audio/*/qa/cache/
 !/tmp/.keep
 fonts/*
 public/downloads/*
+# KFGQPC faces copied for development (rake qiraat:fonts:copy); the CDN serves them
+public/fonts/qpc/*
+# printed-edition page images rendered by rake qiraat:pdf:pages (KFGQPC terms)
+public/qiraat/*
 public/audio_repair/*
 
 # Ignore yarn files
@@ -180,3 +184,6 @@ cypress.env.json
 /public/vite-dev
 /public/vite-test
 /public/vite-ssr
+
+# Schema-only dump of the Quran database, used to build the qiraat test database (rake qiraat:test_db:prepare)
+!/db/quran_structure.sql

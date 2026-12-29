@@ -54,6 +54,11 @@ Rails.application.routes.draw do
 
   get '/health', to: 'health#show'
 
+  # ayah tables per numbering for the browser tools (P4.5)
+  namespace :internal, defaults: { format: :json } do
+    get 'numberings/:slug', to: 'numberings#show', as: :numbering, format: false, constraints: { slug: /[a-z0-9\-.]+/ } # slugs carry dots (kfgqpc-susi-v3.0)
+  end
+
   namespace :api, defaults: { format: :json } do
     namespace :v1 do
       resources :chapters, only: [:index, :show] do
@@ -264,14 +269,23 @@ Rails.application.routes.draw do
       get :compare_words
     end
   end
-  resources :translations, except: :destroy
+  resources :translations, except: :destroy do
+    member do
+      put :override # a riwayah's override of the verse translation (P6.5)
+      delete :remove_override
+    end
+  end
   resources :transliterations, except: :destroy
   resources :word_transliterations, only: [:index, :show, :edit, :update]
   resources :tafsirs, except: :destroy do
     get :range_preview, on: :collection
     post :quran_text_location, on: :collection
-    get :compare, on: :member, to: 'tafsir_comparisons#show'
-    get :compare_options, on: :member, to: 'tafsir_comparisons#options'
+    member do
+      get :compare, to: 'tafsir_comparisons#show'
+      get :compare_options, to: 'tafsir_comparisons#options'
+      put :override # a riwayah's override of the tafsir (P6.5)
+      delete :remove_override
+    end
   end
   resources :topics, only: [:index, :show, :edit, :update]
   # ayah_theme is taken by /ayah/:key/theme

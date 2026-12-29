@@ -21,7 +21,7 @@ module Exports
 
     def glyph
       column, page_column = Ayahs::Page::GLYPHS.fetch(@script.value)
-      font = @fonts.named(@script.font, page: @word.read_attribute(page_column).to_i.clamp(1, 604))
+      font = @fonts.named(@script.font, page: @word.read_attribute(page_column).to_i.clamp(1, ::Script.glyph_pages_count))
       Ayahs::Page::Text.new(script: @script.value, rendering: 'glyph', text: nil,
                             glyphs: [Ayahs::Page::Glyph.new(text: @word.read_attribute(column).to_s,
                                                             font: font&.family,)],

@@ -74,7 +74,10 @@ class Verse < QulQuranRecord
   belongs_to :verse_stem, optional: true
 
   has_many :tafsirs
-  has_many :words
+  # Only words Hafs reads: the shared-word skeleton also holds words other
+  # riwayat read (hafs_word = false); riwayah layers reach those by number.
+  has_many :words, -> { hafs }
+  has_many :all_words, -> { unscope(where: :hafs_word) }, class_name: 'Word'
   has_many :mushaf_words
   has_many :morphology_words, class_name: 'Morphology::Word'
   has_many :verse_pages
@@ -325,15 +328,39 @@ class Verse < QulQuranRecord
     verse_number == 1
   end
 
+  # Saves the editor's glosses: the shared row of each word, or — when the
+  # form carries a riwayah_id — that riwayah's override row (P6.4).
   def update_word_translations(params)
     params[:word_translations_attributes].values.each do |word_translation|
       next unless word_translation['text'].presence
 
       translation = WordTranslation.where(word_id: word_translation[:word_id],
-                                          resource_content_id: word_translation[:resource_content_id]).first_or_initialize
+                                          resource_content_id: word_translation[:resource_content_id],
+                                          riwayah_id: word_translation[:riwayah_id].presence).first_or_initialize
       translation.language_id = word_translation[:language_id]
       translation.text = word_translation['text'].presence
       translation.save
+    end
+  end
+
+  # The ayah text in a script: the verse column for column-backed scripts, the
+  # ayah_texts cache for row-backed ones (filled in phase 4), else the joined
+  # word_texts of the skeleton words in order.
+  def text_for(script)
+    return nil if script.nil?
+
+    case script.storage
+    when 'column'
+      public_send(script.column_name) if has_attribute?(script.column_name)
+    when 'rows'
+      cached = AyahText.find_by(script_id: script.id, ayah_id: id)&.text
+      return cached if cached
+
+      ids = all_words.where(char_type_name: 'word').pluck(:id) # ordered by position, sub_position
+      texts = WordText.where(script_id: script.id, word_id: ids).index_by(&:word_id)
+      ids.filter_map { |wid| texts[wid]&.text }.join(' ').presence
+    when 'legacy' # keyed by the riwayah's own ayah key; exact only for Kufi-numbered riwayat until phase 4 maps the rest
+      script.ayah_resource_content_id && QuranScript::ByVerse.find_by(resource_content_id: script.ayah_resource_content_id, key: verse_key)&.text
     end
   end
 

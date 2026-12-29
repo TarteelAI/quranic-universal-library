@@ -15,6 +15,7 @@
 #  created_at          :datetime         not null
 #  updated_at          :datetime         not null
 #  qirat_type_id       :integer
+#  numbering_id        :integer
 #  recitation_style_id :integer
 #  reciter_id          :integer
 #  resource_content_id :integer
@@ -31,7 +32,8 @@ class Recitation < QulQuranRecord
 
   belongs_to :reciter
   belongs_to :recitation_style
-  belongs_to :qirat_type, optional: true
+  include HasRiwayah
+  include RecitationNumbering # numbering, resolver, expected_ayahs_count (P7.3)
   belongs_to :resource_content, optional: true
   belongs_to :gapless_recitation, class_name: 'Audio::Recitation', optional: true
 
@@ -83,7 +85,7 @@ class Recitation < QulQuranRecord
   end
 
   def missing_audio_files?
-    audio_files.size < 6236
+    audio_files.size < expected_ayahs_count
   end
 
   def audio_format
@@ -104,10 +106,10 @@ class Recitation < QulQuranRecord
     if chapter_id
       chapter = Chapter.find(chapter_id)
       files = audio_files.where(chapter_id: chapter.id)
-      verses_count = chapter.verses_count
+      verses_count = expected_ayahs_count(chapter)
     else
       files = audio_files
-      verses_count = 6236
+      verses_count = expected_ayahs_count # the recitation's numbering (P7.3)
     end
 
     files = files.includes(:verse)
@@ -191,7 +193,7 @@ class Recitation < QulQuranRecord
   end
 
   def self.ransackable_associations(auth_object = nil)
-    ["audio_files", "qirat_type", "recitation_style", "reciter", "resource_content"]
+    ["audio_files", "qirat_type", "riwayah", "recitation_style", "reciter", "resource_content"]
   end
 
   def update_audio_stats

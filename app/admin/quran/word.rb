@@ -28,6 +28,8 @@ ActiveAdmin.register Word do
   filter :id
   filter :verse_key
   filter :location
+  filter :number, label: 'Shared number (quran-text)'
+  filter :hafs_word, as: :boolean
   filter :char_type
   filter :page_number
   filter :position
@@ -155,11 +157,44 @@ ActiveAdmin.register Word do
   end
 
   show do
+    panel 'Forms in other riwayat (word_texts)' do
+      texts = WordText.where(word_id: resource.id).includes(:script).sort_by { |t| t.script.id }
+      diff = WordDifference.find_by(word_id: resource.id)
+      if texts.empty? && diff.nil?
+        span 'No row-backed script has a form for this word yet.'
+      else
+        table_for texts do
+          column('Script') { |t| link_to t.script.slug, cms_script_path(t.script) }
+          column('Riwayah') { |t| t.script.riwayah&.to_s }
+          column('Form') { |t| div(t.text, class: "quran-text #{t.script.font_css_class}", style: 'font-size: 1.8em; direction: rtl') }
+          column('Marks') { |t| t.marks.join(' ') }
+        end
+        if diff
+          div do
+            span "Listed in word differences (#{diff.status}): "
+            a 'open', href: cms_word_difference_path(diff)
+            span " · not read by #{diff.missing.join(', ')}" if diff.missing.any?
+          end
+        end
+      end
+    end
+
     render 'shared/page_font', verses: [resource.verse]
 
     attributes_table do
       row :id
       row :word_index
+      row 'Shared number (quran-text)' do
+        if resource.number
+          span(resource.number_last ? "#{resource.number} – #{resource.number_last}" : resource.number.to_s, class: 'mono')
+          span(' covers two shared numbers', class: 'muted') if resource.number_last
+        else
+          span('none: continuation of the previous word', class: 'muted')
+        end
+      end
+      row 'Read by Hafs' do
+        resource.hafs_word ? 'yes' : "no (another riwayah's word; sub_position #{resource.sub_position})"
+      end
       row :verse
       row :verse_key
       row :position

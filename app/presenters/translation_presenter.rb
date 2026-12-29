@@ -1,4 +1,6 @@
 class TranslationPresenter < ResourcePresenter
+  include RiwayahSelection # riwayah context for the proofreading tool (P6.5)
+
   def ayah_translations
     ResourceContent.translations.one_verse
   end
@@ -11,6 +13,7 @@ class TranslationPresenter < ResourcePresenter
     return @translation if defined?(@translation)
 
     @translation = Translation
+                     .shared # the row every riwayah reads; a riwayah's override is shown beside it (P6.5)
                      .includes(:foot_notes, verse: :chapter)
                      .where(resource_content_id: resource.id)
                      .find_by(verse_id: params[:id])
@@ -76,7 +79,7 @@ class TranslationPresenter < ResourcePresenter
   private
 
   def filtered_translations
-    list = Translation.includes(:foot_notes, verse: :chapter).where(resource_content_id: resource.id)
+    list = Translation.for_riwayah(riwayah).includes(:foot_notes, verse: :chapter).where(resource_content_id: resource.id)
     list = list.where("verses.chapter_id": params[:filter_chapter].to_i) if params[:filter_chapter].to_i > 0
     list = list.where("verses.verse_number": params[:verse_number].to_i) if params[:verse_number].to_i > 0
     list = list.text_search(params[:query]) if params[:query].present?

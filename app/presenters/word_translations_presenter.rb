@@ -1,4 +1,6 @@
 class WordTranslationsPresenter < ApplicationPresenter
+  include RiwayahSelection # riwayah, riwayah_options, resolver, riwayah_script, font_class, link_params, ayah_label (P6.4)
+
   LANGUAGE_BADGE_CLASSES = [
     "bg-red-100 text-red-800 ring-red-200",
     "bg-orange-100 text-orange-800 ring-orange-200",
@@ -17,6 +19,10 @@ class WordTranslationsPresenter < ApplicationPresenter
     "bg-pink-100 text-pink-800 ring-pink-200",
     "bg-rose-100 text-rose-800 ring-rose-200"
   ].freeze
+
+  # Zhuyin, Pinyin and Simplified Chinese have no ayah translation of their
+  # own: they show the references of Chinese.
+  REFERENCE_LANGUAGE_IDS = { 195 => 185, 196 => 185, 197 => 185 }.freeze
 
   def meta_title
     "Word by Word Translation Editor"
@@ -45,6 +51,53 @@ class WordTranslationsPresenter < ApplicationPresenter
 
   def language
     resource&.language
+  end
+
+  # --- riwayah selector (P6.4, RiwayahSelection) ---------------------------
+  # Without a riwayah parameter (or with hafs) everything below answers as
+  # before, so the Hafs pages render byte-identically. With another riwayah
+  # the words show their forms in that script's face, ayah numbers follow its
+  # numbering and the gloss field edits the override row (RiwayahOverride).
+
+  alias script riwayah_script
+
+  # the word as the riwayah writes it (nil when it does not read the word); Hafs: the qpc-hafs column
+  def word_text(word)
+    riwayah ? word.text_for(script) : word.text_qpc_hafs
+  end
+
+  def verse_text(verse)
+    riwayah ? verse.text_for(script) : verse.text_qpc_hafs
+  end
+
+  # the verse to edit, by id or verse key (nil when there is none)
+  def find_verse(ayah)
+    ayah.to_s.include?(':') ? Verse.find_by(verse_key: ayah) : Verse.find_by(id: ayah)
+  end
+
+  # the reference translations beside the words, with the riwayah's overrides applied
+  def verse_translations(verse)
+    scope = Translation.for_riwayah(riwayah).where(verse_id: verse.id)
+    scope.where(resource_content_id: reference_translation_ids).order(:resource_content_id)
+  end
+
+  # The resources flagged as word-by-word references for the language
+  # (meta_data wbw-reference, seeded by rake qiraat:seed:wbw_reference_translations),
+  # else the two highest-priority ayah translations of the language.
+  def reference_translation_ids
+    @reference_translation_ids ||= begin
+      language_id = REFERENCE_LANGUAGE_IDS.fetch(language.id, language.id)
+      flagged = ResourceContent.wbw_reference.where(language_id: language_id).order(:id).pluck(:id)
+      flagged.presence || top_translation_ids(language_id)
+    end
+  end
+
+  # word_id => WordDifference for the words of the verse (badges in the riwayah view)
+  def differences_for(verse)
+    return {} unless riwayah
+
+    @differences ||= {}
+    @differences[verse.id] ||= WordDifference.where(word_id: verse_words(verse).map(&:id)).index_by(&:word_id)
   end
 
   def language_class
@@ -126,11 +179,19 @@ class WordTranslationsPresenter < ApplicationPresenter
 
   def translations_by_word(verse)
     @translations_by_word ||= {}
-    @translations_by_word[verse.id] ||= WordTranslation
-                                          .where(resource_content_id: resource.id, word_id: verse_words(verse).map(&:id))
-                                          .includes(:group_word)
-                                          .order(Arel.sql("(text IS NOT NULL AND text <> '') ASC"))
-                                          .index_by(&:word_id)
+    @translations_by_word[verse.id] ||= begin
+      scope = riwayah ? WordTranslation.for_riwayah(riwayah) : WordTranslation
+      scope.where(resource_content_id: resource.id, word_id: verse_words(verse).map(&:id))
+           .includes(:group_word)
+           .order(Arel.sql("(text IS NOT NULL AND text <> '') ASC"))
+           .index_by(&:word_id)
+    end
+  end
+
+  # the shared gloss of each word, shown for reference while editing an override
+  def shared_by_word(verse)
+    @shared_by_word ||= {}
+    @shared_by_word[verse.id] ||= WordTranslation.shared.where(resource_content_id: resource.id, word_id: verse_words(verse).map(&:id)).index_by(&:word_id)
   end
 
   def has_group_translation?(verse)
@@ -143,15 +204,16 @@ class WordTranslationsPresenter < ApplicationPresenter
                           .order(:created_at)
   end
 
+  # The form objects of the editor: the shared rows, or with a riwayah its
+  # override rows (a new one per word where none exists yet).
   def wbw_translations(verse)
     words = verse.words.words.includes(:en_translation).order('position asc')
-    existing = WordTranslation
-                 .where(resource_content_id: resource.id, word_id: words.map(&:id))
-                 .index_by(&:word_id)
+    scope = riwayah ? WordTranslation.overrides_for(riwayah) : WordTranslation.shared
+    existing = scope.where(resource_content_id: resource.id, word_id: words.map(&:id)).index_by(&:word_id)
 
     words.map do |word|
       word_translation = existing[word.id] ||
-                         WordTranslation.new(word_id: word.id, resource_content_id: resource.id, language_id: resource.language_id)
+                         WordTranslation.new(word_id: word.id, resource_content_id: resource.id, language_id: resource.language_id, riwayah_id: riwayah&.id)
       word_translation.word = word
       word_translation
     end
@@ -166,6 +228,10 @@ class WordTranslationsPresenter < ApplicationPresenter
   end
 
   private
+
+  def top_translation_ids(language_id)
+    ResourceContent.translations.one_verse.where(language_id: language_id).order(priority: :desc).limit(2).pluck(:id)
+  end
 
   def resource_translated_count
     WordTranslation

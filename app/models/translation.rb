@@ -22,6 +22,7 @@
 #  chapter_id          :integer
 #  language_id         :integer
 #  resource_content_id :integer
+#  riwayah_id          :integer
 #  verse_id            :integer
 #
 # Indexes
@@ -49,11 +50,16 @@ class Translation < QulQuranRecord
   has_paper_trail on: :update, ignore: [:created_at, :updated_at]
 
   belongs_to :verse, optional: true
+  include RiwayahOverride # riwayah_id NULL = the shared row; set = an override for that riwayah (P6.1/P6.2)
+  override_key :resource_content_id, :verse_id
   belongs_to :language
   has_many :foot_notes
   has_many :draft_translations, class_name: 'Draft::Translation'
 
   after_update :touch_resource_content_timestamp
+
+  # the columns an override row (P6.5) copies from the shared row of the same verse
+  OVERRIDE_COPIED_COLUMNS = %w[language_id language_name resource_name priority verse_key chapter_id verse_number juz_number hizb_number rub_el_hizb_number page_number ruku_number surah_ruku_number manzil_number].freeze
 
   scope :with_footnotes, -> { where "footnotes_count > 0" }
   scope :without_footnotes, -> { where "footnotes_count = 0" }

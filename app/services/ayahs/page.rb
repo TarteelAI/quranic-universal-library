@@ -284,7 +284,12 @@ module Ayahs
     end
 
     def page_font(script, page)
-      @fonts.named(script.font, page: page.to_i.clamp(1, 604))
+      @fonts.named(script.font, page: page.to_i.clamp(1, glyph_pages))
+    end
+
+    # the per-page glyph faces exist for the Hafs glyph mushafs only (P7.1)
+    def glyph_pages
+      @glyph_pages ||= ::Script.glyph_pages_count
     end
   end
 end

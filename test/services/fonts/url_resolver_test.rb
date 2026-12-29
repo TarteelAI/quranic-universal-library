@@ -93,4 +93,28 @@ class FontsUrlResolverTest < Minitest::Test
     assert_raises(ArgumentError) { resolver.named('v2', page: 0) }
     assert_raises(ArgumentError) { resolver.named('v2', page: '3') }
   end
+
+  def test_riwayah_mushafs_draw_in_the_v3_riwayah_fonts
+    ['warsh', 'qaloun', 'shuba', 'douri', 'sousi', 'bazzi'].each do |riwayah|
+      font = resolver.named("qpc-#{riwayah}")
+
+      assert_equal "qpc-#{riwayah}", font.family
+      assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/v30/uthmanic-#{riwayah}-v30.woff2", font.sources.first.url
+    end
+  end
+
+  def test_the_older_riwayah_files_stay_in_the_qpc_folder
+    urls = resolver.named('qpc-warsh').sources.map(&:url)
+
+    assert_equal "#{CDN}/qul/fonts/quran_fonts/qpc/uthmanic-warsh-v21.woff2", urls[2]
+  end
+
+  def test_a_riwayah_font_falls_back_to_the_older_file_after_every_v3_format
+    warsh = resolver.named('qpc-warsh').sources.map { |source| File.basename(source.url) }
+    bazzi = resolver.named('qpc-bazzi').sources.map { |source| File.basename(source.url) }
+
+    assert_equal ['uthmanic-warsh-v30.woff2', 'uthmanic-warsh-v30.ttf',
+                  'uthmanic-warsh-v21.woff2', 'uthmanic-warsh-v21.ttf',], warsh
+    assert_equal ['uthmanic-bazzi-v30.woff2', 'uthmanic-bazzi-v30.ttf'], bazzi
+  end
 end

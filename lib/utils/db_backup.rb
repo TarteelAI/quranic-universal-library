@@ -1,19 +1,41 @@
 # frozen_string_literal: true
 
+require 'open3'
+
 module Utils
   class DbBackup
     include ActionView::Helpers::NumberHelper
-    STORAGE_PATH = "#{Rails.root}/tmp/database_dumps".freeze
+
+    STORAGE_PATH = Rails.root.join('tmp', 'database_dumps').to_s.freeze
 
     attr_accessor :config,
-                :backup_name,
-                :options
+                  :backup_name,
+                  :options
 
-    def self.run(tag, options: { binary: false })
-      FileUtils.mkdir_p(STORAGE_PATH)
+    class << self
+      def run(tag, options: { binary: false })
+        FileUtils.mkdir_p(STORAGE_PATH)
 
-      databases.each do |key, config|
-        Utils::DbBackup.new(key, config, options).run(tag)
+        databases.each do |key, config|
+          Utils::DbBackup.new(key, config, options).run(tag)
+        end
+      end
+
+      private
+
+      # Read connection settings from database.yml (via the models' connections)
+      # so the backup always targets the same databases as the app.
+      def databases
+        {
+          quran_content: connection_config(QulQuranRecord),
+          cms: connection_config(ApplicationRecord),
+        }
+      end
+
+      def connection_config(model)
+        model.connection_db_config.configuration_hash
+          .slice(:host, :port, :database, :username, :password)
+          .compact_blank
       end
     end
 
@@ -26,50 +48,21 @@ module Utils
     def run(tag)
       FileUtils.mkdir_p(STORAGE_PATH)
 
-      # Create the dump
-      command = pg_dump_command
-      puts "Running sql export: #{command.join(' ')}"
-      system(pg_env, *command)
+      dump(pg_dump_command)
+      dump(binary_dump_command) if export_binary?
 
-      if export_binary?
-        binary_command = binary_dump_command
-        puts "Running binary export: #{binary_command.join(' ')}"
-        system(pg_env, *binary_command)
-      end
+      return unless Rails.env.production?
 
-      if Rails.env.production?
-        compress
-        upload(tag)
-        clean_up
-      end
+      compress
+      upload(tag)
+    ensure
+      # Also after a failure: a partial dump must not fill the pod's disk.
+      clean_up if Rails.env.production?
     end
 
     def upload(tag)
-      backup = DatabaseBackup.new(database_name: backup_name)
-      backup.size = number_to_human_size(File.size(dump_file_name))
-      backup.tag = tag
-
-      backup.backup_file.attach(
-        io: File.open(dump_file_name),
-        filename: File.basename(dump_file_name),
-        content_type: 'application/x-bzip2'
-      )
-
-      backup.save
-
-      if export_binary?
-        binary_backup = DatabaseBackup.new(database_name: "#{backup_name}_binary")
-        binary_backup.size = number_to_human_size(File.size(binary_dump_file_name))
-        binary_backup.tag = tag
-
-        binary_backup.backup_file.attach(
-          io: File.open(binary_dump_file_name),
-          filename: File.basename(binary_dump_file_name),
-          content_type: 'application/x-bzip2'
-        )
-
-        binary_backup.save
-      end
+      store(dump_file_name, backup_name, tag)
+      store(binary_dump_file_name, "#{backup_name}_binary", tag) if export_binary?
     end
 
     def clean_up
@@ -77,32 +70,51 @@ module Utils
     end
 
     def compress
-      system('bzip2', dump_file_name)
+      system('bzip2', dump_file_name, exception: true)
 
-      @dump_filename = "#{dump_file_name}.bz2"
+      @dump_file_name = "#{dump_file_name}.bz2"
 
-      if export_binary?
-        system('bzip2', binary_dump_file_name)
-        @binary_dump_filename = "#{binary_dump_file_name}.bz2"
-      end
+      return unless export_binary?
+
+      system('bzip2', binary_dump_file_name, exception: true)
+      @binary_dump_file_name = "#{binary_dump_file_name}.bz2"
     end
 
     protected
+
+    def store(path, database_name, tag)
+      File.open(path) do |file|
+        backup = DatabaseBackup.new(database_name:, tag:, size: number_to_human_size(file.size))
+        backup.backup_file.attach(io: file, filename: File.basename(path), content_type: 'application/x-bzip2')
+        backup.save!
+      end
+    end
 
     def export_binary?
       options[:binary]
     end
 
-    def pg_env
-      config[:password].present? ? { 'PGPASSWORD' => config[:password].to_s } : {}
+    # Runs pg_dump without printing the command. Its error output can name the connection, so the
+    # raised message has those values removed.
+    def dump(command)
+      _output, errors, status = Open3.capture3(pg_env, *command)
+      raise "pg_dump of #{backup_name} failed: #{redact(errors)}" unless status.success?
     end
 
-    def connection_arguments
-      [
-        ("--host=#{config[:host]}" if config[:host].present?),
-        ("--port=#{config[:port]}" if config[:port].present?),
-        ("--username=#{config[:username]}" if config[:username].present?)
-      ].compact
+    def redact(text)
+      values = config.values_at(:password, :host, :database, :username, :port).compact_blank.map(&:to_s)
+      text.gsub(Regexp.union(values), '[FILTERED]').gsub(/\([\h.:]+\)/, '([FILTERED])').strip
+    end
+
+    # The connection goes in the environment: command arguments show in process lists and logs.
+    def pg_env
+      {
+        'PGHOST' => config[:host],
+        'PGPORT' => config[:port],
+        'PGUSER' => config[:username],
+        'PGPASSWORD' => config[:password],
+        'PGDATABASE' => config[:database],
+      }.compact_blank.transform_values(&:to_s)
     end
 
     # pg_restore --host localhost --port 5432 --username <USERNAME> --dbname <DATABASENAME> --no-owner --no-privileges --no-tablespaces --no-acl -v "<BACKUPFILENAME>"
@@ -118,8 +130,6 @@ module Utils
         '-F', 'c', # custom format for pg_restore
         '-Z', '9',
         '--clean', # drop tables on restore
-        *connection_arguments,
-        config[:database].to_s
       ]
     end
 
@@ -129,32 +139,15 @@ module Utils
         "--file=#{dump_file_name}",
         '--no-owner',
         '--no-privileges',
-        *connection_arguments,
-        config[:database].to_s
       ]
     end
 
     def dump_file_name
-      @dump_filename ||= "#{STORAGE_PATH}/#{backup_name}-sql-#{Time.now.strftime('%b-%d-%Y-%I-%M-%P')}.sql"
+      @dump_file_name ||= "#{STORAGE_PATH}/#{backup_name}-sql-#{Time.current.strftime('%b-%d-%Y-%I-%M-%P')}.sql"
     end
 
     def binary_dump_file_name
-      @binary_dump_filename ||= "#{STORAGE_PATH}/#{backup_name}-binary-#{Time.now.strftime('%b-%d-%Y-%I-%M-%P')}"
-    end
-
-    # Read connection settings from database.yml (via the models' connections)
-    # so the backup always targets the same databases as the app.
-    def self.databases
-      {
-        quran_content: connection_config(QulQuranRecord),
-        cms: connection_config(ApplicationRecord)
-      }
-    end
-
-    def self.connection_config(model)
-      model.connection_db_config.configuration_hash
-           .slice(:host, :port, :database, :username, :password)
-           .compact_blank
+      @binary_dump_file_name ||= "#{STORAGE_PATH}/#{backup_name}-binary-#{Time.current.strftime('%b-%d-%Y-%I-%M-%P')}"
     end
   end
 end

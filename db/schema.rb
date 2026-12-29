@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_21_001400) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -741,6 +741,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_001400) do
     t.datetime "updated_at", null: false
     t.boolean "publish_on_qul", default: false, null: false
     t.string "title", null: false
+  end
+
+  create_table "maintenance_windows", force: :cascade do |t|
+    t.datetime "started_at", null: false
+    t.datetime "eta"
+    t.text "message"
+    t.string "token"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "morphology_matching_verses", force: :cascade do |t|

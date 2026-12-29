@@ -25,8 +25,10 @@ class VersesPresenter < ApplicationPresenter
   end
 
   def available_scripts
-    @available_scripts ||= QuranScriptsComparisonPresenter::SCRIPT_DISPLAY_NAMES.select do |column, _name|
-      column.start_with?('text_') && Word.column_names.include?(column)
+    # the text columns of the words table that a scripts row describes (P7.2)
+    @available_scripts ||= ::Script.column_backed.order(:id).each_with_object({}) do |script, names|
+      column = script.column_name.to_s
+      names[column] ||= script.name if column.start_with?('text_') && Word.column_names.include?(column)
     end
   end
 

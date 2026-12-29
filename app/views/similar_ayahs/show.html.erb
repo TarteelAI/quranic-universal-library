@@ -3,7 +3,7 @@
   matches = @presenter.matches
   actions = [link_to('Suggest a fix', edit_similar_ayah_path(verse.id), class: 'btn btn-success')]
   actions << link_to('Previous ayah', similar_ayah_path(verse.id - 1), class: 'btn btn-dark') if verse.verse_index > 1
-  actions << link_to('Next ayah', similar_ayah_path(verse.id + 1), class: 'btn btn-dark') if verse.verse_index < 6236
+  actions << link_to('Next ayah', similar_ayah_path(verse.id + 1), class: 'btn btn-dark') if verse.verse_index < Utils::Quran.total_ayahs
 %>
 
 <%= render 'tools/header',

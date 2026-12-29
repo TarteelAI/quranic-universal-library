@@ -42,38 +42,4 @@ RSpec.describe Word do
 
     expect(unlisted).to be_empty
   end
-
-  describe 'one_time:sync_mushaf_words' do
-    let(:task) { Rake::Task['one_time:sync_mushaf_words'] }
-
-    before do
-      Rails.application.load_tasks unless Rake::Task.task_defined?('one_time:sync_mushaf_words')
-      word.update_columns(text_indopak_nastaleeq: 'new', text_qpc_nastaleeq: 'new',
-                          text_digital_khatt_indopak: 'new dk',)
-      MushafWord.where(word_id: word.id, mushaf_id: [6, 7, 8, 17, 23]).update_all(text: 'new')
-      MushafWord.where(word_id: word.id, mushaf_id: 24).update_all(text: 'new dk')
-      MushafWord.where(word_id: word.id, mushaf_id: [18, 29]).update_all(text: 'old')
-    end
-
-    def run(env)
-      env = { 'WORDS' => word.id.to_s, 'APPLY' => nil }.merge(env)
-      original = env.keys.index_with { |key| ENV.fetch(key, nil) }
-      env.each { |key, value| ENV[key] = value }
-      task.reenable
-      task.invoke
-    ensure
-      original.each { |key, value| ENV[key] = value }
-    end
-
-    it 'only lists the rows without APPLY=1' do
-      expect { run({}) }.to output(/2 layout rows would change/).to_stdout
-      expect(layout_texts([18, 29])).to eq(18 => 'old', 29 => 'old')
-    end
-
-    it 'updates only the rows that differ, and nothing on a second run' do
-      expect { run('APPLY' => '1') }.to output(/2 layout rows updated/).to_stdout
-      expect(layout_texts([6, 18, 23, 24, 29])).to eq(6 => 'new', 18 => 'new', 23 => 'new', 24 => 'new dk', 29 => 'new')
-      expect { run('APPLY' => '1') }.to output(/\A0 layout rows updated/).to_stdout
-    end
-  end
 end

@@ -14,7 +14,7 @@ module Api
       protected
 
       def set_cache_headers
-        if Rails.env.production?
+        if Rails.env.production? || Rails.env.staging?
           if action_name != 'random'
             expires_in default_cache_expires_at, public: true
             headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains; preload'

@@ -5,6 +5,7 @@ class QulQuranRecord < ApplicationRecord
   self.establish_connection(
     if Rails.env.development? then :qul_quran_content_db_dev
     elsif Rails.env.test? then :qul_quran_content_db_test
+    elsif Rails.env.staging? then :qul_quran_content_db_staging
     else :qul_quran_content_db
     end
   )

@@ -36,6 +36,7 @@ jobs:
           push: true
           tags: tarteel/quranic-universal-library:qul-next-${{ github.sha }}
           build-args: |
+            RAILS_ENV=staging
             GIT_SHA=${{ github.sha }}
             REVIEW_OVERLAY_SCRIPT=${{ vars.REVIEW_OVERLAY_SCRIPT }}
             REVIEW_OVERLAY_DROP=${{ vars.REVIEW_OVERLAY_DROP }}

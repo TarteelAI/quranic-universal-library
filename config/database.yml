@@ -1,7 +1,7 @@
 # QUL connects to two Postgres databases:
 #   - Quran content (verses, words, translations, ...): the qul_quran_content_db_* entries,
 #     used by QulQuranRecord.
-#   - CMS content (users, permissions, drafts, versions): the development/test/production
+#   - CMS content (users, permissions, drafts, versions): the development/test/staging/production
 #     entries, used by ApplicationRecord.
 #
 
@@ -40,6 +40,17 @@ qul_quran_content_db:
   password: <%= ENV['QUL_QURAN_CONTENT_DB_PASSWORD'] %>
   sslmode: <%= ENV.fetch('QUL_QURAN_CONTENT_DB_SSLMODE', 'require') %>
 
+qul_quran_content_db_staging:
+  adapter: postgresql
+  encoding: unicode
+  schema_search_path: quran,public
+  database: <%= ENV['QUL_QURAN_CONTENT_DB_NAME_STAGING'] %>
+  host: <%= ENV['QUL_QURAN_CONTENT_DB_HOST_STAGING'] %>
+  port: <%= ENV.fetch('QUL_QURAN_CONTENT_DB_PORT_STAGING', '5432') %>
+  username: <%= ENV['QUL_QURAN_CONTENT_DB_USERNAME_STAGING'] %>
+  password: <%= ENV['QUL_QURAN_CONTENT_DB_PASSWORD_STAGING'] %>
+  sslmode: <%= ENV.fetch('QUL_QURAN_CONTENT_DB_SSLMODE_STAGING', 'require') %>
+
 # ---- QUL CMS content database ----
 
 development:
@@ -74,3 +85,14 @@ production:
   username: <%= ENV['QUL_CMS_CONTENT_DB_USERNAME'] %>
   password: <%= ENV['QUL_CMS_CONTENT_DB_PASSWORD'] %>
   sslmode: <%= ENV.fetch('QUL_CMS_CONTENT_DB_SSLMODE', 'require') %>
+
+staging:
+  adapter: postgresql
+  encoding: unicode
+  schema_search_path: public
+  database: <%= ENV['QUL_CMS_CONTENT_DB_NAME_STAGING'] %>
+  host: <%= ENV['QUL_CMS_CONTENT_DB_HOST_STAGING'] %>
+  port: <%= ENV.fetch('QUL_CMS_CONTENT_DB_PORT_STAGING', '5432') %>
+  username: <%= ENV['QUL_CMS_CONTENT_DB_USERNAME_STAGING'] %>
+  password: <%= ENV['QUL_CMS_CONTENT_DB_PASSWORD_STAGING'] %>
+  sslmode: <%= ENV.fetch('QUL_CMS_CONTENT_DB_SSLMODE_STAGING', 'require') %>

@@ -20,5 +20,5 @@ InertiaRails.configure do |config|
   config.ssr_enabled = !Rails.env.test?
 
   # A Passenger worker waits for the SSR answer, so give up quickly.
-  config.ssr_timeout = 2 if Rails.env.production?
+  config.ssr_timeout = 2 if Rails.env.production? || Rails.env.staging?
 end

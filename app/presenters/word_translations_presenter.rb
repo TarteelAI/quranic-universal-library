@@ -20,6 +20,10 @@ class WordTranslationsPresenter < ApplicationPresenter
     "bg-rose-100 text-rose-800 ring-rose-200"
   ].freeze
 
+  # Zhuyin, Pinyin and Simplified Chinese have no ayah translation of their
+  # own: they show the references of Chinese.
+  REFERENCE_LANGUAGE_IDS = { 195 => 185, 196 => 185, 197 => 185 }.freeze
+
   def meta_title
     "Word by Word Translation Editor"
   end
@@ -66,12 +70,26 @@ class WordTranslationsPresenter < ApplicationPresenter
     riwayah ? verse.text_for(script) : verse.text_qpc_hafs
   end
 
+  # the verse to edit, by id or verse key (nil when there is none)
+  def find_verse(ayah)
+    ayah.to_s.include?(':') ? Verse.find_by(verse_key: ayah) : Verse.find_by(id: ayah)
+  end
+
   # the reference translations beside the words, with the riwayah's overrides applied
   def verse_translations(verse)
-    return verse.translations unless riwayah
+    scope = Translation.for_riwayah(riwayah).where(verse_id: verse.id)
+    scope.where(resource_content_id: reference_translation_ids).order(:resource_content_id)
+  end
 
-    ids = verse.translations.map(&:resource_content_id).uniq
-    Translation.for_riwayah(riwayah).where(verse_id: verse.id, resource_content_id: ids).order(:resource_content_id)
+  # The resources flagged as word-by-word references for the language
+  # (meta_data wbw-reference, seeded by rake qiraat:seed:wbw_reference_translations),
+  # else the two highest-priority ayah translations of the language.
+  def reference_translation_ids
+    @reference_translation_ids ||= begin
+      language_id = REFERENCE_LANGUAGE_IDS.fetch(language.id, language.id)
+      flagged = ResourceContent.wbw_reference.where(language_id: language_id).order(:id).pluck(:id)
+      flagged.presence || top_translation_ids(language_id)
+    end
   end
 
   # word_id => WordDifference for the words of the verse (badges in the riwayah view)
@@ -210,6 +228,10 @@ class WordTranslationsPresenter < ApplicationPresenter
   end
 
   private
+
+  def top_translation_ids(language_id)
+    ResourceContent.translations.one_verse.where(language_id: language_id).order(priority: :desc).limit(2).pluck(:id)
+  end
 
   def resource_translated_count
     WordTranslation

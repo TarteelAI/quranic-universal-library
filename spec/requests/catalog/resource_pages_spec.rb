@@ -312,9 +312,11 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
     describe 'Data overview and Docs tab (the format doc of the type, app/views/resources/docs)' do
       # The format docs of these types (the first published resource of each) hold no code block.
       doc_without_sample = ['ayah-topics', 'ayah-theme']
+      # The snapshot has no resources of these types yet: the riwayah exporter makes them.
+      not_on_snapshot = ['riwayah-text', 'ayah-numbering']
 
       it 'gives every type its format guide for the Docs tab, and its schemas and a code sample for the overview' do
-        DownloadableResource::RESOURCE_TYPES.each do |type|
+        (DownloadableResource::RESOURCE_TYPES - not_on_snapshot).each do |type|
           published = DownloadableResource.published.where(resource_type: type).order(:id).first
           expect(published).to be_present, "no published #{type} on the clone"
 

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'open3'
+
 module Utils
   class DbBackup
     include ActionView::Helpers::NumberHelper
@@ -46,16 +48,8 @@ module Utils
     def run(tag)
       FileUtils.mkdir_p(STORAGE_PATH)
 
-      # Create the dump
-      command = pg_dump_command
-      puts "Running sql export: #{command.join(' ')}"
-      system(pg_env, *command, exception: true)
-
-      if export_binary?
-        binary_command = binary_dump_command
-        puts "Running binary export: #{binary_command.join(' ')}"
-        system(pg_env, *binary_command, exception: true)
-      end
+      dump(pg_dump_command)
+      dump(binary_dump_command) if export_binary?
 
       return unless Rails.env.production?
 
@@ -100,16 +94,27 @@ module Utils
       options[:binary]
     end
 
-    def pg_env
-      config[:password].present? ? { 'PGPASSWORD' => config[:password].to_s } : {}
+    # Runs pg_dump without printing the command. Its error output can name the connection, so the
+    # raised message has those values removed.
+    def dump(command)
+      _output, errors, status = Open3.capture3(pg_env, *command)
+      raise "pg_dump of #{backup_name} failed: #{redact(errors)}" unless status.success?
     end
 
-    def connection_arguments
-      [
-        ("--host=#{config[:host]}" if config[:host].present?),
-        ("--port=#{config[:port]}" if config[:port].present?),
-        ("--username=#{config[:username]}" if config[:username].present?),
-      ].compact
+    def redact(text)
+      values = config.values_at(:password, :host, :database, :username, :port).compact_blank.map(&:to_s)
+      text.gsub(Regexp.union(values), '[FILTERED]').gsub(/\([\h.:]+\)/, '([FILTERED])').strip
+    end
+
+    # The connection goes in the environment: command arguments show in process lists and logs.
+    def pg_env
+      {
+        'PGHOST' => config[:host],
+        'PGPORT' => config[:port],
+        'PGUSER' => config[:username],
+        'PGPASSWORD' => config[:password],
+        'PGDATABASE' => config[:database],
+      }.compact_blank.transform_values(&:to_s)
     end
 
     # pg_restore --host localhost --port 5432 --username <USERNAME> --dbname <DATABASENAME> --no-owner --no-privileges --no-tablespaces --no-acl -v "<BACKUPFILENAME>"
@@ -125,8 +130,6 @@ module Utils
         '-F', 'c', # custom format for pg_restore
         '-Z', '9',
         '--clean', # drop tables on restore
-        *connection_arguments,
-        config[:database].to_s,
       ]
     end
 
@@ -136,8 +139,6 @@ module Utils
         "--file=#{dump_file_name}",
         '--no-owner',
         '--no-privileges',
-        *connection_arguments,
-        config[:database].to_s,
       ]
     end
 

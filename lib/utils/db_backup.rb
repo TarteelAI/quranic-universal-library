@@ -4,7 +4,7 @@ module Utils
   class DbBackup
     include ActionView::Helpers::NumberHelper
 
-    STORAGE_PATH = Rails.root.join('tmp/database_dumps').to_s.freeze
+    STORAGE_PATH = Rails.root.join('tmp', 'database_dumps').to_s.freeze
 
     attr_accessor :config,
                   :backup_name,
@@ -49,47 +49,26 @@ module Utils
       # Create the dump
       command = pg_dump_command
       puts "Running sql export: #{command.join(' ')}"
-      system(pg_env, *command)
+      system(pg_env, *command, exception: true)
 
       if export_binary?
         binary_command = binary_dump_command
         puts "Running binary export: #{binary_command.join(' ')}"
-        system(pg_env, *binary_command)
+        system(pg_env, *binary_command, exception: true)
       end
 
       return unless Rails.env.production?
 
       compress
       upload(tag)
-      clean_up
+    ensure
+      # Also after a failure: a partial dump must not fill the pod's disk.
+      clean_up if Rails.env.production?
     end
 
     def upload(tag)
-      backup = DatabaseBackup.new(database_name: backup_name)
-      backup.size = number_to_human_size(File.size(dump_file_name))
-      backup.tag = tag
-
-      backup.backup_file.attach(
-        io: File.open(dump_file_name),
-        filename: File.basename(dump_file_name),
-        content_type: 'application/x-bzip2',
-      )
-
-      backup.save
-
-      return unless export_binary?
-
-      binary_backup = DatabaseBackup.new(database_name: "#{backup_name}_binary")
-      binary_backup.size = number_to_human_size(File.size(binary_dump_file_name))
-      binary_backup.tag = tag
-
-      binary_backup.backup_file.attach(
-        io: File.open(binary_dump_file_name),
-        filename: File.basename(binary_dump_file_name),
-        content_type: 'application/x-bzip2',
-      )
-
-      binary_backup.save
+      store(dump_file_name, backup_name, tag)
+      store(binary_dump_file_name, "#{backup_name}_binary", tag) if export_binary?
     end
 
     def clean_up
@@ -97,17 +76,25 @@ module Utils
     end
 
     def compress
-      system('bzip2', dump_file_name)
+      system('bzip2', dump_file_name, exception: true)
 
       @dump_file_name = "#{dump_file_name}.bz2"
 
       return unless export_binary?
 
-      system('bzip2', binary_dump_file_name)
+      system('bzip2', binary_dump_file_name, exception: true)
       @binary_dump_file_name = "#{binary_dump_file_name}.bz2"
     end
 
     protected
+
+    def store(path, database_name, tag)
+      File.open(path) do |file|
+        backup = DatabaseBackup.new(database_name:, tag:, size: number_to_human_size(file.size))
+        backup.backup_file.attach(io: file, filename: File.basename(path), content_type: 'application/x-bzip2')
+        backup.save!
+      end
+    end
 
     def export_binary?
       options[:binary]

@@ -8,7 +8,11 @@ class BackupJob < ApplicationJob
   def perform(tag = nil)
     return unless Rails.env.production?
 
-    require Rails.root.join('lib/utils/db_backup.rb').to_s
+    require Rails.root.join('lib', 'utils', 'db_backup.rb').to_s
     Utils::DbBackup.run(tag)
+  rescue StandardError => e
+    # Report every failure, not only the last retry.
+    Sentry.capture_exception(e)
+    raise
   end
 end

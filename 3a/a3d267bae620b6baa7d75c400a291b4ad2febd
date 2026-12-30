@@ -1,0 +1,19 @@
+Dockerfile
+  s_42555ccb7e4f07::t_ab90f5a5cebf4d 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3aa3d267bae620b6baa7d75c400a291b4ad2febd",
+  "prompts": {},
+  "sessions": {
+    "s_42555ccb7e4f07": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a775361c-c16f-4398-bd59-be56eb57345f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Yunus Andreasson <yunus@edenmind.com>"
+    }
+  }
+}

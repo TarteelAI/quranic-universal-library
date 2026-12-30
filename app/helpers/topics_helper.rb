@@ -50,23 +50,5 @@ module TopicsHelper
 
     content_tag(:span, word.text_qpc_hafs, class: css_class)
   end
-
-  def sortable_column_header(title, column, resource, current_sort, current_direction, search_query, extra_classes: '')
-    new_direction = (current_sort == column && current_direction == 'asc') ? 'desc' : 'asc'
-    is_active = current_sort == column
-    
-    url = detail_resources_path('ayah-topics', resource.id, 
-                                 sort_by: column, 
-                                 sort_direction: new_direction,
-                                 search: search_query)
-    
-    arrow_class = is_active ? 'text-blue-600' : 'text-gray-400'
-    
-    link_to url, class: "inline-flex items-center gap-1 hover:text-blue-600 #{extra_classes}", style: 'text-decoration: none;' do
-      concat title
-      concat ' '
-      concat content_tag(:span, '⇅', class: arrow_class)
-    end
-  end
 end
 

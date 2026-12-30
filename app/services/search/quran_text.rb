@@ -16,6 +16,9 @@ module Search
     ].freeze
 
     MIN_QUERY_LENGTH = 2
+    # Longer queries are cut to this. It leaves room for a passage of several ayahs pasted for
+    # "match across ayahs".
+    MAX_QUERY_LENGTH = 2000
     AYAH_KEY_PATTERN = /\A(\d{1,3})[\s:،,\-]+(\d{1,3})\z/
 
     def initialize(query:, exact: false, across: false, index: nil)
@@ -59,8 +62,13 @@ module Search
       Verse.where(clause, q: query)
     end
 
+    # Whether matched_columns can name anything (it reads every SEARCH_COLUMNS text).
+    def matches_columns?
+      !(@across || ayah_key? || pattern.blank?)
+    end
+
     def matched_columns(verse)
-      return [] if @across || ayah_key? || pattern.blank?
+      return [] unless matches_columns?
 
       regexp = pattern.match_regexp
       SEARCH_COLUMNS.select { |column| matches?(regexp, verse.read_attribute(column)) }

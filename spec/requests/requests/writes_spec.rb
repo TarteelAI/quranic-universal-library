@@ -35,7 +35,7 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
     [ResourceRequest.count, ResourceRequestVote.count]
   end
 
-  describe 'with the requests page group on', page_groups: ['catalog', 'requests'] do
+  describe 'with the requests page group on', page_groups: ['requests'] do
     describe 'an anonymous visitor' do
       let!(:existing_vote) { ResourceRequestVote.create!(resource_request: resource_request, user: create_account) }
 
@@ -368,7 +368,7 @@ RSpec.describe 'Request writes (POST /requests, POST and DELETE /requests/:id/vo
     end
   end
 
-  describe 'with the requests page group off', page_groups: ['home', 'catalog', 'apps', 'content', 'start'] do
+  describe 'with the requests page group off', page_groups: ['apps', 'start'] do
     it 'has no write routes' do
       sign_in create_account
 

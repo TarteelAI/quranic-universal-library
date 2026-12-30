@@ -1,4 +1,4 @@
-FROM phusion/passenger-customizable:3.2.4
+FROM phusion/passenger-customizable:3.2.6
 
 # set correct environment variables
 ENV HOME /root
@@ -69,12 +69,13 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends curl build-essential autoconf automake ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
-# pg_dump. Cached like the packages above: a new 16.x arrives only when an earlier layer changes.
+# pg_dump: its major version must not be older than the database server's.
+# Cached like the packages above: a new 18.x arrives only when an earlier layer changes.
 RUN apt-get update && apt-get install -y --no-install-recommends wget \
     && wget --quiet -O /etc/apt/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     && echo "deb [signed-by=/etc/apt/keyrings/pgdg.asc] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
     && rm -rf /var/lib/apt/lists/*
 
 # setup gems

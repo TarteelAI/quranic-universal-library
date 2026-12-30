@@ -5,7 +5,7 @@ module Site
   # the number of apps in all, the filters applied and their options, and the app types and
   # resource types the submission form offers.
   class AppsIndexResource < ApplicationResource
-    typelize total: :number, catalog_pages: :boolean
+    typelize total: :number
 
     many :apps, source: proc { AppDirectory.filter(self[:apps], self[:filters]) }, resource: AppResource
     attribute(:total) { |page| page[:apps].size }
@@ -25,6 +25,5 @@ module Site
     }, resource: Catalog::OptionResource
 
     many :submission_types, source: proc { Catalog::Taxonomy.types }, resource: Catalog::OptionResource
-    attribute(:catalog_pages) { PageGroups.enabled?(:catalog) }
   end
 end

@@ -17,7 +17,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     count
   end
 
-  describe 'with the catalog page group on', page_groups: ['catalog'] do
+  describe 'the new pages' do
     it 'renders the Inertia page for each of the 14 types, with one card per published resource' do
       expect(types.size).to eq(14)
 
@@ -293,7 +293,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     end
   end
 
-  describe 'search, filters, sort and pages on a searched type', page_groups: ['catalog'] do
+  describe 'search, filters, sort and pages on a searched type' do
     let(:translations) { DownloadableResource.published.where(resource_type: 'translation').to_a }
     let(:per_page) { Catalog::TypesController::PER_PAGE }
 
@@ -417,18 +417,6 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       expect(inertia.props[:search]).to be_nil
       expect(inertia.props[:total]).to eq(published.count)
       expect(inertia.props[:resources].pluck(:id)).to match_array(published.ids)
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: [] do
-    it 'renders the old ERB view at the same URLs' do
-      ['translation', 'mushaf-layout', 'surah-info'].each do |type|
-        get "/resources/#{type}"
-
-        expect(response).to have_http_status(:ok)
-        expect(controller).to be_a(ResourcesController)
-        expect(response.body).not_to include('data-page="app"')
-      end
     end
   end
 end

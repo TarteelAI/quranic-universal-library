@@ -4,7 +4,7 @@ require 'net/http'
 # The Preview tab of recitations, translations, tafsirs and transliterations, and the record
 # samples of the other types (Previews::Recitation, Previews::Text, Previews::Records), as the
 # deferred `preview` prop the page loads after the first response.
-RSpec.describe 'Audio, text and record previews', type: :request, page_groups: %w[catalog] do
+RSpec.describe 'Audio, text and record previews', type: :request do
   def published(type)
     DownloadableResource.published.where(resource_type: type).order(:id).preload(:resource_content)
   end

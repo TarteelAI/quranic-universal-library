@@ -21,15 +21,7 @@ RSpec.describe 'Resource previews (the deferred preview prop)', type: :request d
     inertia.props[:preview]&.deep_symbolize_keys
   end
 
-  def with_page_groups(groups)
-    original = ENV.fetch('QUL_PAGE_GROUPS', nil)
-    ENV['QUL_PAGE_GROUPS'] = groups.join(',')
-    yield
-  ensure
-    ENV['QUL_PAGE_GROUPS'] = original
-  end
-
-  describe 'with the catalog page group on', page_groups: %w[catalog] do
+  describe 'the new pages' do
     describe 'layouts' do
       let(:layout) { resource('mushaf-layout', 'KFGQPC V2 layout') }
 
@@ -80,39 +72,23 @@ RSpec.describe 'Resource previews (the deferred preview prop)', type: :request d
         expect(font[:page][:textFont]).to eq(font[:font])
       end
 
-      it 'lists the ligatures the old Ligatures tab lists, and reads the file the old Glyphs tab read' do
+      it 'lists the ligatures of a surah name font, with its own file' do
         font = resource('font', 'Surah name fonts v4')
-        old_rows = old_glyph_url = nil
-        with_page_groups([]) do
-          get "/resources/font/#{font.id}/ligatures"
-          old_rows = Nokogiri::HTML(response.body).css('[data-ligature-row] .ligature-preview')
-                             .map { |cell| cell['data-ligature-text'] }
-          get "/resources/font/#{font.id}/glyphs"
-          old_glyph_url = Nokogiri::HTML(response.body).at_css('[data-font-preview-font-url-value]')
-                                  &.[]('data-font-preview-font-url-value')
-        end
 
         new = preview(font, view: 'ligatures')
         expect(new[:view]).to eq('ligatures')
-        expect(old_rows.size).to eq(115)
-        expect(new[:ligatures].pluck(:text)).to eq(old_rows)
+        expect(new[:ligatures].size).to eq(115)
         expect(new[:ligatures].pluck(:name)).to eq(JSON.parse(font.resource_content.meta_value('ligatures')).keys)
-        expect(new[:font][:sources].find { |source| source[:format] == 'truetype' }[:url]).to eq(old_glyph_url)
+        expect(new[:font][:sources].find { |source| source[:format] == 'truetype' }[:url]).to be_present
       end
 
-      it 'reads the same page file for the glyphs of a page font as the old Glyphs tab' do
+      it 'reads the first page file for the glyphs of a page font' do
         font = resource('font', 'QPC V1 Font')
-        old_glyph_url = nil
-        with_page_groups([]) do
-          get "/resources/font/#{font.id}/glyphs"
-          old_glyph_url = Nokogiri::HTML(response.body).at_css('[data-font-preview-font-url-value]')
-                                  &.[]('data-font-preview-font-url-value')
-        end
 
         new = preview(font, view: 'glyphs')
         expect(new[:view]).to eq('glyphs')
-        expect(old_glyph_url).to end_with('quran_fonts/v1-optimized/ttf/p1.ttf')
-        expect(new[:font][:sources].find { |source| source[:format] == 'truetype' }[:url]).to eq(old_glyph_url)
+        expect(new[:font][:sources].find { |source| source[:format] == 'truetype' }[:url])
+          .to end_with('quran_fonts/v1-optimized/ttf/p1.ttf')
       end
 
       it 'redirects the old Ligatures and Glyphs tab URLs to those views' do
@@ -189,15 +165,6 @@ RSpec.describe 'Resource previews (the deferred preview prop)', type: :request d
     it 'has a preview provider for every catalog type, and none for a type outside the catalog' do
       expect(Catalog::Taxonomy::TYPES.keys.reject { |type| Previews.provider(type) }).to eq([])
       expect(Previews.provider('qirat-recitation')).to be_nil
-    end
-  end
-
-  describe 'with the catalog page group off', page_groups: [] do
-    it 'leaves a layout page URL with a page number to the old page' do
-      get "/resources/mushaf-layout/#{resource('mushaf-layout', 'KFGQPC V2 layout').id}?page=3"
-
-      expect(response).to have_http_status(:ok)
-      expect(controller).to be_a(ResourcesController)
     end
   end
 end

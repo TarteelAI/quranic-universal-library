@@ -44,7 +44,7 @@ gem "redis", "~> 4.0"
 
 # Image processing. image_processing 2.x no longer pulls in ruby-vips, which Active Storage's
 # :vips variant processor and image analyzer need.
-gem 'image_processing', require: false
+gem 'image_processing', '>= 2.3.1', '< 3', require: false
 gem 'ruby-vips', require: false
 
 # Admin panel

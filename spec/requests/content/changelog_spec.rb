@@ -18,7 +18,7 @@ RSpec.describe 'The changelog (/changelog, /changelog/:id)', type: :request do
     ChangeLog.published.order(created_at: :desc, id: :desc).pluck(:id)
   end
 
-  describe 'with the content page group on', page_groups: ['content'] do
+  describe 'the new pages' do
     it 'lists the published entries, newest first, a page at a time, server-rendered' do
       resource = create_download_resource
       newest = create_entry(resource_content_id: resource.resource_content_id, title: 'Newest')
@@ -135,7 +135,7 @@ RSpec.describe 'The changelog (/changelog, /changelog/:id)', type: :request do
     end
   end
 
-  describe 'with the catalog and content page groups on', page_groups: ['catalog', 'content'] do
+  describe 'the detail page' do
     it "links the detail page's Changelog tab to the new entry pages" do
       resource = create_download_resource
       entry = create_entry(resource_content_id: resource.resource_content_id)
@@ -143,20 +143,6 @@ RSpec.describe 'The changelog (/changelog, /changelog/:id)', type: :request do
       get "/resources/#{resource.resource_type}/#{resource.to_param}?tab=changelog"
 
       expect(inertia.props[:changelog].pluck(:path)).to eq(["/changelog/#{entry.id}"])
-    end
-  end
-
-  describe 'with the content page group off', page_groups: [] do
-    it 'serves the old pages at the old URLs' do
-      id = newest_first.first
-
-      ['/change_logs', "/change_logs/#{id}"].each do |path|
-        get path
-
-        expect(response).to have_http_status(:ok), path
-        expect(controller).to be_a(ChangeLogsController), path
-        expect(response.body).not_to include('data-page='), path
-      end
     end
   end
 end

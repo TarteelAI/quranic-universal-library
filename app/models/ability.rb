@@ -46,6 +46,8 @@ class Ability
       can :manage, Draft::Translation
       can :manage, Draft::Tafsir
       can :manage, Draft::FootNote
+      # Comments on a CMS page: admins read and add them, only a super admin deletes one
+      can :create, ActiveAdmin::Comment
       can :manage, Faq
       can :manage, App
       can :manage, ResourceRequest

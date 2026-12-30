@@ -39,7 +39,7 @@ bin/dev
 
 This boots the Rails server together with the asset watchers and the Vite dev server. The app is then available at [http://localhost:3000](http://localhost:3000), and the admin interface is built with Active Admin.
 
-The new website pages replace the old ones one group of pages at a time. Locally they show only for the groups listed in `QUL_PAGE_GROUPS` (for example `QUL_PAGE_GROUPS=home,catalog,apps,content,start` in `.env`); see `.env.sample`.
+The home page, the resource catalog, the docs and the profile pages are always the new website pages. The apps directory, the guided setup and resource requests show only when their group is listed in `QUL_PAGE_GROUPS` (for example `QUL_PAGE_GROUPS=apps,start,requests` in `.env`); see `.env.sample`.
 
 ## Next Steps
 

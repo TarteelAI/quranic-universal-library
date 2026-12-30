@@ -374,7 +374,7 @@ class ExportMushafLayout
     exported_words_count = 0
     ExportedLayout.table_name = table_name
 
-    exported_page_count = ExportedLayout.connection.execute("SELECT COUNT(DISTINCT page) FROM #{table_name}").first[0]
+    exported_page_count = ExportedLayout.distinct.count(:page)
     lines_count_per_page = ExportedLayout.select(:page, 'COUNT(line) as lines').group(:page)
 
     ExportedLayout.where(type: 'ayah').each do |line|

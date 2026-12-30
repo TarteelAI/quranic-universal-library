@@ -315,6 +315,7 @@ module TajweedAnnotation
       token = w.letter_tokens[p + 1]
 
       return if token.blank? || (!skip_alif_sukun && token.is_alif_sukun?)
+      return token unless token.is_alif_sukun?
 
       if token.last_letter?
         token = w.next_word.letter_tokens[0] if w.next_word

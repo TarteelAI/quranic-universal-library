@@ -1,4 +1,4 @@
-FROM phusion/passenger-customizable:3.2.4
+FROM phusion/passenger-customizable:3.2.6
 
 # set correct environment variables
 ENV HOME /root

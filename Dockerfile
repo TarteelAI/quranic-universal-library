@@ -26,6 +26,8 @@ RUN /pd_build/ruby-3.3.*.sh && \
     apt-get remove -y rustc && apt-get autoremove -y && \
     rm -rf /usr/local/rvm/src /usr/local/rvm/archives /var/lib/apt/lists/*
 RUN bash -lc 'rvm --default use ruby-3.3.14'
+# The image has Ruby 3.3 and Ruby 4.0. Each bundles a debug gem, and nothing here uses it.
+RUN bash -lc 'rvm all do bash -c "gem uninstall debug --all --executables --ignore-dependencies --install-dir \$(ruby -e \"print Gem.default_dir\")"'
 # As app, the user Passenger runs QUL as: it looks in that user's ~/.passenger. Otherwise every
 # app process start compiles it under /tmp (extconf.rb + make in a shell).
 RUN setuser app bash -lc 'passenger-config build-native-support' && rm -f /tmp/passenger_native_support-*.log

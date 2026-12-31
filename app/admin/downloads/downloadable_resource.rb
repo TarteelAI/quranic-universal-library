@@ -45,7 +45,7 @@ ActiveAdmin.register DownloadableResource do
       render partial: 'admin/confirm_refresh_downloadable_resource'
     else
       notify = params[:notify_users] == '1'
-      AsyncResourceActionJob.perform_later(resource, :refresh_export!, send_update_email: notify)
+      AsyncResourceActionJob.perform_later(resource, :refresh_export!, notify)
 
       redirect_to [:cms, resource], notice: "Data will be exported in the background. Please check back later."
     end

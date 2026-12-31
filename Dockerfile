@@ -32,7 +32,8 @@ RUN setuser app bash -lc 'passenger-config build-native-support' && rm -f /tmp/p
 RUN /pd_build/redis.sh
 
 # Secrets and connection settings come from the Kubernetes Secret at runtime.
-ENV RAILS_ENV production
+ARG RAILS_ENV=production
+ENV RAILS_ENV=${RAILS_ENV}
 ENV NODE_ENV production
 ENV RAILS_SERVE_STATIC_FILES true
 
@@ -49,6 +50,8 @@ RUN rm -f /etc/service/memcached/down
 RUN rm /etc/service/nginx/down
 RUN rm /etc/nginx/sites-enabled/default
 ADD docker/qul.tarteel.ai /etc/nginx/sites-enabled/qul.tarteel.ai
+RUN sed -i "s/passenger_app_env production;/passenger_app_env ${RAILS_ENV};/" /etc/nginx/sites-enabled/qul.tarteel.ai && \
+    grep -q "passenger_app_env ${RAILS_ENV};" /etc/nginx/sites-enabled/qul.tarteel.ai
 ADD docker/gzip.conf /etc/nginx/conf.d/gzip.conf
 
 # sidekiq
@@ -81,7 +84,7 @@ ADD . /home/app/qul/
 
 WORKDIR /home/app/qul
 RUN mkdir -p tmp
-RUN mkdir -p log && touch log/production.log
+RUN mkdir -p log && touch log/${RAILS_ENV}.log
 RUN chown -R app log
 RUN chown -R app public
 RUN chown app Gemfile
@@ -113,8 +116,8 @@ RUN apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 # write permissions to tmp
 RUN chown -R app tmp
 
-# ... and to production.log
-RUN chown app log/production.log
+# ... and to the Rails log
+RUN chown app log/${RAILS_ENV}.log
 
 # Review overlay (staging builds only; see .env.sample). Last, so a new commit rebuilds no
 # earlier layer.

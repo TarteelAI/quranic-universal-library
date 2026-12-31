@@ -110,7 +110,7 @@ group :development do
   gem "letter_opener"
 end
 
-group :production do
+group :production, :staging do
   # `request.remote_ip` is the visitor behind Cloudflare, not the edge server (rate limits, sign-in
   # addresses). Reads Cloudflare's ranges from www.cloudflare.com, else uses the ones it ships.
   gem 'cloudflare-rails', '~> 8.1'

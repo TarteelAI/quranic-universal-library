@@ -15,6 +15,9 @@
     "publicOutputDir": "vite-test",
     "port": 3037
   },
+  "staging": {
+    "ssrBuildEnabled": true
+  },
   "production": {
     "ssrBuildEnabled": true
   }

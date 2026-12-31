@@ -626,6 +626,8 @@ proxy in front of the container. GitHub Actions builds `linux/amd64` on native `
 
 ## Code and build rules
 
+- **Staging** runs with `RAILS_ENV=staging`; `config/environments/staging.rb` holds what differs from
+  production.
 - **Two databases.** The CMS database (`ApplicationRecord`) and the Quran content database
   (`QulQuranRecord`) are separate Postgres databases: SQL cannot join across them, so preload in
   two steps. New migrations use the CMS connection only; the content database is never changed.

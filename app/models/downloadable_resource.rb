@@ -154,8 +154,10 @@ class DownloadableResource < ApplicationRecord
     when 'quran-script'
       if one_ayah?
         s.export_ayah_quran_script(resource_content: resource_content)
+        s.export_verse_qirat_script(resource_content: resource_content)
       elsif one_word?
         s.export_wbw_quran_script(resource_content: resource_content)
+        s.export_wbw_qirat_script(resource_content: resource_content)
       end
     when 'tafsir'
       s.export_tafsirs(resource_content: resource_content)

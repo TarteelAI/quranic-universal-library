@@ -20,6 +20,8 @@ Usage:
                                   Download resources (and what they require) into <dir>
                                   (default qul/), verify them and record them in qul.lock.
                                   --kit: the names are starter kits. --extract: unpack ZIPs.
+                                  --format: a format (json) or a file type, for one of several
+                                  files of a format (woff2, translation-text-chunk.json)
                                   --yes: no confirmation prompt on a terminal
   qul install [--force]           Restore the files listed in qul.lock that are missing or
                                   changed locally (--force: download every file again)

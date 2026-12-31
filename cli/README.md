@@ -23,6 +23,14 @@ qul check [--json] [--exit-code] # Check qul.lock against current QUL files and 
 qul update [slug...]          # Download newer versions for qul.lock
 ```
 
+## Choosing a file
+
+`--format` takes a format (such as `json`, `sqlite` or `font`) or a file type. Some resources have several files of one format: a translation with footnotes has `simple.json` (no footnotes), `translation-with-footnote-tags.json`, `translation-with-inline-footnote.json` and `translation-text-chunk.json`, and a font can have `ttf` and `woff2` files. `qul add` names the other file types when it picks one of several:
+
+```bash
+qul add saheeh-international --format translation-with-footnote-tags.json
+```
+
 ## Lockfile (`qul.lock`)
 
 `qul add` writes a deterministic `qul.lock` recording each dataset's file ID, MD5 checksum, byte size, update timestamp, local path, and licence. Commit `qul.lock` and run `qul install` in CI or on other machines to restore the exact same files.

@@ -89,22 +89,31 @@ function withRequires(ctx, resources, slugs) {
   return [...seen]
 }
 
-function pickFile(ctx, slug, resource, format, locked) {
+// The file of `resource` to download. `wanted` (--format) is a file type (`woff2`,
+// `translation-with-footnote-tags.json`) or a format (`json`), which several files can share: a
+// translation has a JSON file for each way of writing its footnotes.
+function pickFile(ctx, slug, resource, wanted, locked) {
   const files = resource.files.filter((file) => file.download_url)
   if (files.length === 0) throw new CliError(`${slug} has no downloadable files.`)
+  const type = wanted?.toLowerCase()
+  const typed = files.filter((file) => file.file_type.toLowerCase() === type)
+  const matches = typed.length ? typed : files.filter((file) => file.format === type)
   const same = locked && files.find((file) => file.id === locked.file_id)
-  if (same && (!format || same.format === format)) return same
-  if (format) {
-    const wanted = files.find((file) => file.format === format)
-    if (wanted) return wanted
-    warn(ctx, `${slug} has no ${format} file (it has ${[...new Set(files.map((f) => f.format))].join(', ')}).`)
+  if (wanted && matches.length === 0) warn(ctx, `${slug} has no ${wanted} file (it has ${fileTypes(files)}).`)
+  if (same && (matches.length === 0 || matches.includes(same))) return same
+  const preferred = FORMAT_PREFERENCE.map((format) => files.find((file) => file.format === format)).find(Boolean)
+  const file = matches[0] ?? preferred ?? files[0]
+  const others = files.filter((f) => f.format === file.format && f.file_type !== file.file_type)
+  // Naming one file type leaves nothing to choose, unless it is also the format (`json`).
+  if (others.length && (!typed.length || type === file.format)) {
+    ctx.stderr.write(
+      `note: ${slug} has more than one ${file.format} file; using ${file.file_type}. For another, pass --format with its type: ${fileTypes(others)}.\n`,
+    )
   }
-  for (const preferred of FORMAT_PREFERENCE) {
-    const file = files.find((f) => f.format === preferred)
-    if (file) return file
-  }
-  return files[0]
+  return file
 }
+
+const fileTypes = (files) => [...new Set(files.map((file) => file.file_type))].join(', ')
 
 // A path segment taken from QUL (a slug, a file name) that cannot climb out of its directory.
 function segment(value, what) {
@@ -257,13 +266,16 @@ export async function install(ctx, { force = false }) {
   }
 }
 
-// One lockfile entry against the manifest: up_to_date, updated (another blob or file of the
-// locked format), restricted (still published, but not downloadable with qul) or removed (no
-// longer published), with changelog entries newer than the lock.
+// One lockfile entry against the manifest: up_to_date, updated (another blob, or another file of the
+// locked type, else format), restricted (still published, but not downloadable with qul) or removed
+// (no longer published), with changelog entries newer than the lock.
 function compare(slug, entry, resources) {
   const resource = resources[slug]
   const files = resource?.files.filter((file) => file.download_url) ?? []
-  const file = files.find((f) => f.id === entry.file_id) ?? files.find((f) => f.format === entry.format)
+  const file =
+    files.find((f) => f.id === entry.file_id) ??
+    files.find((f) => f.file_type === entry.file_type) ??
+    files.find((f) => f.format === entry.format)
   const status = resource?.restricted
     ? 'restricted'
     : !file

@@ -74,6 +74,87 @@ test('add resolves a starter kit and its transitive requires, cycles included, i
   assert.match(sqlite.stdout, /qpc-font: qul\/qpc-font\/\S+ is already up to date/)
 })
 
+test('add --format picks one of several files of a format by its file type', async (t) => {
+  const typed = (file_type, format) => ({ ...file(file_type, { format }), file_type })
+  const { qul, lock } = await project(t, {
+    resources: [
+      {
+        slug: 'clear-quran',
+        type: 'translation',
+        files: [
+          typed('simple.json', 'json'),
+          typed('simple.sqlite', 'sqlite'),
+          typed('translation-with-footnote-tags.json', 'json'),
+          typed('translation-text-chunk.json', 'json'),
+        ],
+      },
+      {
+        slug: 'recitation',
+        type: 'recitation',
+        files: [typed('json', 'json'), typed('letter-segments-json', 'json')],
+      },
+      { slug: 'qpc-font', type: 'font', files: [typed('ttf', 'font'), typed('woff2', 'font')] },
+    ],
+  })
+  const add = async (slug, ...args) => {
+    const { code, stderr } = await qul(['add', slug, ...args])
+    assert.equal(code, 0, stderr)
+    return { stderr, file_type: (await lock()).resources[slug].file_type }
+  }
+
+  // The format alone picks the first file, and names the others.
+  const first = await add('clear-quran', '--format', 'json')
+  assert.equal(first.file_type, 'simple.json')
+  assert.match(
+    first.stderr,
+    /more than one json file; using simple\.json\. .*: translation-with-footnote-tags\.json, translation-text-chunk\.json\./,
+  )
+  assert.deepEqual(await add('clear-quran', '--format', 'Translation-With-Footnote-Tags.json'), {
+    stderr: '',
+    file_type: 'translation-with-footnote-tags.json',
+  })
+  // The locked file stays when it is what was asked for: no --format, or its own format.
+  for (const args of [[], ['--format', 'json']]) {
+    assert.deepEqual(await add('clear-quran', ...args), {
+      stderr: '',
+      file_type: 'translation-with-footnote-tags.json',
+    })
+  }
+  // It also stays when it has no such file, as when --format is meant for another resource.
+  const kept = await add('clear-quran', '--format', 'woff2')
+  assert.equal(kept.file_type, 'translation-with-footnote-tags.json')
+  assert.match(kept.stderr, /^warning: clear-quran has no woff2 file/)
+  assert.equal((await add('clear-quran', '--format', 'sqlite')).file_type, 'simple.sqlite')
+  // `json` is also a file type of its own here: it can be asked for by name, and still names the other.
+  const segments = await add('recitation', '--format', 'letter-segments-json')
+  assert.deepEqual(segments, { stderr: '', file_type: 'letter-segments-json' })
+  const whole = await add('recitation', '--format', 'json')
+  assert.equal(whole.file_type, 'json')
+  assert.match(whole.stderr, /more than one json file; using json\. .*: letter-segments-json\./)
+  assert.equal((await add('qpc-font', '--format', 'woff2')).file_type, 'woff2')
+  assert.match((await add('qpc-font', '--format', 'otf')).stderr, /qpc-font has no otf file \(it has ttf, woff2\)/)
+})
+
+test('update follows the locked file type when its file was published again under another id', async (t) => {
+  const typed = (bytes, file_type) => ({ ...file(bytes), file_type })
+  const { catalog, qul, lock } = await project(t, {
+    resources: [
+      {
+        slug: 'clear-quran',
+        type: 'translation',
+        files: [typed('plain', 'simple.json'), typed('tags', 'translation-with-footnote-tags.json')],
+      },
+    ],
+  })
+  await qul(['add', 'clear-quran', '--format', 'translation-with-footnote-tags.json'])
+  const again = typed('tags, again', 'translation-with-footnote-tags.json')
+  catalog.resources[0].files[1] = again
+  const updated = await qul(['update'])
+  assert.equal(updated.code, 0, updated.stderr)
+  const { file_id, file_type } = (await lock()).resources['clear-quran']
+  assert.deepEqual({ file_id, file_type }, { file_id: again.id, file_type: 'translation-with-footnote-tags.json' })
+})
+
 test('add treats Object.prototype names as unknown slugs, not as resources', async (t) => {
   const { qul } = await project(t, { resources: [{ slug: 'a', type: 'tafsir', files: [file('aaa')] }] })
   for (const name of ['toString', 'constructor', '__proto__']) {

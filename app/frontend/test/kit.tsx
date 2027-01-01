@@ -8,6 +8,7 @@ import * as appSubmission from '@/components/qul/app-submission'
 import * as auth from '@/components/qul/auth'
 import * as bundle from '@/components/qul/bundle'
 import * as catalog from '@/components/qul/catalog'
+import * as catalogBrowse from '@/components/qul/catalog-browse'
 import * as chrome from '@/components/qul/chrome'
 import * as copyButton from '@/components/qul/copy-button'
 import * as data from '@/components/qul/data'
@@ -28,6 +29,8 @@ import * as start from '@/components/qul/start'
 import * as statusBadge from '@/components/qul/status-badge'
 import * as theme from '@/components/qul/theme'
 import * as toolCard from '@/components/qul/tool-card'
+import * as versionCard from '@/components/qul/version-card'
+import * as versionList from '@/components/qul/version-list'
 import * as zipDownload from '@/components/qul/zip-download'
 import * as badge from '@/components/ui/badge'
 import * as button from '@/components/ui/button'
@@ -39,7 +42,7 @@ import * as overlays from '@/components/ui/overlays'
 import * as sonner from '@/components/ui/sonner'
 import * as tabs from '@/components/ui/tabs'
 
-import { catalogPageProps, licenceTerms, resourcePageProps } from './catalog'
+import { cardLabels, catalogPageProps, licenceTerms, reciterCard, recordings, resourcePageProps } from './catalog'
 import { docsNavigation, tutorialDoc } from './content'
 import { cardLayoutPreview } from './previews'
 import { appsPageProps, homePageProps } from './site'
@@ -55,6 +58,7 @@ const modules = {
   auth,
   bundle,
   catalog,
+  catalogBrowse,
   chrome,
   copyButton,
   data,
@@ -75,6 +79,8 @@ const modules = {
   statusBadge,
   theme,
   toolCard,
+  versionCard,
+  versionList,
   zipDownload,
   badge,
   button,
@@ -102,6 +108,9 @@ const { AppSubmissionDialog } = appSubmission
 const { AddToBundle, BundleFormats, BundleToggle, BundleTray } = bundle
 const { ShardRing } = shardRing
 const { ZipDownload } = zipDownload
+const { ActiveFilters, CatalogSearch, CategoryTabs, FilterDrawer, FilterRail, Pages, Segmented } = catalogBrowse
+const { CardGrid, Hours, SeeAll, Timing, VersionCard, VersionStatus } = versionCard
+const { VersionList } = versionList
 const { EmptyState, FacetGroup, FilterChip } = catalog
 const { RequestButton, RequestCard, RequestDialogProvider, RequestStatusBadge } = requestDialog
 const { Logo, SearchInput, SiteFooter, SiteHeader } = chrome
@@ -398,7 +407,6 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
     element: (
       <FacetGroup
         title="Language"
-        limit={1}
         onToggle={() => {}}
         options={[
           { value: 'en', label: 'English', count: 12, checked: false },
@@ -407,6 +415,60 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
       />
     ),
     text: 'English',
+  },
+  CatalogSearch: {
+    element: <CatalogSearch label="Search resources" query="" onChange={() => {}} />,
+    text: 'husary word timing',
+  },
+  CategoryTabs: {
+    element: <CategoryTabs sections={catalogPageProps.sections} current="tafsir" q="ibn kathir" />,
+    text: 'href="/resources/tafsir?q=ibn%20kathir"',
+  },
+  FilterRail: {
+    element: <FilterRail facets={[{ key: 'timing', title: 'Timing data', options: [], onToggle: () => {} }]} />,
+    text: 'Timing data',
+  },
+  FilterDrawer: {
+    element: <FilterDrawer facets={[]} applied={2} total={9} onClear={() => {}} />,
+    text: 'Filters',
+  },
+  ActiveFilters: {
+    element: <ActiveFilters chips={[{ label: 'Word timings', remove: () => {} }]} onClear={() => {}} />,
+    text: 'Remove Word timings',
+  },
+  Segmented: {
+    element: (
+      <Segmented
+        label="View"
+        value="list"
+        options={[
+          { value: 'list', label: 'List' },
+          { value: 'grid', label: 'Cards' },
+        ]}
+        onSelect={() => {}}
+      />
+    ),
+    text: 'aria-pressed="true"',
+  },
+  Pages: { element: <Pages page={1} pages={3} link={(page) => ({ href: `/resources?page=${page}` })} />, text: 'of' },
+  VersionCard: {
+    element: <VersionCard card={reciterCard} versions={recordings} labels={cardLabels} />,
+    text: 'Surah and ayah files',
+  },
+  CardGrid: {
+    element: <CardGrid label="Recitations" cards={[reciterCard]} versions={recordings} labels={cardLabels} />,
+    text: 'Word timings',
+  },
+  SeeAll: { element: <SeeAll href="/resources/recitation" count={12} label="recitations" />, text: 'See all' },
+  Timing: { element: <Timing timing="ayah" labels={cardLabels} />, text: 'Ayah timings' },
+  Hours: { element: <Hours hours={43} />, text: 'about' },
+  VersionStatus: {
+    element: <VersionStatus version={{ ...recordings[0], status: 'legacy' }} labels={cardLabels} />,
+    text: 'Legacy',
+  },
+  VersionList: {
+    element: <VersionList label="Recitations" cards={[reciterCard]} versions={recordings} labels={cardLabels} />,
+    text: 'Play Murattal, surah by surah',
   },
   EmptyState: { element: <EmptyState title="Nothing matches this search" />, text: 'Nothing matches this search' },
   FilterChip: {

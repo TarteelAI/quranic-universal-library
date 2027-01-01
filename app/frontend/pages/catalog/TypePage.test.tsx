@@ -28,10 +28,8 @@ describe('catalog/TypePage', () => {
     expect(screen.getByRole('link', { name: 'Sahih International' }).getAttribute('href')).toBe(
       '/resources/translation/sahih-international',
     )
-    expect(screen.getByText('Translation · English · Ayah by Ayah')).toBeDefined()
-    expect(screen.getByText('Translation · Word by word')).toBeDefined()
-    expect(screen.getByText('JSON · SQLite')).toBeDefined()
-    expect(screen.getByText('English translation of the Quran, ayah by ayah.')).toBeDefined()
+    // What every card of the type would repeat, and the file formats, are not on them.
+    expect(cards[0].textContent).toBe('Sahih International')
     expect(within(cards[0]).getByTestId('card-preview').dataset.kind).toBe('text')
   })
 
@@ -75,7 +73,7 @@ describe('catalog/TypePage', () => {
   })
 
   it('says so when no resource of the type is published', () => {
-    renderPage(TypePage, { props: { ...typePageProps, resources: [], total: 0 } })
+    renderPage(TypePage, { props: { ...typePageProps, resources: [], cards: [], total: 0 } })
 
     expect(screen.getByText('No resources of this type are published yet.')).toBeDefined()
   })
@@ -100,7 +98,7 @@ describe('catalog/TypePage', () => {
       'Indopak 15 lines',
       'Mushaf Qatar',
     ])
-    expect(within(current[2]).getByText('Mushaf layout · Madani')).toBeDefined()
+    expect(within(current[2]).getByText('15 lines · 604 pages')).toBeDefined()
     expect(screen.queryByText('Recommended')).toBeNull()
 
     const older = screen.getByText(/Older versions \(2\)/).closest('details')
@@ -161,7 +159,6 @@ describe('catalog/TypePage', () => {
   })
 
   describe('a type with many resources', () => {
-    // Seven languages: more than six, so a dropdown; two granularities, so pills.
     const languages = [
       { key: 'en', name: 'English', count: 60 },
       { key: 'ur', name: 'Urdu', count: 12 },
@@ -180,19 +177,18 @@ describe('catalog/TypePage', () => {
         page: 2,
         pages: 3,
         matches: 60,
+        phrases: [],
         filters: [
           {
             key: 'language',
             label: 'Language',
-            value: 'en',
-            choices: languages.length,
+            values: ['en'],
             options: languages,
           },
           {
             key: 'granularity',
             label: 'Granularity',
-            value: null,
-            choices: 2,
+            values: [],
             options: [
               { key: '1_word', name: 'Word by word', count: 5 },
               { key: '1_ayah', name: 'Ayah by ayah', count: 55 },
@@ -204,46 +200,21 @@ describe('catalog/TypePage', () => {
 
     afterEach(() => vi.useRealTimers())
 
-    const withOptions = (key: 'language' | 'granularity', count: number): CatalogTypesShow => ({
-      ...searched,
-      search: {
-        ...searched.search!,
-        filters: searched.search!.filters.map((filter) =>
-          filter.key === key
-            ? {
-                ...filter,
-                choices: count,
-                options: Array.from({ length: count }, (_, index) => ({
-                  key: `${key}-${index}`,
-                  name: `${key} ${index}`,
-                  count: 1,
-                })),
-              }
-            : filter,
-        ),
-      },
-    })
+    const rail = () => within(screen.getByRole('complementary', { name: 'Filters' }))
 
     it('shows the search, the filters of the type, the sort and the pages, from the URL', () => {
       renderPage(TypePage, { props: searched })
 
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Translations204')
       expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search translations' }).value).toBe('sahih')
-      const language = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Language' })
-      expect(language.value).toBe('en')
       expect(
-        within(language)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['All languages', ...languages.map((option) => `${option.name} (${option.count})`)])
-      const granularity = within(screen.getByRole('group', { name: 'Granularity' }))
-      expect(
-        granularity.getAllByRole('button').map((pill) => [pill.textContent, pill.getAttribute('aria-pressed')]),
-      ).toEqual([
-        ['Word by word5', 'false'],
-        ['Ayah by ayah55', 'false'],
-      ])
-      expect(screen.queryByRole('combobox', { name: 'Granularity' })).toBeNull()
+        rail()
+          .getByRole('checkbox', { name: /^English/ })
+          .getAttribute('aria-checked'),
+      ).toBe('true')
+      expect(rail().getByRole('checkbox', { name: /^Urdu/ }).getAttribute('aria-checked')).toBe('false')
+      expect(rail().getByText('Granularity')).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Remove English' })).toBeDefined()
       // The sort has an icon, not a visible label.
       expect(screen.queryByText('Sort')).toBeNull()
       const sort = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sort' })
@@ -256,10 +227,10 @@ describe('catalog/TypePage', () => {
       const pages = within(screen.getByRole('navigation', { name: 'Pages' }))
       expect(pages.getByText('Page 2 of 3')).toBeDefined()
       expect(pages.getByRole('link', { name: 'Next' }).getAttribute('href')).toBe(
-        '/resources/translation?q=sahih&language=en&page=3',
+        '/resources/translation?q=sahih&language=en&sort=name&page=3',
       )
       expect(pages.getByRole('link', { name: 'Previous' }).getAttribute('href')).toBe(
-        '/resources/translation?q=sahih&language=en',
+        '/resources/translation?q=sahih&language=en&sort=name',
       )
     })
 
@@ -267,37 +238,45 @@ describe('catalog/TypePage', () => {
       const get = vi.spyOn(router, 'get').mockImplementation(() => {})
       renderPage(TypePage, { props: searched })
 
-      fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'ur' } })
+      // A second value of one filter: both are in the URL.
+      fireEvent.click(rail().getByRole('checkbox', { name: /^Urdu/ }))
       expect(get).toHaveBeenCalledWith(
-        '/resources/translation?q=sahih&language=ur',
+        '/resources/translation?q=sahih&language[]=en&language[]=ur&sort=name',
         {},
         expect.objectContaining({
-          only: ['resources', 'search'],
+          only: ['resources', 'cards', 'sections', 'view', 'search'],
           preserveState: true,
           preserveScroll: true,
           replace: false,
         }),
       )
-      fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
+      fireEvent.click(rail().getByRole('checkbox', { name: /^English/ }))
       expect(get).toHaveBeenLastCalledWith(
-        '/resources/translation?q=sahih&language=en&granularity=1_word',
+        '/resources/translation?q=sahih&sort=name',
         {},
         expect.objectContaining({ replace: false }),
       )
+      // Most downloaded is the order a type page opens in, so the URL leaves it out.
       fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'popular' } })
       expect(get).toHaveBeenLastCalledWith(
-        '/resources/translation?q=sahih&language=en&sort=popular',
+        '/resources/translation?q=sahih&language=en',
+        {},
+        expect.objectContaining({ replace: false }),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'List' }))
+      expect(get).toHaveBeenLastCalledWith(
+        '/resources/translation?q=sahih&language=en&sort=name&view=list',
         {},
         expect.objectContaining({ replace: false }),
       )
     })
 
-    it('shows a filter change on the pill at once and fades the old cards while they load', () => {
+    it('shows a filter change on the checkbox at once and fades the old cards while they load', () => {
       const get = vi.spyOn(router, 'get').mockImplementation(() => {})
       const { unmount } = renderPage(TypePage, { props: searched })
-      const busy = () => document.querySelector('[aria-busy]')!
+      const busy = () => document.querySelector('[aria-busy][class*="transition-opacity"]')!
 
-      fireEvent.click(screen.getByRole('button', { name: /^Word by word/ }))
+      fireEvent.click(rail().getByRole('checkbox', { name: /^Word by word/ }))
       const options = get.mock.lastCall![2]!
       act(() => options.onStart!({} as never))
       expect(busy().getAttribute('aria-busy')).toBe('true')
@@ -309,8 +288,16 @@ describe('catalog/TypePage', () => {
       const update = options.optimistic!({ search: searched.search } as never) as Pick<CatalogTypesShow, 'search'>
       unmount()
       renderPage(TypePage, { props: { ...searched, ...update } })
-      expect(screen.getByRole('button', { name: /^Word by word/ }).getAttribute('aria-pressed')).toBe('true')
-      expect((screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement).value).toBe('en')
+      expect(
+        rail()
+          .getByRole('checkbox', { name: /^Word by word/ })
+          .getAttribute('aria-checked'),
+      ).toBe('true')
+      expect(
+        rail()
+          .getByRole('checkbox', { name: /^English/ })
+          .getAttribute('aria-checked'),
+      ).toBe('true')
       expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByText('Page 1 of 3')).toBeDefined()
     })
 
@@ -321,63 +308,7 @@ describe('catalog/TypePage', () => {
       act(() => {
         fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Next' }))
       })
-      expect(document.querySelector('[aria-busy]')!.getAttribute('aria-busy')).toBe('true')
-    })
-
-    it('marks the chosen pill, and clears it with a second tap', () => {
-      const get = vi.spyOn(router, 'get').mockImplementation(() => {})
-      const props = {
-        ...searched,
-        search: {
-          ...searched.search!,
-          filters: searched.search!.filters.map((filter) =>
-            filter.key === 'granularity' ? { ...filter, value: '1_ayah' } : filter,
-          ),
-        },
-      }
-      renderPage(TypePage, { props })
-
-      const group = within(screen.getByRole('group', { name: 'Granularity' }))
-      expect(group.queryByRole('button', { name: 'All' })).toBeNull()
-      const ayah = group.getByRole('button', { name: /^Ayah by ayah/ })
-      expect(ayah.getAttribute('aria-pressed')).toBe('true')
-
-      fireEvent.click(ayah)
-      expect(get).toHaveBeenLastCalledWith(
-        '/resources/translation?q=sahih&language=en',
-        {},
-        expect.objectContaining({ replace: false }),
-      )
-      expect(get).toHaveBeenCalledTimes(1)
-    })
-
-    it('shows a filter with six values or fewer as pills, and one with more as a dropdown', () => {
-      const { unmount } = renderPage(TypePage, { props: withOptions('language', 6) })
-      expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
-      expect(within(screen.getByRole('group', { name: 'Language' })).getAllByRole('button')).toHaveLength(6)
-      unmount()
-
-      renderPage(TypePage, { props: withOptions('granularity', 7) })
-      expect(screen.queryByRole('group', { name: 'Granularity' })).toBeNull()
-      const granularity = screen.getByRole('combobox', { name: 'Granularity' })
-      expect(within(granularity).getAllByRole('option')[0].textContent).toBe('All granularities')
-      expect(within(granularity).getAllByRole('option')).toHaveLength(8)
-    })
-
-    it("keeps a dropdown when the search leaves it few values: the threshold counts the type's values", () => {
-      const narrowed = {
-        ...searched,
-        search: {
-          ...searched.search!,
-          filters: searched.search!.filters.map((filter) =>
-            filter.key === 'language' ? { ...filter, options: languages.slice(0, 2) } : filter,
-          ),
-        },
-      }
-      renderPage(TypePage, { props: narrowed })
-
-      expect(screen.getByRole('combobox', { name: 'Language' })).toBeDefined()
-      expect(screen.queryByRole('group', { name: 'Language' })).toBeNull()
+      expect(document.querySelector('[aria-busy][class*="transition-opacity"]')!.getAttribute('aria-busy')).toBe('true')
     })
 
     it('searches again when the field is cleared', () => {
@@ -388,7 +319,7 @@ describe('catalog/TypePage', () => {
       fireEvent.change(screen.getByRole('searchbox', { name: 'Search translations' }), { target: { value: '' } })
       act(() => vi.advanceTimersByTime(300))
       expect(get).toHaveBeenCalledWith(
-        '/resources/translation?language=en',
+        '/resources/translation?language=en&sort=name',
         {},
         expect.objectContaining({ replace: true }),
       )
@@ -403,14 +334,16 @@ describe('catalog/TypePage', () => {
       expect(get).not.toHaveBeenCalled()
       act(() => vi.advanceTimersByTime(300))
       expect(get).toHaveBeenCalledWith(
-        '/resources/translation?q=urdu&language=en',
+        '/resources/translation?q=urdu&language=en&sort=name',
         {},
         expect.objectContaining({ replace: true }),
       )
     })
 
     it('says so when nothing matches, and still offers the request card', () => {
-      renderPage(TypePage, { props: { ...searched, resources: [], search: { ...searched.search!, matches: 0 } } })
+      renderPage(TypePage, {
+        props: { ...searched, resources: [], cards: [], search: { ...searched.search!, matches: 0 } },
+      })
 
       expect(screen.getByText('Nothing matches this search')).toBeDefined()
       expect(screen.queryByText('No resources of this type are published yet.')).toBeNull()
@@ -427,7 +360,7 @@ describe('catalog/TypePage', () => {
   })
 
   it('shows the request card on every type page, linking where the header request link does', () => {
-    for (const props of [typePageProps, layoutPageProps, { ...typePageProps, resources: [], total: 0 }]) {
+    for (const props of [typePageProps, layoutPageProps, { ...typePageProps, resources: [], cards: [], total: 0 }]) {
       const { unmount } = renderPage(TypePage, { props })
       expect(screen.getByText("Can't find what you need?")).toBeDefined()
       expect(screen.getByRole('link', { name: 'Request a resource' }).getAttribute('href')).toBe(
@@ -435,5 +368,37 @@ describe('catalog/TypePage', () => {
       )
       unmount()
     }
+  })
+  it('puts fonts under a heading for each use, and the layouts of one script behind a control', () => {
+    const headings = ['Quran text', 'Quran text', 'Surah names']
+    const fonts = typePageProps.cards.concat({ ...typePageProps.cards[0], key: 'resource:9' })
+    const { unmount } = renderPage(TypePage, {
+      props: { ...typePageProps, cards: fonts.map((card, index) => ({ ...card, heading: headings[index] })) },
+    })
+    expect(within(screen.getByRole('list', { name: 'Quran text' })).getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByRole('heading', { level: 2, name: 'Surah names' })).toBeDefined()
+    unmount()
+
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    const script = {
+      key: 'script' as const,
+      label: 'Script',
+      values: [],
+      options: [
+        { key: 'madani', name: 'Madani', count: 3 },
+        { key: 'indopak', name: 'IndoPak', count: 2 },
+      ],
+    }
+    renderPage(TypePage, {
+      props: {
+        ...layoutPageProps,
+        search: { q: '', sort: 'popular', page: 1, pages: 1, matches: 5, phrases: [], filters: [script] },
+      },
+    })
+    const control = within(screen.getByRole('group', { name: 'Script' }))
+    expect(control.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(control.getByRole('button', { name: /^IndoPak/ }))
+    expect(get).toHaveBeenCalledWith('/resources/mushaf-layout?script=indopak', {}, expect.anything())
+    expect(screen.queryByRole('complementary', { name: 'Filters' })).toBeNull()
   })
 })

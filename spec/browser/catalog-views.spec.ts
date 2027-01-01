@@ -97,37 +97,38 @@ test.describe('catalog views and type page search (002-11)', () => {
     await expect(page.locator('main article')).toHaveCount(0)
   })
 
-  test('recitations filter by timing and granularity, not language, and the search field clears with its own button', async ({
+  test('recitations filter by timing, not by file packaging or language, and the search field clears with its own button', async ({
     page,
   }, testInfo) => {
     const phone = testInfo.project.name === 'phone'
     await page.goto('/resources/recitation')
     await hydrated(page)
     let filters = await openFilters(page, phone)
-    await expect(filters.getByRole('group', { name: 'Timing data' }).getByRole('checkbox')).toHaveCount(3)
+    await expect(filters.getByRole('group', { name: 'Timing data' }).getByRole('checkbox')).toHaveCount(4)
+    await expect(filters.getByRole('group', { name: 'Audio files' })).toHaveCount(0)
     await expect(filters.getByRole('group', { name: 'Language' })).toHaveCount(0)
 
-    await filters.getByRole('checkbox', { name: /^Ayah by ayah/ }).click()
-    await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
-    await expect(filters.getByRole('checkbox', { name: /^Ayah by ayah/ })).toHaveAttribute('aria-checked', 'true')
+    await filters.getByRole('checkbox', { name: /^Ayah timings/ }).click()
+    await expect(page).toHaveURL(/\/resources\/recitation\?timing=ayah$/)
+    await expect(filters.getByRole('checkbox', { name: /^Ayah timings/ })).toHaveAttribute('aria-checked', 'true')
     await closeFilters(page, phone)
 
     const search = page.getByRole('searchbox', { name: 'Search recitations' })
     await search.fill('zzzz')
-    await expect(page).toHaveURL(/\/resources\/recitation\?q=zzzz&granularity=1_ayah$/)
+    await expect(page).toHaveURL(/\/resources\/recitation\?q=zzzz&timing=ayah$/)
     await expect(page.getByText('Nothing matches this search')).toBeVisible()
 
     // The clear button sits at the field's end; clicking it searches again, like typing.
     const box = (await search.boundingBox())!
     await page.mouse.click(box.x + box.width - 8, box.y + box.height / 2)
     await expect(search).toHaveValue('')
-    await expect(page).toHaveURL(/\/resources\/recitation\?granularity=1_ayah$/)
+    await expect(page).toHaveURL(/\/resources\/recitation\?timing=ayah$/)
     await expect(page.locator('main article').first()).toBeVisible()
 
     // A second value of a facet widens it.
     filters = await openFilters(page, phone)
-    await filters.getByRole('checkbox', { name: /^Surah by surah/ }).click()
-    await expect(page).toHaveURL(/\?granularity\[\]=1_ayah&granularity\[\]=1_chapter$/)
+    await filters.getByRole('checkbox', { name: /^Word timings/ }).click()
+    await expect(page).toHaveURL(/\?timing\[\]=ayah&timing\[\]=word$/)
   })
 
   test('a long facet has a field to find a value, and shows all of them when asked', async ({ page }, testInfo) => {

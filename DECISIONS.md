@@ -377,13 +377,26 @@ them is in [`AGENTS.md`](AGENTS.md).
   group by their reciter link, translations and transliterations by language, tafsirs by work, Quran
   text by its text type and the record types by kind (`Catalog::Grouping`). A key comes from a
   link, a content meta key or an editor's `group` override, never from a resource's name or the
-  length of its audio. Two packagings of one recording share a pill only where
-  `gapless_recitation_id` links them. A resource with no key, and an older version, keeps its own
+  length of its audio. A resource with no key, and an older version, keeps its own
   card. Pages are counted in cards; totals and facet counts stay per resource.
 - **Why:** a name pattern puts two different things on one card without anybody seeing it, and a card
   that is not grouped is only less tidy.
 - **Cost:** recitations without a reciter link and tafsirs without a work stay on cards of their own
   until an editor fills them in (next entry).
+
+### A recitation is listed gapless, and its ayah by ayah clips go with it
+
+- **Decision:** a recording that is published both as surah files and as ayah files is one entry of the catalog,
+  the gapless one (`Derived::Values#clips_of`, `SearchQuery#merge_clips`). It is found by the names of its clips,
+  counts their downloads, and links them near the end of its page. The clips keep their own page, downloads,
+  API entry and CLI slug. The two belong together where `gapless_recitation_id` links them, or where the
+  reciter has exactly one gapless recording in that style and the riwayat do not differ
+  (`Catalog::Recitations`). A recording with no published gapless version keeps its entry, with a note.
+- **Why:** how the files are cut is not a choice a listener makes, and two entries of one recording read as two.
+  The gapless recordings have the current timings.
+- **Cost:** counts on the home and catalog pages are of recordings, so they are lower than the number of
+  published resources in the public API. Ayah files of another recording by the same reciter in the same style
+  would be listed with the wrong one until an editor links them.
 
 ### Missing reciters, styles, riwayat and tafsir works are filled in through a reviewed manifest
 
@@ -402,7 +415,7 @@ them is in [`AGENTS.md`](AGENTS.md).
 
 ### The timing level comes from one sample ayah, and segments are not in the fingerprint
 
-- **Decision:** a recitation has word, ayah or no timing by the segment rows of ayah 1:2
+- **Decision:** a recitation has letter and word, word, ayah or no timing by the segment rows of ayah 1:2
   (`Catalog::Recitations`, one grouped query). `audio_segments` is not in `Derived.fingerprint`.
 - **Why:** the table holds a row per ayah of every recitation, so counting it on each request would
   cost more than the page. The sample is enough to name the level, and its index makes it cheap.
@@ -432,6 +445,19 @@ them is in [`AGENTS.md`](AGENTS.md).
   them play through `lib/player.ts`, which lets one sound at a time and loads nothing before play.
 - **Why:** word timings leave short gaps, so a highlight that follows them exactly flickers.
 - **Cost:** an ayah also stays lit in the pause after it, which the detail player did not do before.
+
+### Letters are a layer of their own, drawn as shapes
+
+- **Decision:** a recording with letter timings lights its letters or its words, as the listener chooses, never
+  both. `lib/letters.ts` matches the timed letters to the text on screen in order, and `lib/letter-shapes.ts` draws
+  the word being recited as an SVG shape for each letter, with HarfBuzz (`harfbuzzjs`) in the browser. Both load on
+  the first play. `Audio::LetterTimings` says which letter timings may be served: not those on licence hold, nor
+  those of a surah that does not match its audio. Previews carry them packed (`LetterTimings.pack`).
+- **Why:** no CSS colours part of a joined word safely in every browser: a span for each letter breaks Safari's
+  word spacing, and the Custom Highlight API cuts off ink in Chrome. Shaping in the browser keeps the shapes out
+  of the cached previews. The two layers are timed apart and can disagree.
+- **Cost:** the first play with letters loads about 180 KB of WebAssembly and the font again as TrueType; until they are
+  in, or when they fail, the words light. Shapes of a few words the font draws as one glyph differ a little in width from the text.
 
 ### No Hafs text beside another riwayah
 

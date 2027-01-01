@@ -26,6 +26,8 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 - **Timing level**: how fine a recitation's timings are: `word`, `ayah` or `none`
   (`Catalog::Recitations`).
 - **Phrase**: words of a search that name a filter, such as "word timing" (`Catalog::SearchPhrases`).
+- **Backfill manifest**: a generated CSV of the reciters, styles, riwayat and tafsir works no row
+  records, which editors review and approve (`Catalog::BackfillManifest`). It is not committed.
 - **Review report**: a generated file that lists the known data errors, for the data team. It is
   generated on demand (`bin/rails catalog:review_report`) and is not committed.
 - **Download mode**: one setting, `QUL_DOWNLOAD_MODE`, with two values. `sign_in`: Rails asks

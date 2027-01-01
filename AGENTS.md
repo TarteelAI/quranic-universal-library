@@ -659,7 +659,11 @@ proxy in front of the container. GitHub Actions builds `linux/amd64` on native `
   fingerprint, and what a recitation's rows add is in `Catalog::Recitations` (DECISIONS.md).
 - **Backfills** are idempotent and keyed on stable fields, because editors keep changing
   production while development runs on the snapshot. `bin/rails catalog:backfill` only gives a
-  slug to resources that have none. Never fill a blank riwayah in as Hafs.
+  slug to resources that have none. `bin/rails catalog:backfill_manifest` writes the missing
+  reciters, styles, riwayat and tafsir works to a CSV under `tmp/` for editors, and
+  `bin/rails catalog:apply_manifest` says what the rows they approved would change, and
+  `catalog:apply_manifest[,apply]` stores them (`Catalog::BackfillManifest`).
+  Never fill a blank riwayah in as Hafs, and never commit the file.
 - **Cache.** Test and development use `null_store`; build nothing that needs the cache to be
   correct.
 - **File URLs.** Without the storage variables a blob URL points at a placeholder host locally.

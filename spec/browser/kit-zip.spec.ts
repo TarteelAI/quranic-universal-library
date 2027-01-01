@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 
 import type { Page } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect as baseExpect, test } from './support/test'
 
 // "Download kit" (components/qul/zip-download.tsx) on the development clone: a signed-out visitor
@@ -48,9 +49,7 @@ async function signInFromKit(page: Page, email: string) {
   await page.goto(KIT)
   await hydrated(page)
   await page.getByRole('main').getByRole('link', { name: 'Sign in to download' }).click()
-  await page.locator('#user_email').fill(email)
-  await page.locator('#user_password').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await sendSignIn(page, email, PASSWORD)
   await expect(page).toHaveURL(new RegExp(`${KIT}$`))
   await hydrated(page)
 }

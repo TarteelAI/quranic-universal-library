@@ -1,5 +1,6 @@
 import type { Page, Request } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 // The Inertia visits the page sends to `path` (not the partial reloads of its deferred props),
@@ -82,9 +83,7 @@ test.describe('prefetch', () => {
 
   test('a page fetched ahead while signed in is not shown after sign-out', async ({ page }) => {
     await page.goto('/users/sign_in?user_return_to=%2Fresources%2Fmushaf-layout')
-    await page.locator('#user_email').fill('reader@example.test')
-    await page.locator('#user_password').fill('fake-account-password')
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, 'reader@example.test', 'fake-account-password')
     await expect(page).toHaveURL(/\/resources\/mushaf-layout$/)
     await hydrated(page)
     const card = page.getByTestId('resource-card').first().getByRole('link').first()

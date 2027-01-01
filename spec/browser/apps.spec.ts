@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 async function hydrated(page: Page) {
@@ -102,9 +103,7 @@ test.describe('app submission form', () => {
   const form = (page: Page) => page.getByRole('dialog', { name: 'Submit your app' })
 
   async function fillSignIn(page: Page, email: string) {
-    await page.locator('#user_email').fill(email)
-    await page.locator('#user_password').fill(PASSWORD)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, email, PASSWORD)
   }
 
   async function signIn(page: Page) {

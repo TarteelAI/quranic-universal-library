@@ -4,7 +4,7 @@ import * as React from 'react'
 
 import { Container, SiteShell } from '@/components/layout'
 import { FontFaces, V4_PALETTE } from '@/components/previews/fonts'
-import { usePlayer } from '@/components/previews/recitation-player'
+import { riwayahNote } from '@/components/previews/recitation-card'
 import { Html } from '@/components/previews/text-preview'
 import { PageHeader } from '@/components/qul/page-header'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { Input, Label, Select } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/misc'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { highlight, type WordTime } from '@/lib/highlight'
+import { usePlayer } from '@/lib/player'
 import { cn } from '@/lib/utils'
 import { search } from '@/routes'
 import type { SiteAyahsShow } from '@/types/serializers'
@@ -665,7 +667,7 @@ function RecitationTab({
 type Audio = NonNullable<NonNullable<SiteAyahsShow['recitation']>['audio']>
 
 function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
-  const { audio: element, events, started, play, pause, playing, ms } = usePlayer([audio.url])
+  const { audio: element, events, started, play, pause, playing, failed, ms } = usePlayer([audio.url])
   const start = audio.from ?? 0
   const end = audio.to
 
@@ -679,22 +681,18 @@ function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
     for (const word of audio.words) if (!times.has(word.position)) times.set(word.position, word.from)
     return times
   }, [audio.words])
-  const current = audio.words.find((word) => word.from <= ms && ms < word.to)?.position ?? null
+  const timed = React.useMemo(
+    () => [{ track: 0, from: start, to: end, times: audio.words.map((w): WordTime => [w.position, w.from, w.to]) }],
+    [audio.words, start, end],
+  )
+  const over = end !== null && ms >= end
+  const current = started && !over ? highlight(timed, 0, ms).word : null
   const elapsed = Math.max(ms - start, 0)
-
-  // With preload="none" the file has no metadata yet on the first play, and some browsers drop a
-  // position set before it loads: set it again once it has.
-  const playAt = (at: number) => {
-    play(0, at)
-    const media = element.current
-    if (media && media.readyState < HTMLMediaElement.HAVE_METADATA) {
-      media.addEventListener('loadedmetadata', () => (media.currentTime = at / 1000), { once: true })
-    }
-  }
+  const playAt = (at: number) => play(0, at)
 
   const toggle = () => {
     if (playing) pause()
-    else playAt(!started || (end !== null && ms >= end) || ms < start ? start : ms)
+    else playAt(!started || over || ms < start ? start : ms)
   }
 
   return (
@@ -710,7 +708,13 @@ function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
         </span>
         <Badge variant="outline">{audio.granularity === 'surah' ? 'From the surah file' : 'Ayah file'}</Badge>
       </div>
-      <p dir="rtl" lang="ar" className="text-right text-3xl leading-[2.2]" style={{ fontFamily: `'${font}'` }}>
+      {!audio.hafs && <p className="text-sm text-muted-foreground">{riwayahNote(audio.riwayah)}</p>}
+      <p
+        dir="rtl"
+        lang="ar"
+        className="text-right text-3xl leading-[2.2] empty:hidden"
+        style={{ fontFamily: `'${font}'` }}
+      >
         {audio.ayahWords.map((word) => {
           const from = firstTimes.get(word.position)
           return (
@@ -720,7 +724,7 @@ function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
                   type="button"
                   className={cn(
                     'rounded-md px-0.5 transition-colors hover:bg-muted',
-                    current === word.position && 'bg-warning-subtle',
+                    current === word.position && 'bg-highlight',
                   )}
                   onClick={() => playAt(from)}
                 >
@@ -733,7 +737,12 @@ function AyahPlayer({ audio, font }: { audio: Audio; font: string }) {
           )
         })}
       </p>
-      {audio.words.length === 0 && (
+      {failed && (
+        <p role="status" className="text-sm text-error">
+          This recording could not be loaded. Press play to try again.
+        </p>
+      )}
+      {audio.hafs && audio.words.length === 0 && (
         <p className="text-sm text-muted-foreground">This recitation has no word times, so no word is highlighted.</p>
       )}
     </div>

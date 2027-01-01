@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResourceCard } from '@/components/qul/resource-card'
 import {
   cardAyahRecitationPreview,
+  cardRecordsPreview,
+  cardWarshRecitationPreview,
   cardFontPreview,
   cardLayoutPreview,
   cardRecitationPreview,
@@ -119,13 +121,13 @@ describe('CardPreview', () => {
     expect(well.getAttribute('aria-busy')).toBe('true')
     expect(well.className).toContain('motion-safe:animate-pulse')
     expect(well.querySelector('[data-line]')).toBeNull()
-    expect(well.firstElementChild!.className).toBe('h-40')
+    expect(well.firstElementChild!.className).toBe('h-56')
 
     await act(async () => pending.forEach((resolve) => resolve()))
     await waitFor(() => expect(well.dataset.state).toBe('loaded'))
     expect(well.querySelectorAll('[data-line]')).toHaveLength(3)
     expect(well.className).not.toContain('animate-pulse')
-    expect(well.firstElementChild!.className).toBe('h-40')
+    expect(well.firstElementChild!.className).toBe('h-56')
   })
 
   it('adds a font that several cards draw in to the page once', async () => {
@@ -157,7 +159,7 @@ describe('CardPreview', () => {
     await waitFor(() => expect(well.dataset.state).toBe('empty'))
     expect(well.textContent).toBe('No preview')
     expect(screen.queryByText(cardFontPreview.text)).toBeNull()
-    expect(well.firstElementChild!.className).toBe('h-14')
+    expect(well.firstElementChild!.className).toBe('h-15')
   })
 
   it('takes a font that failed off the page, so the next card that needs it tries again', async () => {
@@ -236,7 +238,60 @@ describe('CardPreview', () => {
     fireEvent.ended(audio)
     expect(audio.getAttribute('src')).toBe(cardAyahRecitationPreview.tracks[1])
     expect(play).toHaveBeenCalledTimes(2)
-    expect(screen.getByText(/one file per ayah/)).toBeDefined()
+  })
+
+  it('lights the words of a recitation as it plays, and pauses it when another one starts', async () => {
+    fontSet()
+    respond(cardRecitationPreview)
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+      this.dispatchEvent(new Event('play'))
+      return Promise.resolve()
+    })
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+      this.dispatchEvent(new Event('pause'))
+    })
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockReturnValue(5)
+    render(
+      <>
+        {card('recitation')}
+        {card('recitation')}
+      </>,
+    )
+    scrollOnScreen()
+    const buttons = await screen.findAllByRole('button', { name: 'Play Surah Al-Fatihah' })
+    const wells = screen.getAllByTestId('recitation-card')
+
+    fireEvent.click(buttons[0])
+    act(() => vi.advanceTimersToNextFrame())
+    expect(wells[0].querySelector('[data-lit]')?.textContent).toBe('ٱلْحَمْدُ')
+    expect(wells[0].textContent).toContain('Ayah 1:2')
+    expect(wells[1].querySelector('[data-lit]')).toBeNull()
+
+    fireEvent.click(buttons[1])
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(wells.map((well) => well.dataset.playing)).toEqual(['false', 'true'])
+    vi.useRealTimers()
+  })
+
+  it('shows no Hafs words for a recitation in another riwayah, which still plays', async () => {
+    respond(cardWarshRecitationPreview)
+    render(card('recitation'))
+    scrollOnScreen()
+
+    expect(await screen.findByText(/^Recited in Warsh/)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Play Surah Al-Fatihah' })).toBeDefined()
+    expect(document.querySelector('[data-words]')).toBeNull()
+  })
+
+  it('shows the first records of a dataset', async () => {
+    fontSet()
+    respond(cardRecordsPreview)
+    render(card('records'))
+    scrollOnScreen()
+
+    expect((await screen.findByText('1:1:1')).closest('li')?.textContent).toBe('1:1:1بِسْمِس م و')
+    expect(screen.getByText('1:1 to 2:141')).toBeDefined()
   })
 
   it('shows a script ayah in its fonts, and a translation in its language and direction', async () => {
@@ -307,7 +362,7 @@ describe('CardPreview', () => {
     expect(well.textContent).toBe('No preview')
     expect(well.querySelector('svg')).not.toBeNull()
     expect(well.getAttribute('aria-busy')).toBe('false')
-    expect(well.firstElementChild!.className).toBe('h-28')
+    expect(well.firstElementChild!.className).toBe('h-32')
     expect(screen.getByRole('link', { name: 'Sahih International' })).toBeDefined()
   })
 
@@ -327,6 +382,6 @@ describe('CardPreview', () => {
     const well = screen.getByTestId('card-preview')
     await waitFor(() => expect(well.dataset.state).toBe('empty'))
     expect(well.textContent).toBe('No preview')
-    expect(well.firstElementChild!.className).toBe('h-40')
+    expect(well.firstElementChild!.className).toBe('h-56')
   })
 })

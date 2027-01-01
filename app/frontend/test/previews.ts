@@ -3,6 +3,7 @@ import type {
   PreviewsCardFont,
   PreviewsCardLayout,
   PreviewsCardRecitation,
+  PreviewsCardRecords,
   PreviewsCardScript,
   PreviewsCardText,
   PreviewsFont,
@@ -110,7 +111,7 @@ const surahs = [
   { number: 114, name: 'An-Nas', versesCount: 6 },
 ]
 
-// Al-Fatihah by Mahmoud Khalil Al-Husary (mujawwad), with the segment times of the snapshot.
+// Al-Fatihah with the start and end of each ayah; the words of an ayah share its time evenly.
 const fatihah: [string, number, number][] = [
   ['بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ', 0, 4470],
   ['ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ', 4670, 12540],
@@ -121,11 +122,25 @@ const fatihah: [string, number, number][] = [
   ['صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ', 55940, 75389],
 ]
 
+function wordTimes(count: number, from: number, to: number) {
+  const length = (to - from) / count
+  return Array.from({ length: count }, (_, index): [number, number, number] => [
+    index + 1,
+    Math.round(from + index * length),
+    Math.round(from + (index + 1) * length),
+  ])
+}
+
 export const recitationPreview: PreviewsRecitation = {
   kind: 'recitation',
   granularity: 'surah',
   highlights: true,
+  timing: 'word',
+  hafs: true,
+  riwayah: 'Hafs',
   tracks: ['https://audio-cdn.tarteel.ai/quran/surah/husary/mujawwad/mp3/001.mp3'],
+  durations: [76000],
+  font: font('qpc-hafs', 'hafs/qpc-hafs'),
   surah: surahs[0],
   ayahs: fatihah.map(([text, from, to], index) => ({
     key: `1:${index + 1}`,
@@ -134,6 +149,9 @@ export const recitationPreview: PreviewsRecitation = {
     track: 0,
     from,
     to,
+    words: text.split(' '),
+    marker: '١٢٣٤٥٦٧'[index],
+    times: wordTimes(text.split(' ').length, from, to),
   })),
   surahs,
 }
@@ -141,14 +159,37 @@ export const recitationPreview: PreviewsRecitation = {
 export const unsegmentedRecitationPreview: PreviewsRecitation = {
   ...recitationPreview,
   highlights: false,
-  ayahs: recitationPreview.ayahs.map((ayah) => ({ ...ayah, from: null, to: null })),
+  timing: 'none',
+  ayahs: recitationPreview.ayahs.map((ayah) => ({ ...ayah, from: null, to: null, times: [] })),
+}
+
+// Ayah times but no word times.
+export const ayahTimedRecitationPreview: PreviewsRecitation = {
+  ...recitationPreview,
+  timing: 'ayah',
+  ayahs: recitationPreview.ayahs.map((ayah) => ({ ...ayah, times: [] })),
+}
+
+// Another riwayah: the Hafs text is not sent.
+export const warshRecitationPreview: PreviewsRecitation = {
+  ...recitationPreview,
+  hafs: false,
+  riwayah: 'Warsh',
+  ayahs: recitationPreview.ayahs.map((ayah) => ({ ...ayah, text: null, words: [], marker: null })),
 }
 
 export const ayahRecitationPreview: PreviewsRecitation = {
   ...recitationPreview,
   granularity: 'ayah',
   tracks: fatihah.map((_, index) => `https://audio-cdn.tarteel.ai/quran/alafasy/00100${index + 1}.mp3`),
-  ayahs: recitationPreview.ayahs.map((ayah, index) => ({ ...ayah, track: index, from: 0, to: null })),
+  durations: fatihah.map(([, from, to]) => to - from),
+  ayahs: recitationPreview.ayahs.map((ayah, index) => ({
+    ...ayah,
+    track: index,
+    from: 0,
+    to: null,
+    times: wordTimes(ayah.words.length, 0, ayah.to! - ayah.from!),
+  })),
 }
 
 export const translationPreview: PreviewsText = {
@@ -227,25 +268,30 @@ export const cardLayoutPreview: PreviewsCardLayout = {
   page: { number, fontCode, textFont, ...decorations, lines },
 }
 
-export const cardRecitationPreview: PreviewsCardRecitation = {
-  kind: 'recitation',
-  granularity: recitationPreview.granularity,
-  highlights: recitationPreview.highlights,
-  tracks: recitationPreview.tracks,
-  surah: recitationPreview.surah,
+function cardRecitation(preview: PreviewsRecitation): PreviewsCardRecitation {
+  const { kind, granularity, highlights, timing, hafs, riwayah, tracks, durations, surah, font, ayahs } = preview
+  const passage = ayahs.map(({ key, track, from, to, words, marker, times }) => ({
+    key,
+    track,
+    from,
+    to,
+    words,
+    marker,
+    times,
+  }))
+  return { kind, granularity, highlights, timing, hafs, riwayah, tracks, durations, surah, font, passage }
 }
 
-export const cardAyahRecitationPreview: PreviewsCardRecitation = {
-  ...cardRecitationPreview,
-  granularity: 'ayah',
-  tracks: ayahRecitationPreview.tracks,
-}
+export const cardRecitationPreview = cardRecitation(recitationPreview)
+export const cardAyahRecitationPreview = cardRecitation(ayahRecitationPreview)
+export const cardWarshRecitationPreview = cardRecitation(warshRecitationPreview)
 
 export const cardScriptPreview: PreviewsCardScript = {
   kind: 'script',
   granularity: scriptPreview.granularity,
   rendering: scriptPreview.rendering,
   fontCode: scriptPreview.fontCode,
+  riwayah: null,
   fonts: scriptPreview.fonts,
   ayah: scriptPreview.ayahs[0],
 }
@@ -270,4 +316,13 @@ export const cardV4FontPreview: PreviewsCardFont = {
   fontCode: 'v4-tajweed',
   text: 'ﱁ ﱂ ﱃ ﱄ',
   font: font('v4-p1', 'v4/p1', true),
+}
+
+export const cardRecordsPreview: PreviewsCardRecords = {
+  kind: 'records',
+  locale: { code: 'en', direction: 'ltr' },
+  records: [
+    { key: '1', label: '1:1:1', arabic: 'بِسْمِ', text: null, tag: 'س م و' },
+    { key: '2', label: 'Juz 1', arabic: null, text: '1:1 to 2:141', tag: null },
+  ],
 }

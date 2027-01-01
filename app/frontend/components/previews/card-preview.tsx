@@ -1,4 +1,3 @@
-import { PauseIcon, PlayIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { ResourceIcon } from '@/components/qul/icons'
@@ -10,12 +9,14 @@ import type {
   PreviewsCardFont,
   PreviewsCardLayout,
   PreviewsCardRecitation,
+  PreviewsCardRecords,
   PreviewsCardScript,
   PreviewsCardText,
 } from '@/types/serializers'
 
 import { FontFaces, type FontStatus, previewFonts, REVEAL, usePreviewFonts, type PreviewFonts } from './fonts'
 import { MushafLine, pageFonts } from './mushaf-page'
+import { RecitationCard, type RecitationControls } from './recitation-card'
 import { AyahText } from './script-preview'
 import { Html, localeClass, nastaliq } from './text-preview'
 
@@ -26,10 +27,11 @@ type CardPreviewData =
   | PreviewsCardScript
   | PreviewsCardFont
   | PreviewsCardText
+  | PreviewsCardRecords
 
 type State = { status: 'pending' | 'failed' } | { status: 'loaded'; data: CardPreviewData }
 
-// The fonts a card's preview draws in (the recitation card's text is the interface's).
+// The fonts a card's preview draws in.
 function cardFonts(data: CardPreviewData): PreviewFonts {
   switch (data.kind) {
     case 'layout':
@@ -41,18 +43,29 @@ function cardFonts(data: CardPreviewData): PreviewFonts {
     case 'text':
       return previewFonts([], data.entry.ayahs.map((ayah) => ayah.text).join(' '))
     case 'recitation':
-      return previewFonts([])
+      return previewFonts(data.hafs && data.font ? [data.font] : [])
+    case 'records':
+      return previewFonts(
+        [],
+        data.records
+          .map((record) => record.arabic ?? '')
+          .join(' ')
+          .trim(),
+      )
   }
 }
 
 // The well's height per kind, the same while loading and once loaded, so cards keep their size.
 const HEIGHT: Record<CardPreviewKind, string> = {
-  layout: 'h-40',
-  recitation: 'h-14',
-  script: 'h-14',
-  font: 'h-14',
-  text: 'h-28',
+  layout: 'h-56',
+  recitation: 'h-42',
+  script: 'h-22',
+  font: 'h-15',
+  text: 'h-32',
+  records: 'h-28',
 }
+// In a row of the list, where the row names the version: the sample alone.
+const ROW_HEIGHT: Partial<Record<CardPreviewKind, string>> = { script: 'h-11', text: 'h-11' }
 
 // How far outside the viewport a card starts loading its preview.
 const ROOT_MARGIN = '200px'
@@ -85,12 +98,20 @@ function usePaletteName() {
 }
 
 // A layout's page. `className` sets the page's type size (and so its size) and colours.
-export function LayoutThumbnail({ preview, className }: { preview: PreviewsCardLayout; className?: string }) {
+export function LayoutThumbnail(props: { preview: PreviewsCardLayout; className?: string }) {
+  return (
+    <div className="flex h-full justify-center overflow-hidden">
+      <LayoutPage {...props} />
+    </div>
+  )
+}
+
+function LayoutPage({ preview, className }: { preview: PreviewsCardLayout; className?: string }) {
   const { page } = preview
   const v4 = page.textFont !== null && page.fontCode === 'v4-tajweed'
   const palette = usePaletteName()
   return (
-    <div className="flex h-full justify-center overflow-hidden">
+    <>
       <FontFaces fonts={[]} palette={v4 && page.textFont ? [page.textFont] : []} paletteName={palette} />
       <div
         dir="rtl"
@@ -107,76 +128,63 @@ export function LayoutThumbnail({ preview, className }: { preview: PreviewsCardL
           <MushafLine key={line.number} line={line} fonts={page} />
         ))}
       </div>
-    </div>
+    </>
   )
 }
 
-// A play button over the card's link. The <audio> element gets its source only when the
-// listener presses play, so nothing is downloaded before that. An ayah-by-ayah recitation has
-// one track per ayah, played one after the other.
-function RecitationControl({ preview }: { preview: PreviewsCardRecitation }) {
-  const audio = React.useRef<HTMLAudioElement>(null)
-  const [playing, setPlaying] = React.useState(false)
-  const track = React.useRef(0)
+// Draws one thing of any size as large as the well allows, in its middle. The well shows only in the
+// browser, once its fonts are in, so the measure is made before the first paint.
+function Fit({ children }: { children: React.ReactNode }) {
+  const box = React.useRef<HTMLDivElement>(null)
+  const content = React.useRef<HTMLDivElement>(null)
 
-  function toggle() {
-    const element = audio.current!
-    if (playing) {
-      element.pause()
-    } else {
-      if (!element.getAttribute('src')) element.src = preview.tracks[track.current]
-      void element.play()
+  React.useLayoutEffect(() => {
+    const fit = () => {
+      const { offsetWidth: width, offsetHeight: height } = content.current!
+      if (!width || !height) return
+      const scale = Math.min(box.current!.clientWidth / width, box.current!.clientHeight / height)
+      content.current!.style.transform = `translate(-50%, -50%) scale(${scale})`
     }
-  }
-
-  function next() {
-    const element = audio.current!
-    track.current = (track.current + 1) % preview.tracks.length
-    element.src = preview.tracks[track.current]
-    if (track.current === 0) setPlaying(false)
-    else void element.play()
-  }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(box.current!)
+    return () => observer.disconnect()
+  }, [])
 
   return (
-    <div className="flex h-full items-center gap-3">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? 'Pause' : `Play Surah ${preview.surah.name}`}
-        className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-transform hover:scale-105 [&_svg]:size-4 [&_svg]:fill-current"
-      >
-        {playing ? <PauseIcon /> : <PlayIcon className="ms-0.5" />}
-      </button>
-      <div className="min-w-0 text-sm">
-        <p className="truncate font-medium">Surah {preview.surah.name}</p>
-        <p className="text-xs text-muted-foreground">
-          {preview.surah.versesCount} ayahs
-          {preview.granularity === 'ayah' ? ' · one file per ayah' : preview.highlights && ' · ayah timings'}
-        </p>
+    <div ref={box} className="relative h-full overflow-hidden">
+      <div ref={content} className="absolute top-1/2 left-1/2 w-max">
+        {children}
       </div>
-      <audio
-        ref={audio}
-        preload="none"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={next}
-      />
     </div>
   )
 }
 
-function ScriptLine({ preview }: { preview: PreviewsCardScript }) {
+// What the sample is, over it: the ayah, and whose version it is.
+function Caption({ children }: { children: React.ReactNode }) {
+  return <p className="mb-1.5 h-4.5 truncate text-xs text-muted-foreground">{children}</p>
+}
+
+function ScriptLine({ preview, row }: { preview: PreviewsCardScript; row: boolean }) {
   const v4 = preview.fontCode === 'v4-tajweed'
   const palette = usePaletteName()
   return (
     <>
       <FontFaces fonts={[]} palette={v4 ? preview.fonts : []} paletteName={palette} />
+      {!row && (
+        <Caption>
+          Ayah {preview.ayah.key}
+          {preview.riwayah && ` in the ${preview.riwayah} numbering`}
+        </Caption>
+      )}
       <p
         dir="rtl"
+        lang="ar"
         className={cn(
-          'flex h-full items-center justify-center overflow-hidden text-2xl leading-loose whitespace-nowrap',
+          'flex items-center overflow-hidden text-[28px] leading-[2] tracking-normal whitespace-pre',
+          row ? 'h-11' : 'h-16',
           preview.rendering === 'html' && 'tajweed',
-          preview.rendering === 'image' && '[&_img]:h-7',
+          preview.rendering === 'image' && '[&_img]:h-8 dark:[&_img]:invert',
         )}
         style={{ fontPalette: v4 ? palette : undefined }}
       >
@@ -186,8 +194,8 @@ function ScriptLine({ preview }: { preview: PreviewsCardScript }) {
   )
 }
 
-// A line in the font: the start of its sample, or a line of page 1 in a page font's file. A line
-// longer than the card starts at its right edge and runs out of view.
+// A line in the font, as large as the well allows: the start of its sample, or a line of page 1 in a page
+// font's file. A glyph font draws some signs as ligatures, which letter spacing would break.
 function FontLine({ preview }: { preview: PreviewsCardFont }) {
   const { font } = preview
   const v4 = preview.fontCode === 'v4-tajweed'
@@ -195,27 +203,47 @@ function FontLine({ preview }: { preview: PreviewsCardFont }) {
   return (
     <>
       <FontFaces fonts={[]} palette={v4 ? [font] : []} paletteName={palette} />
-      <p
-        dir="rtl"
-        className="flex h-full items-center justify-center-safe overflow-hidden text-2xl leading-loose whitespace-nowrap"
-        style={{ fontFamily: `'${font.family}'`, fontPalette: v4 ? palette : undefined }}
-      >
-        {preview.text}
-      </p>
+      <Fit>
+        <p
+          dir="rtl"
+          className="px-1 text-2xl leading-[1.8] tracking-normal whitespace-nowrap"
+          style={{ fontFamily: `'${font.family}'`, fontPalette: v4 ? palette : undefined }}
+        >
+          {preview.text}
+        </p>
+      </Fit>
     </>
   )
 }
 
-function TextAyah({ preview }: { preview: PreviewsCardText }) {
+// An ayah in a translation or transliteration under the Arabic it renders; a tafsir, which is longer,
+// and a row of the list show the text alone.
+function TextAyah({ preview, row }: { preview: PreviewsCardText; row: boolean }) {
   const { entry, locale } = preview
-  // A Nastaliq line is taller, so two of them fill the well that three Naskh or Latin lines do.
-  const textClass = cn('text-sm leading-snug', nastaliq(locale) ? 'line-clamp-2' : 'line-clamp-3')
+  const category = React.useContext(cardCategory)
+  const alone = row || category === 'tafsir'
+  const wordByWord = preview.granularity === 'word'
+  const tall = nastaliq(locale)
+  // A Nastaliq line is taller, so fewer of them fill the same space.
+  const lines = row
+    ? tall
+      ? 'line-clamp-1'
+      : 'line-clamp-2'
+    : alone
+      ? tall
+        ? 'line-clamp-2'
+        : 'line-clamp-4'
+      : 'line-clamp-2'
+  const textClass = cn('text-sm leading-[22px]', lines)
   return (
-    <div className="flex h-full flex-col gap-1.5 overflow-hidden">
-      <p dir="rtl" lang="ar" className="truncate font-arabic text-lg leading-normal">
-        {entry.ayahs.map((ayah) => ayah.text).join(' ')}
-      </p>
-      {preview.granularity === 'word' ? (
+    <div className={cn('flex h-full flex-col overflow-hidden', row && 'justify-center')}>
+      {!row && <Caption>Ayah {entry.ayahs.map((ayah) => ayah.key).join(', ')}</Caption>}
+      {!alone && (
+        <p dir="rtl" lang="ar" className="mb-1 h-10 shrink-0 truncate font-arabic text-xl leading-10 tracking-normal">
+          {entry.ayahs.map((ayah) => ayah.text).join(' ')}
+        </p>
+      )}
+      {wordByWord ? (
         <p lang={locale.code} dir={locale.direction} className={localeClass(locale, textClass)}>
           {entry.words.map((word) => word.text).join(' · ')}
         </p>
@@ -226,18 +254,56 @@ function TextAyah({ preview }: { preview: PreviewsCardText }) {
   )
 }
 
-function Body({ data }: { data: CardPreviewData }) {
+// The first records of a dataset, one to a row: its key, then its Arabic and tag, or its text.
+function RecordRows({ preview }: { preview: PreviewsCardRecords }) {
+  const { records, locale } = preview
+  return (
+    <ul className="flex h-full flex-col divide-y overflow-hidden text-sm">
+      {records.map((record) => (
+        <li key={record.key} className="flex min-h-0 items-baseline gap-4 py-1.5 first:pt-0">
+          <span className="max-w-2/5 shrink-0 truncate font-medium">{record.label}</span>
+          {record.arabic ? (
+            <span
+              dir="rtl"
+              lang="ar"
+              className="min-w-0 flex-1 truncate font-arabic text-base leading-6 tracking-normal"
+            >
+              {record.arabic}
+              {record.tag && <span className="ms-4 text-muted-foreground">{record.tag}</span>}
+            </span>
+          ) : (
+            <span
+              lang={locale.code}
+              dir={locale.direction}
+              className={cn('min-w-0 flex-1 text-muted-foreground', records.length === 1 ? 'line-clamp-4' : 'truncate')}
+            >
+              {record.text ?? record.tag}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Body({ data, row, controls }: { data: CardPreviewData; row: boolean; controls?: RecitationControls }) {
   switch (data.kind) {
     case 'layout':
-      return <LayoutThumbnail preview={data} />
+      return (
+        <Fit>
+          <LayoutPage preview={data} className="text-[16px]" />
+        </Fit>
+      )
     case 'recitation':
-      return <RecitationControl preview={data} />
+      return <RecitationCard preview={data} controls={controls} />
     case 'script':
-      return <ScriptLine preview={data} />
+      return <ScriptLine preview={data} row={row} />
     case 'font':
       return <FontLine preview={data} />
     case 'text':
-      return <TextAyah preview={data} />
+      return <TextAyah preview={data} row={row} />
+    case 'records':
+      return <RecordRows preview={data} />
   }
 }
 
@@ -278,9 +344,24 @@ export function cardPreviewUrl(card: { type: string; toParam: string; previewVer
 // from the card, never from its content (`contain-inline-size`): a line that does not wrap (an
 // ayah run, a font line, a page) is cut at the edge instead of widening the card's grid track and
 // the page.
-export function CardPreview({ kind, url }: { kind: CardPreviewKind; url: string }) {
+export function CardPreview({
+  kind,
+  url,
+  row = false,
+  controls,
+  className,
+}: {
+  kind: CardPreviewKind
+  url: string
+  /** In a row of the list: a low well with the sample alone */
+  row?: boolean
+  /** For a recitation whose play buttons are outside the well */
+  controls?: RecitationControls
+  className?: string
+}) {
   const ref = React.useRef<HTMLDivElement>(null)
-  const seen = useSeen(ref)
+  // A press that asks to play does not wait for the well to come on screen.
+  const seen = useSeen(ref) || Boolean(controls?.autoPlay)
   const [state, setState] = React.useState<State>({ status: 'pending' })
   const data = state.status === 'loaded' ? state.data : null
   const fonts = usePreviewFonts(React.useMemo(() => data && cardFonts(data), [data]))
@@ -306,19 +387,21 @@ export function CardPreview({ kind, url }: { kind: CardPreviewKind; url: string 
     <div
       ref={ref}
       className={cn(
-        'm-1.5 mb-0 overflow-hidden rounded-lg bg-surface p-4 contain-inline-size',
+        'overflow-hidden rounded-lg bg-surface contain-inline-size',
+        kind === 'layout' ? 'p-2' : row ? 'px-3.5 py-1.5' : 'px-3.5 py-3',
         (well === 'waiting' || well === 'loading') && 'motion-safe:animate-pulse',
+        className,
       )}
       data-testid="card-preview"
       data-kind={kind}
       data-state={well}
       aria-busy={well === 'waiting' || well === 'loading'}
     >
-      <div className={HEIGHT[kind]}>
+      <div className={(row && ROW_HEIGHT[kind]) || HEIGHT[kind]}>
         {well === 'empty' && <NoPreview />}
         {well === 'loaded' && data && (
           <div className={cn('h-full', REVEAL)}>
-            <Body data={data} />
+            <Body data={data} row={row} controls={controls} />
           </div>
         )}
       </div>

@@ -31,9 +31,12 @@ export function flushPrefetchedOnWrite() {
 /**
  * Calls `callback` when a visit starts (to close a menu), but not for a prefetch: Inertia fires
  * `start` for those too, and a menu would close under the pointer resting on one of its links.
+ * With `background: false`, nor for a visit that runs beside the page (`async`: a deferred prop, a
+ * prop loaded once it is on screen).
  */
-export function onVisitStart(callback: () => void) {
+export function onVisitStart(callback: () => void, { background = true } = {}) {
   return router.on('start', (event) => {
-    if (!event.detail.visit.prefetch) callback()
+    const { prefetch, async } = event.detail.visit
+    if (!prefetch && (background || !async)) callback()
   })
 }

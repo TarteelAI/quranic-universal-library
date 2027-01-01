@@ -1,71 +1,119 @@
 # frozen_string_literal: true
 
 module Previews
-  # A recitation: the audio of one surah (`?surah=`) and the text of its ayahs.
+  # A recitation: the audio of one surah (`?surah=`), the text of its ayahs and the times of each
+  # ayah and word.
   #
   # A surah-by-surah recitation has one file for the surah. Where it has segment data, each ayah
-  # carries its start and end time in that file, so the player can show the ayah being recited;
-  # without segments the ayahs have no times. An ayah-by-ayah recitation has one file per ayah,
-  # played one after the other, so the playing file names the ayah.
+  # carries its start and end time in that file, and its words theirs, so the player can show what
+  # is being recited; without segments there are no times. An ayah-by-ayah recitation has one file
+  # per ayah, played one after the other, so the playing file names the ayah.
+  #
+  # The text is the Hafs text, so it is only shown with a recording that is not known to be in
+  # another riwayah (`hafs`, RecordingRiwayah); the ayahs of the others are the ones the recording itself times.
   class Recitation
-    Preview = Data.define(:granularity, :highlights, :surah, :surahs, :tracks, :ayahs) do
+    # `timing` is the level of this surah's times ('word', 'ayah' or 'none'); `durations` the length of
+    # each track in milliseconds (nil when unknown); `font` draws the words.
+    Preview = Data.define(:granularity, :highlights, :timing, :hafs, :riwayah, :surah, :surahs, :tracks, :durations,
+                          :font, :ayahs,) do
       def serializer = RecitationResource
     end
     # `track` indexes the preview's tracks; `from` and `to` are milliseconds into that track
-    # (nil when unknown; `to` nil means the end of the track).
-    Ayah = Data.define(:key, :number, :text, :track, :from, :to)
+    # (nil when unknown; `to` nil means the end of the track). `words` are the ayah's words in
+    # order, `marker` its end sign, and `times` the recited words as [word number, from, to]: a
+    # repeated word has a time for each time it is recited.
+    Ayah = Data.define(:key, :number, :text, :track, :from, :to, :words, :marker, :times)
 
-    def initialize(resource, query)
+    # The section editors file recordings of the other riwayat under, also before their riwayah is linked.
+    NON_HAFS_SECTION = 'Non-Hafs Recitations'
+    FONT = 'qpc-hafs'
+
+    def initialize(resource, query, fonts: Previews.font_resolver)
       @content = resource.resource_content
       @query = query
+      @fonts = fonts
     end
 
     def call
       @surahs = Previews.surahs
       @surah = Previews.surah(@query, @surahs)
-      @verses = Verse.where(chapter_id: @surah.number).order(:verse_number)
-                     .pluck(:verse_key, :verse_number, :text_uthmani)
       @content&.one_ayah? ? by_ayah : by_surah
     end
 
     private
 
-    def by_surah
+    def by_surah # rubocop:disable Metrics/AbcSize -- the file, its segments and their ayahs
       recitation = ::Audio::Recitation.find_by(resource_content_id: @content&.id)
       file = recitation && ::Audio::ChapterAudioFile.where(audio_recitation_id: recitation.id,
-                                                           chapter_id: @surah.number)
-                                                    .where.not(audio_url: [nil, '']).order(:id).first
+                                                           chapter_id: @surah.number,)
+        .where.not(audio_url: [nil, '']).order(:id).first
       return missing unless file
 
+      @riwayah = RecordingRiwayah.of(recitation)
       times = ::Audio::Segment.where(audio_recitation_id: recitation.id, chapter_id: @surah.number)
-                              .where.not(timestamp_from: nil)
-                              .pluck(:verse_number, :timestamp_from, :timestamp_to)
-                              .to_h { |number, from, to| [number, [from, to]] }
-      ayahs = @verses.map do |key, number, text|
-        from, to = times[number]
-        Ayah.new(key:, number:, text:, track: 0, from:, to:)
+        .where.not(timestamp_from: nil)
+        .pluck(:verse_number, :timestamp_from, :timestamp_to, :segments)
+        .to_h { |number, from, to, segments| [number, [from, to, segments]] }
+      ayahs = verses(times.keys).map do |verse|
+        from, to, segments = times[verse[:number]]
+        ayah(verse, track: 0, from:, to:, segments:)
       end
-      preview('surah', highlights: times.any?, tracks: [file.audio_url], ayahs:)
+      preview('surah', highlights: times.any?, tracks: [file.audio_url],
+                       durations: [milliseconds(file)], ayahs:,)
     end
 
-    def by_ayah
+    def by_ayah # rubocop:disable Metrics -- the files, then an ayah for each
       recitation = ::Recitation.find_by(resource_content_id: @content&.id)
       files = recitation ? AudioFile.where(recitation_id: recitation.id, chapter_id: @surah.number).to_a : []
-      urls = files.select { |file| file.url.present? || file[:audio_url].present? }
-                  .to_h { |file| [file.verse_number, file.audio_url] }
-      return missing if urls.empty?
+      files = files.select { |file| file.url.present? || file[:audio_url].present? }.index_by(&:verse_number)
+      return missing if files.empty?
 
+      @riwayah = RecordingRiwayah.of(recitation)
       tracks = []
-      ayahs = @verses.map do |key, number, text|
-        url = urls[number]
-        tracks << url if url
-        Ayah.new(key:, number:, text:, track: url && (tracks.size - 1), from: url && 0, to: nil)
+      ayahs = verses(files.keys).map do |verse|
+        file = files[verse[:number]]
+        tracks << file if file
+        ayah(verse, track: file && (tracks.size - 1), from: file && 0, to: nil, segments: file&.segments)
       end
-      preview('ayah', highlights: true, tracks:, ayahs:)
+      preview('ayah', highlights: true, tracks: tracks.map(&:audio_url),
+                      durations: tracks.map { |file| ayah_milliseconds(file) }, ayahs:,)
     end
 
-    def preview(granularity, **)
-      Preview.new(granularity:, surah: @surah, surahs: @surahs, **)
+    # The surah's ayahs with their Hafs text and words; for another riwayah only the numbers its own
+    # files or segments have.
+    def verses(numbers) # rubocop:disable Metrics/AbcSize -- two queries and how they join
+      return numbers.sort.map { |number| { key: "#{@surah.number}:#{number}", number: } } unless @riwayah.hafs
+
+      words = ::Word.joins(:verse).where(verses: { chapter_id: @surah.number }).reorder(:verse_id, :position)
+        .pluck('verses.verse_number', :char_type_name, :text_qpc_hafs).group_by(&:first)
+      Verse.where(chapter_id: @surah.number).order(:verse_number).pluck(:verse_key, :verse_number, :text_uthmani)
+        .map do |key, number, text|
+        marker, spoken = words.fetch(number, []).partition { |_, type, _| type == 'end' }
+        { key:, number:, text:, words: spoken.map(&:last), marker: marker.first&.last }
+      end
+    end
+
+    def ayah(verse, track:, from:, to:, segments:)
+      times = Ayahs::RecitationAudio.word_times(segments).map { |word| [word.position, word.from, word.to] }
+      Ayah.new(text: nil, words: [], marker: nil, track:, from:, to:, times:, **verse)
+    end
+
+    def milliseconds(file)
+      file.duration_ms.presence || file.duration&.then { |seconds| (seconds * 1000).round }
+    end
+
+    # Some ayah files have no length recorded: the end of the last word is close to it.
+    def ayah_milliseconds(file)
+      milliseconds(file) || Ayahs::RecitationAudio.word_times(file.segments).map(&:to).max
+    end
+
+    def preview(granularity, ayahs:, highlights:, **)
+      timing = if ayahs.any? { |ayah| ayah.times.any? } then 'word'
+               elsif granularity == 'surah' && highlights then 'ayah'
+               else 'none'
+               end
+      Preview.new(granularity:, highlights:, timing:, hafs: @riwayah.hafs, riwayah: @riwayah.name, ayahs:,
+                  surah: @surah, surahs: @surahs, font: @fonts.named(FONT), **,)
     end
 
     def missing

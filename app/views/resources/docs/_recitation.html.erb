@@ -2,10 +2,16 @@
   <h2>About recitation data</h2>
 
   <p>
-    Every recitation on QUL comes as audio files plus <strong>segment data</strong> — the timestamps that
-    say which word is being recited at which moment. Segments are what lets you highlight words as the
-    audio plays.
+    A recitation on QUL is a set of audio files. Many also have <strong>segment data</strong>: the timestamps that
+    say which word is being recited at which moment, so you can highlight words as the audio plays.
   </p>
+
+  <p>Each recitation has one of three timing levels, which its card in the catalog names:</p>
+  <ul>
+    <li>Word timings: a start and an end for each word. You can highlight word by word.</li>
+    <li>Ayah timings: a start and an end for each ayah in the surah's file. You can highlight the whole ayah.</li>
+    <li>No timing: audio only.</li>
+  </ul>
 
   <p>Recitations come in one of two shapes:</p>
 
@@ -95,6 +101,38 @@
     <li><code>timestamp_from</code> / <code>timestamp_to</code>: start and end of the ayah in the surah's file, in ms.</li>
     <li><code>segments</code>: word timings as JSON text.</li>
   </ul>
+
+  <h2>Gaps between word timings</h2>
+  <p>
+    The end of one word is often a little before the start of the next, as in the surah-by-surah example above, where
+    word 2 ends at 1622 and word 3 starts at 1662. If you light a word only between its start and its end, the
+    highlight flickers off in each of these gaps.
+  </p>
+  <p>The players on this site treat the timings like this, and your app can do the same:</p>
+  <ul>
+    <li>A word stays lit until the next word starts, also from the last word of an ayah to the first of the next.</li>
+    <li>
+      In a real pause, when 3 seconds or more pass before the next word, the word lets go 1.5 seconds after it ends.
+      Everything lets go when the audio ends.
+    </li>
+    <li>Word times can overlap. Of the words that hold the moment, the one that started last is lit.</li>
+    <li>A reciter can repeat words, so a word position can appear more than once in the same ayah. Keep the rows in order of time, and light the word again each time.</li>
+  </ul>
+  <div class="docs-code">
+    <div class="docs-code-header"><span>JavaScript</span></div>
+    <pre><code>// segments: every [word, start, end] of one audio file, in order of time
+function wordAt(segments, ms) {
+  const started = segments.filter(([, start]) =&gt; start &lt;= ms);
+  const holding = started.filter(([, , end]) =&gt; ms &lt; end);
+  const lit = holding.at(-1) ?? started.at(-1);
+  if (!lit) return null;
+
+  const [, , end] = lit;
+  const next = segments.find(([, start]) =&gt; start &gt; ms);
+  const pause = next &amp;&amp; next[1] - end &gt;= 3000;
+  return pause &amp;&amp; ms - end &gt;= 1500 ? null : lit;
+}</code></pre>
+  </div>
 
   <div class="docs-callout docs-callout-info">
     Some surah-by-surah recitations also have letter-level timings, as a separate download with

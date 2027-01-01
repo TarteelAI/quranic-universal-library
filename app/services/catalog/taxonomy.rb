@@ -159,6 +159,13 @@ module Catalog
       Option.new(key: 'svg', label: 'SVG'),
     ].freeze
 
+    # What a recitation's segment data times: each word, each ayah or nothing.
+    TIMINGS = [
+      Option.new(key: 'word', label: 'Word timings'),
+      Option.new(key: 'ayah', label: 'Ayah timings'),
+      Option.new(key: 'none', label: 'No timing'),
+    ].freeze
+
     # How to choose among the resources of a type, for the "Which one should I pick?" block of a
     # type page. A type without its own text gets PICK_DEFAULT.
     PICKS = {
@@ -264,6 +271,7 @@ module Catalog
     end
 
     def self.formats = FORMATS
+    def self.timings = TIMINGS
     def self.script_families = SCRIPT_FAMILIES
     def self.statuses = STATUSES
     def self.granularities = GRANULARITIES

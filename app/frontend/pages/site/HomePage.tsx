@@ -6,7 +6,7 @@ import { Container, SiteShell } from '@/components/layout'
 import { LayoutThumbnail } from '@/components/previews/card-preview'
 import { previewFonts, REVEAL, usePreviewFonts, type PreviewFonts } from '@/components/previews/fonts'
 import { pageFonts } from '@/components/previews/mushaf-page'
-import { usePlayer } from '@/components/previews/recitation-player'
+import { AyahWords } from '@/components/previews/recitation-words'
 import { AyahText } from '@/components/previews/script-preview'
 import { Html } from '@/components/previews/text-preview'
 import { AppIcon } from '@/components/qul/app-icon'
@@ -17,12 +17,15 @@ import { ShardRing } from '@/components/qul/shard-ring'
 import { ToolCard } from '@/components/qul/tool-card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/misc'
+import { highlight } from '@/lib/highlight'
+import { usePlayer } from '@/lib/player'
 import { formatStars, REPO, REPO_URL, useGitHubStars } from '@/lib/github'
 import { cn } from '@/lib/utils'
 import { appsDirectory, catalogResources, catalogResource, docsPage, startSetup } from '@/routes'
 import type {
   PreviewsMushafPage,
   PreviewsRecitation,
+  PreviewsRecitationAyah,
   PreviewsRecords,
   PreviewsText,
   SiteCategoryCount,
@@ -383,6 +386,7 @@ function SampleWell({
 function sampleFonts(type: SampleType, preview: SiteHomeShow[(typeof PREVIEW_PROPS)[SampleType]]): PreviewFonts {
   if (preview?.kind === 'layout') return previewFonts(pageFonts(preview.page))
   if (preview?.kind === 'cards' && type === 'quran-script') return previewFonts(scriptFonts(preview))
+  if (preview?.kind === 'recitation' && preview.font) return previewFonts([preview.font])
   const arabic = type !== 'ayah-topics' && preview && preview.kind !== 'unavailable'
   return previewFonts([], arabic ? 'بسم' : '')
 }
@@ -449,11 +453,16 @@ function SamplePreview({
   }
 }
 
+// An ayah's words, the one being recited lit, or its text where there are no words.
+function RecitedAyah({ ayah, word }: { ayah: PreviewsRecitationAyah; word: number | null }) {
+  return ayah.words.length > 0 ? <AyahWords ayah={ayah} word={word} /> : ayah.text
+}
+
 // The surah's audio, one ayah on screen at a time: the one being recited, where the ayahs have
 // times. Each ayah is a step of the bar, as long as its recitation, and plays from its start.
 function AyahPlayer({ preview, source }: { preview: PreviewsRecitation; source?: React.ReactNode }) {
   const { surah, ayahs, tracks, highlights } = preview
-  const { audio, events, track, playing, started, ms, duration, play, pause } = usePlayer(tracks)
+  const { audio, events, track, playing, started, failed, ms, duration, play, pause } = usePlayer(tracks)
   const timed = highlights ? ayahs.filter((ayah) => ayah.track !== null && ayah.from !== null) : []
   // A step runs from its ayah's start to the next ayah's start, so the pause between two ayahs
   // is part of the first: the bar keeps moving, and the ayah stays on screen until the next one
@@ -462,11 +471,9 @@ function AyahPlayer({ preview, source }: { preview: PreviewsRecitation; source?:
     const next = timed[index + 1]
     return { ayah, from: ayah.from!, to: next?.track === ayah.track ? next.from! : (ayah.to ?? duration) }
   })
-  const reached = started
-    ? steps.filter((step) => step.ayah.track! < track || (step.ayah.track === track && step.from <= ms))
-    : []
-  const current = reached.at(-1)
-  const shown = current?.ayah ?? ayahs[0]
+  const lit = started ? highlight(ayahs, track, ms) : { ayah: null, word: null }
+  const current = lit.ayah === null ? null : ayahs[lit.ayah]
+  const shown = current ?? ayahs[0]
   // The ayah that was on screen before, fading out under the new one.
   const [onScreen, setOnScreen] = React.useState(shown)
   const [leaving, setLeaving] = React.useState<typeof shown | null>(null)
@@ -476,7 +483,7 @@ function AyahPlayer({ preview, source }: { preview: PreviewsRecitation; source?:
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4" data-active-ayah={current?.ayah.key ?? ''}>
+    <div className="flex flex-1 flex-col gap-4" data-active-ayah={current?.key ?? ''}>
       <audio ref={audio} preload="none" {...events} />
       <div className="flex items-center gap-3">
         <button
@@ -489,14 +496,25 @@ function AyahPlayer({ preview, source }: { preview: PreviewsRecitation; source?:
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">Surah {surah.name}</p>
-          {source && <p className="truncate text-sm text-muted-foreground">{source}</p>}
+          {failed ? (
+            <p role="status" className="truncate text-sm text-error">
+              This recording could not be loaded.
+            </p>
+          ) : (
+            source && <p className="truncate text-sm text-muted-foreground">{source}</p>
+          )}
         </div>
         <span className="font-mono text-xs text-muted-foreground tabular-nums">{shown?.key}</span>
       </div>
       {shown && (
         // Both ayahs share one grid cell: the old one fades out, then the new one fades in. They
         // barely overlap, since two Arabic lines drawn over each other are unreadable.
-        <div dir="rtl" lang="ar" className="my-auto grid text-center font-arabic text-2xl leading-loose text-balance">
+        <div
+          dir="rtl"
+          lang="ar"
+          className="my-auto grid text-center font-arabic text-2xl leading-loose tracking-normal text-balance"
+          style={{ fontFamily: preview.font ? `'${preview.font.family}'` : undefined }}
+        >
           {leaving && (
             <p
               key={`leaving-${leaving.key}`}
@@ -504,14 +522,14 @@ function AyahPlayer({ preview, source }: { preview: PreviewsRecitation; source?:
               onAnimationEnd={() => setLeaving(null)}
               className="animate-out fill-mode-forwards duration-150 ease-in fade-out [grid-area:1/1] motion-reduce:hidden"
             >
-              {leaving.text}
+              <RecitedAyah ayah={leaving} word={null} />
             </p>
           )}
           <p
             key={shown.key}
             className="animate-in fill-mode-backwards delay-150 duration-300 ease-out fade-in slide-in-from-bottom-1 [grid-area:1/1] motion-reduce:animate-none"
           >
-            {shown.text}
+            <RecitedAyah ayah={shown} word={current ? lit.word : null} />
           </p>
         </div>
       )}

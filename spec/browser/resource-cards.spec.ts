@@ -14,13 +14,13 @@ const KINDS: Record<string, string | null> = {
   translation: 'text',
   transliteration: 'text',
   tafsir: 'text',
-  'surah-info': null,
-  morphology: null,
-  mutashabihat: null,
-  'similar-ayah': null,
-  'ayah-topics': null,
-  'ayah-theme': null,
-  'quran-metadata': null,
+  'surah-info': 'records',
+  morphology: 'records',
+  mutashabihat: 'records',
+  'similar-ayah': 'records',
+  'ayah-topics': 'records',
+  'ayah-theme': 'records',
+  'quran-metadata': 'records',
 }
 
 // The first cards loaded in each type page's check.

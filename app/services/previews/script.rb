@@ -16,14 +16,16 @@ module Previews
     # Glyph scripts: the column with the glyph codes and the column with the page they belong to.
     # V4 Tajweed uses the V2 glyph codes, drawn with the V4 page fonts.
     GLYPHS = {
-      'code_v1' => %w[code_v1 page_number],
-      'code_v2' => %w[code_v2 v2_page],
-      'code_v4' => %w[code_v2 v2_page]
+      'code_v1' => ['code_v1', 'page_number'],
+      'code_v2' => ['code_v2', 'v2_page'],
+      'code_v4' => ['code_v2', 'v2_page'],
     }.freeze
     # Scripts whose text marks tajweed rules with <rule class="..."> tags.
-    TAJWEED = %w[text_uthmani_tajweed].freeze
+    TAJWEED = ['text_uthmani_tajweed'].freeze
 
-    Preview = Data.define(:granularity, :rendering, :font_code, :fonts, :surah, :from, :to, :ayahs, :surahs) do
+    # `riwayah` names the riwayah whose ayah numbers the preview uses, nil for the Kufi ones.
+    Preview = Data.define(:granularity, :rendering, :font_code, :fonts, :surah, :from, :to, :ayahs, :surahs,
+                          :riwayah,) do
       def serializer = ScriptResource
     end
     Ayah = Data.define(:key, :number, :text, :font, :words)
@@ -34,6 +36,31 @@ module Previews
       name.to_s if name.to_s.match?(/\A(text|code)_\w+\z/) && Verse.column_names.include?(name.to_s)
     end
 
+    # The number that ayah `number` of a surah in the Kufi (Hafs) count has in the rows of a script of
+    # another riwayah, which can count the basmalah or split an ayah differently (1:2 is 1:1 in
+    # Warsh). The row with the same letters, next to that number, is the ayah; the harakat and
+    # the small letters, which the riwayat differ in, do not count. `number` for any other script,
+    # and when no row near it has those letters.
+    def self.riwayah_ayah(content, surah, number)
+      return number if content&.meta_value('qirat').blank?
+
+      letters = ->(text) { Catalog::TextKey.call(text).delete(' ') }
+      target = letters.call(Verse.find_by!(chapter_id: surah, verse_number: number).text_uthmani)
+      near = { resource_content_id: content.id, chapter_id: surah, verse_number: (number - 1)..(number + 1) }
+      found = riwayah_rows(near).find { |_, text| letters.call(text).start_with?(target) }
+      found ? found.first : number
+    end
+
+    # [number, text] of each ayah row, or of each ayah's word rows joined.
+    def self.riwayah_rows(ayahs)
+      rows = QuranScript::ByVerse.where(ayahs).pluck(:verse_number, :text)
+      return rows if rows.any?
+
+      QuranScript::ByWord.where(ayahs).order(:verse_number, :word_number).pluck(:verse_number, :text)
+        .group_by(&:first).map { |number, words| [number, words.map(&:last).join] }
+    end
+    private_class_method :riwayah_rows
+
     def initialize(resource, query, fonts: Previews.font_resolver)
       @resource = resource
       @query = query
@@ -43,7 +70,7 @@ module Previews
       @text_type = @meta['text-type'].to_s
     end
 
-    def call
+    def call # rubocop:disable Metrics/AbcSize -- one step per field
       surahs = Previews.surahs
       surah = Previews.surah(@query, surahs)
       from, to = Previews.range(@query, surah.verses_count, size: RANGE, max: MAX_RANGE)
@@ -53,7 +80,8 @@ module Previews
 
       Preview.new(granularity: word? ? 'word' : 'ayah', rendering:,
                   font_code: GLYPHS.key?(@text_type) ? @meta['font'] : nil,
-                  fonts: @used_fonts.values.compact.uniq(&:family), surah:, from:, to:, ayahs:, surahs:)
+                  fonts: @used_fonts.values.compact.uniq(&:family), surah:, from:, to:, ayahs:, surahs:,
+                  riwayah: @meta['qirat'].presence,)
     end
 
     private
@@ -102,10 +130,10 @@ module Previews
       by_word(verses, [column, page_column]) { |word| token(word, word[column], font(word[page_column])&.family) }
     end
 
-    def qirat(verses)
+    def qirat(verses) # rubocop:disable Metrics/AbcSize -- a query per granularity
       family = font(1)&.family
       scope = { resource_content_id: @content.id, chapter_id: verses.first.chapter_id,
-                verse_number: verses.map(&:verse_number) }
+                verse_number: verses.map(&:verse_number), }
       if word?
         rows = QuranScript::ByWord.where(scope).order(:verse_number, :word_number).group_by(&:verse_number)
         verses.map do |verse|
@@ -119,7 +147,7 @@ module Previews
 
     def by_word(verses, columns, &token)
       words = ::Word.where(verse_id: verses.map(&:id)).reorder(:verse_id, :position)
-                    .select(:id, :verse_id, :location, :char_type_id, :char_type_name, *columns).group_by(&:verse_id)
+        .select(:id, :verse_id, :location, :char_type_id, :char_type_name, *columns).group_by(&:verse_id)
       verses.map { |verse| ayah(verse, words: words.fetch(verse.id, []).map(&token)) }
     end
 
@@ -134,7 +162,7 @@ module Previews
     def clean(value)
       return value unless rendering == 'html'
 
-      Rails::HTML5::SafeListSanitizer.new.sanitize(value.to_s, tags: %w[rule], attributes: %w[class])
+      Rails::HTML5::SafeListSanitizer.new.sanitize(value.to_s, tags: ['rule'], attributes: ['class'])
     end
 
     # The font for a mushaf page (only glyph fonts differ by page), kept for the preview's font list.
@@ -151,7 +179,7 @@ module Previews
 
       fonts = DownloadableResource.published.where(resource_type: 'font').order(:id).preload(:resource_content)
       @script_font_meta = fonts.map { |font| font.resource_content&.meta_data.to_h }
-                               .find { |meta| meta['script'] == @text_type }
+        .find { |meta| meta['script'] == @text_type }
     end
   end
 end

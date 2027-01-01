@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 
 import type { Locator, Page, TestInfo } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 // Needs the `requests` page group on the server (QUL_PAGE_GROUPS in playwright.config.ts).
@@ -118,9 +119,7 @@ test.describe('sending a request and voting', () => {
     testInfo.project.name === 'desktop' ? 'reader@example.test' : 'admin@example.test'
 
   async function signIn(page: Page, testInfo: TestInfo) {
-    await page.locator('#user_email').fill(account(testInfo))
-    await page.locator('#user_password').fill(PASSWORD)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, account(testInfo), PASSWORD)
   }
 
   const field = (page: Page, label: string) => dialog(page).getByLabel(label, { exact: true })

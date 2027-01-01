@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 
 import type { APIRequestContext, Page } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 // The qul CLI's sign-in page (/cli/authorize) with a real loopback listener, the CLI tokens on
@@ -21,9 +22,7 @@ async function hydrated(page: Page) {
 const horizontalOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
 
 async function signIn(page: Page) {
-  await page.locator('#user_email').fill(READER.email)
-  await page.locator('#user_password').fill(READER.password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await sendSignIn(page, READER.email, READER.password)
 }
 
 // What `qul auth login` sends: a PKCE S256 pair and a client name this test can find its token by.

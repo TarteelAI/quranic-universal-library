@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { Page } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 // The resource detail page (/resources/:type/:slug) on the development clone: downloads in both
@@ -69,9 +70,7 @@ async function downloadMode(page: Page) {
 }
 
 async function signIn(page: Page, account: { email: string; password: string }) {
-  await page.locator('#user_email').fill(account.email)
-  await page.locator('#user_password').fill(account.password)
-  await page.getByRole('button', { name: /sign in|log in/i }).click()
+  await sendSignIn(page, account.email, account.password)
 }
 
 function panel(page: Page) {

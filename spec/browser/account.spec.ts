@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 const READER = { email: 'reader@example.test', password: 'fake-account-password', name: 'Fake' }
@@ -24,9 +25,7 @@ test.describe('profile and account settings', () => {
     await page.goto('/profile?tab=contributions')
     await expect(page).toHaveURL(/\/users\/sign_in\?user_return_to=%2Fprofile%3Ftab%3Dcontributions$/)
 
-    await page.locator('#user_email').fill(READER.email)
-    await page.locator('#user_password').fill(READER.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, READER.email, READER.password)
 
     await expect(page).toHaveURL(/\/profile\?tab=contributions$/)
     await expect(page.getByRole('tab', { name: /Contributions/ })).toHaveAttribute('aria-selected', 'true')
@@ -37,9 +36,7 @@ test.describe('profile and account settings', () => {
   test('the account menu opens the profile; a saved setting returns there with a toast', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the account menu is in the desktop header')
     await page.goto('/users/sign_in?user_return_to=%2Fresources%2Ftranslation')
-    await page.locator('#user_email').fill(READER.email)
-    await page.locator('#user_password').fill(READER.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, READER.email, READER.password)
     await expect(page).toHaveURL(/\/resources\/translation$/)
     await hydrated(page)
     await markDocument(page)
@@ -74,9 +71,7 @@ test.describe('profile and account settings', () => {
 
   test('a wrong current password shows its error on the field and changes nothing', async ({ page }) => {
     await page.goto('/users/sign_in?user_return_to=%2Fprofile%2Fedit')
-    await page.locator('#user_email').fill(READER.email)
-    await page.locator('#user_password').fill(READER.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, READER.email, READER.password)
     await expect(page).toHaveURL(/\/profile\/edit$/)
     await hydrated(page)
 

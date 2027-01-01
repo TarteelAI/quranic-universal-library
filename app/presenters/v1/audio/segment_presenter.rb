@@ -63,9 +63,7 @@ module V1
       end
 
       def per_page
-        items = params[:per_page].to_i.abs
-        items = 10 if items.zero?
-        [items, 286].min
+        Api::PerPage.from(params[:per_page], max: 286)
       end
 
       def recitation_id

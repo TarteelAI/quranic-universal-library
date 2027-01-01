@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 class SurahAudioFilesController < CommunityController
   before_action :authenticate_user!, only: [:save_segments]
   before_action :authorize_access!, only: [:save_segments]
@@ -12,30 +14,27 @@ class SurahAudioFilesController < CommunityController
 
   def show
     audio_files = Audio::ChapterAudioFile
-                    .includes(:chapter, audio_segments: {verse: :words})
-                    .where(
-                      {
-                        audio_recitation: @recitation.id,
-                        chapter_id: chapter_id
-                      }.compact_blank
-                    )
-
+      .includes(:chapter, audio_segments: { verse: :words })
+      .where(
+        {
+          audio_recitation: @recitation.id,
+          chapter_id: chapter_id,
+        }.compact_blank,
+      )
 
     @audio_file = audio_files.order("audio_segments.#{sort_key} #{sort_order}").first
 
-    if @audio_file.nil?
-      redirect_to surah_audio_files_path(recitation_id: @recitation.id), alert: 'Audio file not found'
-    end
+    return unless @audio_file.nil?
+
+    redirect_to surah_audio_files_path(recitation_id: @recitation.id), alert: 'Audio file not found'
   end
 
   def segment_builder
     @audio_file = load_audio_file
 
-    if @audio_file.nil?
-      redirect_to surah_audio_files_path(
-        recitation_id: @recitation.id
-      ), alert: 'Audio file not found'
-    end
+    return unless @audio_file.nil?
+
+    redirect_to surah_audio_files_path(recitation_id: @recitation.id), alert: 'Audio file not found'
   end
 
   def segments
@@ -46,7 +45,8 @@ class SurahAudioFilesController < CommunityController
     @verses = if @recitation.kufi_numbering?
                 Verse.includes(:words).where(chapter_id: @audio_file.chapter_id).order('verses.id ASC')
               else
-                @recitation.numbering_or_default.numbered_ayahs.where(chapter_id: @audio_file.chapter_id, counted: true).in_order
+                @recitation.numbering_or_default.numbered_ayahs.where(chapter_id: @audio_file.chapter_id,
+                                                                      counted: true,).in_order
               end
     @local_audio = local_audio_for(@audio_file)
   end
@@ -59,11 +59,8 @@ class SurahAudioFilesController < CommunityController
     to = params[:to].to_i
     keys = (from..to).map { |verse_number| "#{@audio_file.chapter_id}:#{verse_number}" }
 
-    letters = @audio_file.audio_segments
-                         .where(verse_key: keys)
-                         .each_with_object({}) do |segment, mapping|
-      mapping[segment.verse_key] = segment.letter_segments || []
-    end
+    letters = @audio_file.audio_segments.where(verse_key: keys)
+      .to_h { |segment| [segment.verse_key, segment.letter_segments || []] }
 
     render json: { letter_segments: letters }
   end
@@ -82,14 +79,14 @@ class SurahAudioFilesController < CommunityController
     render json: { issues: issues.map { |issue| serialize_issue(issue) } }
   end
 
-  def save_segments
+  def save_segments # rubocop:disable Metrics/AbcSize, Metrics/MethodLength -- finds or makes the segment, then answers with it
     audio_file = load_audio_file
     return render(json: { error: 'Audio file not found' }, status: :not_found) if audio_file.nil?
 
     key = params[:verse_key].to_s.strip
     segment = audio_file.audio_segments.where(
       audio_recitation: @recitation,
-      verse_key: key
+      verse_key: key,
     ).first_or_initialize
 
     unless @recitation.segment_locked?
@@ -106,7 +103,7 @@ class SurahAudioFilesController < CommunityController
         segment.update_time_and_offset_segments(
           params[:from],
           params[:to],
-          key
+          key,
         )
       end
     end
@@ -117,22 +114,23 @@ class SurahAudioFilesController < CommunityController
           timestamp_from: segment.timestamp_from,
           timestamp_to: segment.timestamp_to,
           segments: segment.segments,
-          words: segment.verse.words.map(&:text_digital_khatt)
-        }
-      }
+          words: segment.verse.words.map(&:text_digital_khatt),
+        },
+      },
     }
   end
 
   protected
 
-  def validate_posted_segments(audio_file, posted)
+  def validate_posted_segments(audio_file, posted) # rubocop:disable Metrics/AbcSize -- one line per field
     chapter = audio_file.chapter
     verses_by_number = Verse.where(chapter_id: chapter.id).index_by(&:verse_number)
     kufi = @recitation.kufi_numbering?
 
     segments = posted.to_unsafe_h.map do |verse_key, data|
       verse_number = verse_key.to_s.split(':').last.to_i
-      verse = kufi ? verses_by_number[verse_number] : @recitation.ayah_for_key(verse_key) # words_count below reads either
+      # words_count below reads either
+      verse = kufi ? verses_by_number[verse_number] : @recitation.ayah_for_key(verse_key)
 
       Audio::SegmentValidator::SegmentData.new(
         verse_key: verse_key.to_s,
@@ -143,14 +141,14 @@ class SurahAudioFilesController < CommunityController
         words_count: verse&.words_count.to_i,
         word_segments: cast_word_segments(data['segments']),
         audio_file_id: audio_file.id,
-        audio_duration_ms: audio_file.duration_ms
+        audio_duration_ms: audio_file.duration_ms,
       )
     end
 
     Audio::SegmentValidator.new(
       segments,
       expected_verses_count: @recitation.expected_ayahs_count(chapter),
-      ignore: Audio::SegmentValidator::NOISY_CATEGORIES
+      ignore: Audio::SegmentValidator::NOISY_CATEGORIES,
     ).validate
   end
 
@@ -211,7 +209,7 @@ class SurahAudioFilesController < CommunityController
     Audio::ChapterAudioFile
       .includes(:chapter)
       .where({ audio_recitation: @recitation.id, chapter_id: chapter_id }.compact_blank)
-      .order('chapter_id ASC')
+      .order(:chapter_id)
       .first
   end
 

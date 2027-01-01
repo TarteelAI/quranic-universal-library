@@ -14,6 +14,7 @@ commands that take them are below.
 | The existing catalog, type, detail, bundle, spotlight and SSR specs pass **unchanged** | **not met as written**: they pass, but some were edited, because this sprint changes what they describe ([Edited specs](#edited-specs)) |
 | Flat query counts in `bin/bench-catalog` | pass for every page and search; a recitation's card preview takes 3 more ([Queries](#queries)) |
 | The preview endpoint keeps its cache headers | pass ([Previews](#previews)) |
+| The backfill replayed: a second run changes 0 rows | pass ([Backfill](#backfill)) |
 | The handoff lists the human steps | [Human steps](#human-steps) |
 
 ## Gate
@@ -101,6 +102,16 @@ the file has loaded is where it starts, and a file that does not load says so, l
 leaves the page working. `highlight.test.ts` covers gaps, pauses, repeated words and overlapping
 windows.
 
+## Backfill
+
+Before the review, on a second pair of fresh clones: `catalog:backfill_manifest`, every proposal marked approved,
+`catalog:apply_manifest` twice. The first run stored every proposal; the second changed 0 rows, and a
+new manifest had no proposals left. The content database was not written.
+
+The review then made `catalog:apply_manifest` a dry run by default, with a log of the values before, and
+made it refuse linked values and ambiguous names. `backfill_manifest_spec.rb` covers each of these and the
+second run.
+
 ## Screens
 
 Compared with the design reference: the overview, the recitations as cards and as a list, the
@@ -113,8 +124,11 @@ LOOK_PATH=/resources yarn test:browser look.spec.ts   # any path, both widths
 
 ## Human steps
 
-Merge to `qul-next` and check staging: playback from the CDN, and the preview's cache headers behind
-Cloudflare.
+1. Run `catalog:backfill_manifest` on production data and have editors review the CSV: mark the
+   right rows `yes` and fill in what has no proposal. Never fill a blank riwayah in as Hafs.
+2. Dry-run the reviewed file with `catalog:apply_manifest`, read the changes it lists, then store them
+   with `catalog:apply_manifest[,apply]` and keep the printed JSON lines: they hold the values before.
+3. Merge to `qul-next` and check staging: playback from the CDN, and the preview's cache headers
+   behind Cloudflare.
 
-Until an editor records them, a recitation without a reciter and a tafsir without a work key keep a card
-of their own.
+Until step 2, a recitation without a reciter and a tafsir without a work key keep a card of their own.

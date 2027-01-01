@@ -383,7 +383,22 @@ them is in [`AGENTS.md`](AGENTS.md).
 - **Why:** a name pattern puts two different things on one card without anybody seeing it, and a card
   that is not grouped is only less tidy.
 - **Cost:** recitations without a reciter link and tafsirs without a work stay on cards of their own
-  until an editor fills them in.
+  until an editor fills them in (next entry).
+
+### Missing reciters, styles, riwayat and tafsir works are filled in through a reviewed manifest
+
+- **Decision:** `bin/rails catalog:backfill_manifest` lists every missing value in a CSV under `tmp/`,
+  with a proposal only where the data holds one (the linked other packaging, a reciter of exactly
+  that name, an export tag that tafsirs in several languages share). An editor marks rows as approved
+  and `bin/rails catalog:apply_manifest` stores those as `meta_data` overrides on the CMS row. Rows
+  are keyed on type and slug, a value that is set or that the content row links is never replaced, and
+  a second run changes 0 rows. The task is a dry run until it is given `apply`, and prints each change as
+  a JSON line with the value before, so a run can be undone. A name that several rows have is refused
+  by the task and ignored as an override, never resolved to one of them.
+- **Why:** the content database is never changed by the new pages, and a wrong riwayah is worse than
+  a blank one. A recording with no riwayah is listed blank, never as Hafs.
+- **Cost:** the value lives beside the content row's own empty link, not in it. An editor who later
+  sets the link must also clear the override to have the link show.
 
 ### The timing level comes from one sample ayah, and segments are not in the fingerprint
 

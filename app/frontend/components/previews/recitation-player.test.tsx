@@ -272,6 +272,8 @@ describe('RecitationPlayer', () => {
       act(() => vi.advanceTimersToNextFrame())
       expect(litLetters()).toEqual([])
       expect(document.querySelector('[data-word][data-lit]')?.textContent).toContain('ٱلرَّحْمَـٰنِ')
+      // It stays text: the letter drawing gains it nothing, and can look different from the font's own.
+      expect(document.querySelectorAll('[data-words="1:3"] path')).toHaveLength(0)
       expect(screen.getByText(/Ayah 1:3 has no letter timings/)).toBeDefined()
     })
 

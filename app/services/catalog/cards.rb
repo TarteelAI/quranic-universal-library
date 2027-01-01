@@ -24,12 +24,14 @@ module Catalog
       end
 
       # Its finest timing level: the first version's. Cards of other types all have the same rank.
-      def timing_rank = TIMING_RANK.fetch(versions.first.resource.catalog_timing, TIMING_RANK.size)
+      def timing_rank = Cards.timing_rank(versions.first.resource)
 
       def older? = versions.all? { |row| row.resource.legacy? || row.resource.superseded? }
     end
 
     TIMING_RANK = Taxonomy.timings.each_with_index.to_h { |timing, index| [timing.key, index] }.freeze
+
+    def self.timing_rank(resource) = TIMING_RANK.fetch(resource.catalog_timing, TIMING_RANK.size)
 
     # `by_language` puts tafsirs under their language, as the list of a tafsir page does.
     def initialize(rows, by_language: false)
@@ -68,8 +70,7 @@ module Catalog
       resource = row.resource
       finest = case resource.resource_type
                when 'recitation'
-                 [TIMING_RANK.fetch(resource.catalog_timing, TIMING_RANK.size),
-                  resource.cardinality_type == '1_chapter' ? 0 : 1,]
+                 [Cards.timing_rank(resource), resource.cardinality_type == '1_chapter' ? 0 : 1]
                when 'translation', 'transliteration' then [resource.cardinality_type == '1_word' ? 1 : 0]
                else [0]
                end

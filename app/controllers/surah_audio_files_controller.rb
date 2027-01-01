@@ -59,8 +59,10 @@ class SurahAudioFilesController < CommunityController
     to = params[:to].to_i
     keys = (from..to).map { |verse_number| "#{@audio_file.chapter_id}:#{verse_number}" }
 
-    letters = @audio_file.audio_segments.where(verse_key: keys)
-      .to_h { |segment| [segment.verse_key, segment.letter_segments || []] }
+    # Who may edit the timings sees every letter; anyone else those that may be served.
+    letters = @audio_file.audio_segments.where(verse_key: keys).to_h do |segment|
+      [segment.verse_key, @access ? segment.letter_segments || [] : Audio::LetterTimings.of(segment)]
+    end
 
     render json: { letter_segments: letters }
   end

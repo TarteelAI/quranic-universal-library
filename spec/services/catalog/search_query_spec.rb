@@ -236,6 +236,16 @@ RSpec.describe Catalog::SearchQuery do
       expect(result.facets[:type]['tafsir']).to eq(published.where(resource_type: 'tafsir').count)
     end
 
+    it 'puts the finest timing first, then the most downloaded, in the timing order and in a category' do
+      levels = Catalog::Taxonomy.timings.map(&:key)
+      [{ sort: 'timing' }, {}].each do |order|
+        rows = search(type: 'recitation', **order).matches
+        ranks = rows.map { |row| [levels.index(row.resource.catalog_timing), -row.downloads] }
+        expect(ranks.map(&:first).uniq.size).to be > 1
+        expect(ranks).to eq(ranks.sort)
+      end
+    end
+
     it 'orders by name' do
       names = search(sort: 'name').matches.map { |row| Catalog::TextKey.call(row.resource.catalog_name) }
       expect(names).to eq(names.sort)

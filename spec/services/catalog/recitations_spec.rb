@@ -42,6 +42,14 @@ RSpec.describe Catalog::Recitations do
     expect(described_class.call(held.map(&:resource_content_id)).values.map(&:timing).uniq).to eq(['word'])
   end
 
+  it 'reads the timings with nothing on licence hold' do
+    held = Audio::Recitation.find(Audio::LetterTimings::LICENCE_HOLD.first)
+    sample(held).update_all(letter_segments: [[1, 'ٱ', 100, 200]])
+    stub_const('Audio::LetterTimings::LICENCE_HOLD', [])
+
+    expect(described_class.call([held.resource_content_id]).values.map(&:timing)).to eq(['letter'])
+  end
+
   it 'never offers the letters, which are of the Hafs text, with another riwayah' do
     recitation = surah_recitation('letter')
     resource = published.find { |entry| entry.resource_content_id == recitation.resource_content_id }

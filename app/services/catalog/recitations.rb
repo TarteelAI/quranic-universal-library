@@ -133,7 +133,8 @@ module Catalog
     end
 
     def letters_sql
-      "(audio_recitation_id NOT IN (#{::Audio::LetterTimings::LICENCE_HOLD.join(', ')}) " \
+      # ALL of an array, since NOT IN () is no SQL once nothing is on hold.
+      "(audio_recitation_id <> ALL ('{#{::Audio::LetterTimings::LICENCE_HOLD.join(',')}}') " \
         "AND #{::Audio::LetterTimings::PRESENT})"
     end
 

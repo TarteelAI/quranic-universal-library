@@ -42,7 +42,7 @@ const COMING = 'text-foreground/35'
 // highlight moves.
 //
 // With `letters` the recording is followed letter by letter: what is still to come is dimmed, and with
-// `draw` the letters being recited take a colour.
+// `draw` the letters being recited take a colour. An ayah without letter timings stays text.
 export const AyahWords = React.memo(function AyahWords({
   ayah,
   word,
@@ -75,16 +75,17 @@ export const AyahWords = React.memo(function AyahWords({
           current && 'bg-highlight',
           front && number > front.word && COMING,
         )
-        const content = draw ? (
-          <LetterWord
-            text={text}
-            draw={draw}
-            lit={byLetter ? litIn(letters.lit, number) : ''}
-            front={front?.word === number ? front.letter : Infinity}
-          />
-        ) : (
-          text
-        )
+        const content =
+          draw && byLetter ? (
+            <LetterWord
+              text={text}
+              draw={draw}
+              lit={litIn(letters.lit, number)}
+              front={front?.word === number ? front.letter : Infinity}
+            />
+          ) : (
+            text
+          )
         const state = {
           'data-word': number,
           'data-lit': current || undefined,

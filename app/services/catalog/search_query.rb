@@ -176,7 +176,7 @@ module Catalog
       end
     end
 
-    # No sort and no query: by category, most downloaded first in each.
+    # No sort and no query: by category, in each the finest timing (audio alone has one), then the most downloaded first.
     def order(filters)
       filters.sort || (TextKey.call(filters.q).empty? ? :category : 'popular')
     end
@@ -286,11 +286,15 @@ module Catalog
       end
     end
 
-    def sort(rows, order)
+    def sort(rows, order) # rubocop:disable Metrics/AbcSize -- a table of the orders, as in sort_cards
       case order
       when 'name' then rows.sort_by { |row| name_key(row) }
       when 'updated' then rows.sort_by { |row| [-row.updated_at.to_f, *name_key(row)] }
-      when :category then rows.sort_by { |row| [CATEGORY_ORDER.fetch(category(row)), -row.downloads, *name_key(row)] }
+      when 'timing' then rows.sort_by { |row| [Cards.timing_rank(row.resource), -row.downloads, *name_key(row)] }
+      when :category
+        rows.sort_by do |row|
+          [CATEGORY_ORDER.fetch(category(row)), Cards.timing_rank(row.resource), -row.downloads, *name_key(row)]
+        end
       else rows.sort_by { |row| [-row.downloads, *name_key(row)] }
       end
     end

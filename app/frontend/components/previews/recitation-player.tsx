@@ -1,24 +1,28 @@
 import * as React from 'react'
 
 import { Checkbox } from '@/components/ui/misc'
+import type { DrawWord } from '@/lib/letter-shapes'
+import { unpackLetters } from '@/lib/letters'
 import { cn } from '@/lib/utils'
 import type { PreviewsRecitation, PreviewsRecitationAyah, PreviewsRecitationPassage } from '@/types/serializers'
 
 import { FontFaces } from './fonts'
+import { LayerToggle } from './layer-toggle'
 import { PreviewToolbar, SurahSelect, type PreviewNavigation } from './navigation'
 import { PlayButton, riwayahNote } from './recitation-card'
-import { AyahWords } from './recitation-words'
+import { ayahLetters, type AyahLetters, AyahWords } from './recitation-words'
 import { clock, Scrubber } from './scrubber'
 import { useRecitation } from './use-recitation'
 
 const MESSAGES = {
+  letter: null,
   word: null,
   ayah: 'Ayah start and end times only, no word timings, so the whole ayah is highlighted.',
   none: 'This recitation has no segment data for this surah, so nothing is highlighted.',
 }
 
-// A recitation: the surah's audio with its words. The word being recited is lit, or the ayah where the
-// recording has no word timings; a word or an ayah plays from its start, and the position can be
+// A recitation: the surah's audio with its words. The word being recited is lit (or its letters, where the
+// recording has letter timings), or the ayah where there are no word timings; a word or an ayah plays from its start, and the position can be
 // moved along the whole surah, where a tick marks each ayah.
 export function RecitationPlayer({
   preview,
@@ -28,11 +32,15 @@ export function RecitationPlayer({
   navigation: PreviewNavigation
 }) {
   const { surah, ayahs, timing } = preview
-  const { audio, events, track, ms, playing, failed, position, total, lit, play, pause, playFrom, seekTo, startOf } =
-    useRecitation(preview, ayahs)
+  const recitation = useRecitation(preview, ayahs)
+  const { audio, events, track, ms, playing, started, failed, position, total, layer, draw, lit, words } = recitation
+  const { play, pause, playFrom, seekTo, startOf, startOfWord } = recitation
+  const byWord = timing === 'word' || timing === 'letter'
   const [showTiming, setShowTiming] = React.useState(false)
   const activeRef = React.useRef<HTMLLIElement>(null)
   const active = lit.ayah === null ? null : ayahs[lit.ayah]
+  // The ayah whose timing data shows.
+  const current = active ?? ayahs[0]
   // The ayah whose file plays, for a recitation with a file per ayah.
   const filed = ayahs.find((ayah) => ayah.track === track) ?? ayahs[0]
 
@@ -41,8 +49,8 @@ export function RecitationPlayer({
   }, [active?.key, playing])
 
   const playWord = React.useEffectEvent((ayah: PreviewsRecitationPassage, number: number) => {
-    const time = ayah.times.find(([word]) => word === number)
-    if (time) playFrom(ayah, time[1])
+    const start = startOfWord(ayah, number)
+    if (start !== undefined) playFrom(ayah, start)
   })
   // The same function on every render, so the ayahs that do not change are not drawn again.
   const [onWord] = React.useState(() => (ayah: PreviewsRecitationPassage, word: number) => playWord(ayah, word))
@@ -103,6 +111,13 @@ export function RecitationPlayer({
       {MESSAGES[timing] && <p className="rounded-lg bg-warning-subtle p-3 text-sm">{MESSAGES[timing]}</p>}
       {!preview.hafs && <p className="rounded-lg bg-warning-subtle p-3 text-sm">{riwayahNote(preview.riwayah)}</p>}
 
+      {layer && (
+        <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span>Highlight</span>
+          <LayerToggle layer={layer} />
+        </div>
+      )}
+
       {preview.font && <FontFaces fonts={[preview.font]} />}
       {ayahs.length > 0 && (
         <ol
@@ -124,7 +139,10 @@ export function RecitationPlayer({
               word={index === lit.ayah ? lit.word : null}
               timed={timing !== 'none'}
               onPlay={playFrom}
-              onWord={timing === 'word' ? onWord : undefined}
+              letters={ayahLetters(lit, index)}
+              // The shapes of one ayah at a time: a long surah has tens of thousands of letters.
+              draw={index === lit.ayah ? draw : null}
+              onWord={byWord ? onWord : undefined}
             />
           ))}
         </ol>
@@ -134,14 +152,22 @@ export function RecitationPlayer({
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span>
-              {timing === 'word' && preview.hafs ? 'Select a word to play from it.' : 'Select an ayah to play from it.'}
+              {byWord && preview.hafs ? 'Select a word to play from it.' : 'Select an ayah to play from it.'}
+              {layer === 'letters' &&
+                current.letters.length === 0 &&
+                ` Ayah ${current.key} has no letter timings, so its words light up.`}
             </span>
             <label className="flex h-11 cursor-pointer items-center gap-2 text-foreground sm:h-8">
               <Checkbox checked={showTiming} onCheckedChange={(checked) => setShowTiming(checked === true)} />
               Show timing JSON
             </label>
           </div>
-          {showTiming && <TimingData preview={preview} ayah={active ?? ayahs[0]} word={lit.word} ms={ms} />}
+          {showTiming && (
+            <div className={cn('grid gap-3', timing === 'letter' && 'md:grid-cols-2')}>
+              <WordTimings preview={preview} ayah={current} word={words.word} ms={ms} titled={timing === 'letter'} />
+              {timing === 'letter' && <LetterTimings preview={preview} ayah={current} ms={started ? ms : null} />}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -154,6 +180,8 @@ function Ayah({
   current,
   word,
   timed,
+  letters,
+  draw,
   onPlay,
   onWord,
 }: {
@@ -162,6 +190,8 @@ function Ayah({
   current: boolean
   word: number | null
   timed: boolean
+  letters?: AyahLetters
+  draw: DrawWord | null
   onPlay: (ayah: PreviewsRecitationAyah) => void
   onWord?: (ayah: PreviewsRecitationPassage, word: number) => void
 }) {
@@ -191,7 +221,14 @@ function Ayah({
         </span>
       )}
       {ayah.words.length > 0 ? (
-        <AyahWords ayah={ayah} word={word} lit={current && ayah.times.length === 0} onWord={onWord} />
+        <AyahWords
+          ayah={ayah}
+          word={word}
+          lit={current && ayah.times.length === 0}
+          letters={letters}
+          draw={draw}
+          onWord={onWord}
+        />
       ) : (
         ayah.text && <span>{ayah.text}</span>
       )}
@@ -199,18 +236,80 @@ function Ayah({
   )
 }
 
-// The timing data of the ayah being recited as the download files hold it, its current word marked.
-function TimingData({
+// The fields of an ayah and its rows as the download files hold them, with the rows being recited marked and
+// kept in view.
+function TimingJson({
+  label,
+  title,
+  ayah,
+  fields,
+  rows,
+  marked,
+  testId,
+}: {
+  label: string
+  /** Names the block, where there are two side by side */
+  title?: string
+  ayah: PreviewsRecitationAyah
+  fields: [string, string | number | null][]
+  rows: React.ReactNode[]
+  marked: number[]
+  testId: string
+}) {
+  const box = React.useRef<HTMLPreElement>(null)
+  const first = marked.length > 0 ? marked[0] : null
+
+  // Moves its own box alone, never the page.
+  React.useEffect(() => {
+    const element = box.current!
+    const mark = first === null ? null : element.querySelector('mark')
+    if (!mark) return
+    const top = mark.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
+    if (top < element.scrollTop || top + mark.offsetHeight > element.scrollTop + element.clientHeight)
+      element.scrollTop = top - element.clientHeight / 3
+  }, [ayah.key, first])
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {title && <p className="text-sm text-muted-foreground">{title}</p>}
+      <pre
+        ref={box}
+        tabIndex={0}
+        aria-label={`${label} of ayah ${ayah.key}`}
+        data-testid={testId}
+        className="max-h-80 overflow-auto rounded-xl bg-secondary p-4 font-mono text-[13px] leading-relaxed tracking-normal"
+      >
+        {`{\n  "${ayah.key}": {\n`}
+        {fields.map(([key, value]) => `    "${key}": ${JSON.stringify(value)},\n`).join('')}
+        {rows.length === 0 ? '    "segments": []' : '    "segments": [\n'}
+        {rows.map((row, index) => (
+          <React.Fragment key={index}>
+            {'      '}
+            {marked.includes(index) ? <mark className="rounded-sm bg-highlight text-inherit">{row}</mark> : row}
+            {index < rows.length - 1 ? ',\n' : '\n'}
+          </React.Fragment>
+        ))}
+        {rows.length > 0 && '    ]'}
+        {'\n  }\n}'}
+      </pre>
+    </div>
+  )
+}
+
+// The word timings of the ayah being recited, its current word marked.
+function WordTimings({
   preview,
   ayah,
   word,
   ms,
+  titled,
 }: {
   preview: PreviewsRecitation
   ayah: PreviewsRecitationAyah
   word: number | null
   /** The position in the track */
   ms: number
+  titled: boolean
 }) {
   const fields: [string, string | number | null][] =
     preview.granularity === 'surah'
@@ -227,28 +326,47 @@ function TimingData({
   const started = ayah.times.reduce((last, [number, from], index) => (number === word && from <= ms ? index : last), -1)
 
   return (
-    <pre
-      tabIndex={0}
-      aria-label={`Timing data of ayah ${ayah.key}`}
-      data-testid="timing-json"
-      className="max-h-80 overflow-auto rounded-xl bg-secondary p-4 font-mono text-[13px] leading-relaxed tracking-normal"
-    >
-      {`{\n  "${ayah.key}": {\n`}
-      {fields.map(([key, value]) => `    "${key}": ${JSON.stringify(value)},\n`).join('')}
-      {ayah.times.length === 0 ? '    "segments": []' : '    "segments": [\n'}
-      {ayah.times.map(([number, from, to], index) => (
-        <React.Fragment key={index}>
-          {'      '}
-          {index === started ? (
-            <mark className="rounded-sm bg-highlight text-inherit">{`[${number}, ${from}, ${to}]`}</mark>
-          ) : (
-            `[${number}, ${from}, ${to}]`
-          )}
-          {index < ayah.times.length - 1 ? ',\n' : '\n'}
-        </React.Fragment>
+    <TimingJson
+      testId="timing-json"
+      label={titled ? 'Word timings' : 'Timing data'}
+      title={titled ? 'Word timings' : undefined}
+      ayah={ayah}
+      fields={fields}
+      rows={ayah.times.map((row) => `[${row.join(', ')}]`)}
+      marked={started === -1 ? [] : [started]}
+    />
+  )
+}
+
+// The letter timings of the ayah being recited, every letter that sounds now marked.
+function LetterTimings({
+  preview,
+  ayah,
+  ms,
+}: {
+  preview: PreviewsRecitation
+  ayah: PreviewsRecitationAyah
+  /** The position in the track, or null before the first play */
+  ms: number | null
+}) {
+  const rows = React.useMemo(() => unpackLetters(ayah.letters), [ayah])
+  return (
+    <TimingJson
+      testId="letter-timing-json"
+      label="Letter timings"
+      title="Letter timings"
+      ayah={ayah}
+      fields={[
+        ['surah_number', preview.surah.number],
+        ['ayah_number', ayah.number],
+      ]}
+      // <bdi>: the letter's direction does not reorder the numbers after it.
+      rows={rows.map(([word, letter, from, to]) => (
+        <>
+          [{word}, &quot;<bdi>{letter}</bdi>&quot;, {from}, {to}]
+        </>
       ))}
-      {ayah.times.length > 0 && '    ]'}
-      {'\n  }\n}'}
-    </pre>
+      marked={rows.flatMap(([, , from, to], index) => (ms !== null && from <= ms && ms < to ? [index] : []))}
+    />
   )
 }

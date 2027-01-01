@@ -13,14 +13,24 @@ const names = () =>
     .map((pill) => pill.textContent)
 
 describe('VersionCard', () => {
-  it('has a pill for each recording, and one for two packagings of the same', () => {
+  it('has a pill for each recording, and says its timing level and length', () => {
     render(<VersionCard card={reciterCard} versions={recordings} labels={cardLabels} />)
 
-    expect(names()).toEqual(['Murattal', 'Mujawwad', 'Muallim'])
-    expect(screen.getByText('3 recordings')).toBeDefined()
-    expect(screen.getByTestId('version-facts').textContent).toBe(
-      'Word timings · Surah and ayah files · ~43 habout 43 hours',
-    )
+    expect(names()).toEqual(['Murattal', 'Ijazah', 'Mujawwad', 'Muallim'])
+    expect(screen.getByText('4 recordings')).toBeDefined()
+    expect(screen.getByTestId('version-facts').textContent).toBe('Letter & word timings · ~43 habout 43 hours')
+  })
+
+  it('names four timing levels, and the files only of a recording without a gapless version', () => {
+    render(<VersionCard card={reciterCard} versions={recordings} labels={cardLabels} />)
+    const facts = () => screen.getByTestId('version-facts').textContent
+
+    fireEvent.click(pills().getByRole('button', { name: 'Ijazah' }))
+    expect(facts()).toBe('Word timings · Ayah files only')
+    fireEvent.click(pills().getByRole('button', { name: 'Mujawwad' }))
+    expect(facts()).toMatch(/^Ayah timings · ~/)
+    fireEvent.click(pills().getByRole('button', { name: 'Muallim' }))
+    expect(facts()).toBe('No timing')
   })
 
   it('changes the preview, the facts, the title link and the bundle in place', () => {
@@ -33,7 +43,7 @@ describe('VersionCard', () => {
     expect(link.isConnected).toBe(true)
     expect(link.getAttribute('href')).toBe('/resources/recitation/husary-23')
     expect(pills().getByRole('button', { name: 'Mujawwad' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByTestId('version-facts').textContent).toContain('Ayah timings · Surah by surah')
+    expect(screen.getByTestId('version-facts').textContent).toContain('Ayah timings')
     expect(
       screen.getByRole('button', { name: `Add ${recordings.find((version) => version.id === 23)!.name} to bundle` }),
     ).toBeDefined()
@@ -42,7 +52,7 @@ describe('VersionCard', () => {
   })
 
   it('keeps the version chosen when a filter changes the others, and shows the first while it is filtered out', () => {
-    const [murattal, ayahFiles, mujawwad, muallim] = recordings
+    const [murattal, , mujawwad, muallim] = recordings
     const card = (versions: typeof recordings) => (
       <VersionCard card={reciterCard} versions={versions} labels={cardLabels} />
     )
@@ -62,19 +72,12 @@ describe('VersionCard', () => {
 
     rerender(card(recordings))
     expect(pressed()).toBe('Mujawwad')
-
-    // One packaging of a recording goes: the other is the same pill.
-    fireEvent.click(pills().getByRole('button', { name: 'Murattal' }))
-    rerender(card([muallim, ayahFiles]))
-    expect(pressed()).toBe('Murattal')
-    expect(href()).toBe('/resources/recitation/husary-22')
   })
 
   it('keeps the version chosen on screen when a filter moves it behind the button', () => {
     const versions = Array.from({ length: 9 }, (_, index) => ({
       ...recordings[0],
       id: 100 + index,
-      recording: `surah-${index}`,
       version: `Translation ${index}`,
     }))
     const card = (shown: typeof versions) => <VersionCard card={reciterCard} versions={shown} labels={cardLabels} />
@@ -90,7 +93,6 @@ describe('VersionCard', () => {
     const versions = Array.from({ length: 9 }, (_, index) => ({
       ...recordings[0],
       id: 100 + index,
-      recording: `surah-${index}`,
       version: `Translation ${index}`,
     }))
     render(<VersionCard card={reciterCard} versions={versions} labels={cardLabels} />)
@@ -119,12 +121,15 @@ describe('VersionCard', () => {
 })
 
 describe('VersionList', () => {
-  it('lists each packaging of a reciter with its timing and length, under one well', () => {
+  it('lists each recording of a reciter with its timing and length, under one well', () => {
     render(<VersionList label="Recitations" cards={[reciterCard]} versions={recordings} labels={cardLabels} />)
 
     const rows = screen.getAllByTestId('version-row')
     expect(rows).toHaveLength(4)
-    expect(within(rows[1]).getByRole('button', { name: 'Play Murattal, ayah by ayah' })).toBeDefined()
+    expect(within(rows[1]).getByRole('button', { name: 'Play Ijazah' })).toBeDefined()
+    expect(rows[0].textContent).toContain('Letter & word timings')
+    expect(rows[0].textContent).not.toMatch(/surah by surah|files/i)
+    expect(rows[1].textContent).toContain('Ayah files only')
     expect(rows[3].textContent).toContain('No timing')
     expect(screen.getAllByTestId('card-preview')).toHaveLength(1)
     expect(within(rows[2]).getByRole('link', { name: 'Mujawwad' }).getAttribute('href')).toBe(

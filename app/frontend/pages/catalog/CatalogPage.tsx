@@ -186,6 +186,11 @@ export default function CatalogPage(props: CatalogResourcesIndex) {
     return [{ key, title, options, onToggle: (value: string) => toggle(key, value) }]
   })
 
+  // The order without a sort of the page's own, which stands in the list for the sort of that name: for
+  // recitations the finest timing first, within another type and for a search the most downloaded first.
+  const defaultSort = filters.q ? 'popular' : chosenType && (chosenType.key === 'recitation' ? 'timing' : 'popular')
+  const sortLabel = (key: string) => labelOf(vocabularies.sorts, key)
+
   const category = vocabularies.types.find((type) => type.category.key === filters.category)?.category
   const chips: Chip[] = [
     ...phraseChips(phrases, applyQuery),
@@ -242,15 +247,14 @@ export default function CatalogPage(props: CatalogResourcesIndex) {
             <Select
               aria-label="Sort"
               icon={ArrowDownUpIcon}
-              value={chosenType && filters.sort === 'popular' ? '' : (filters.sort ?? '')}
+              value={filters.sort === defaultSort ? '' : (filters.sort ?? '')}
               onChange={(event) => apply({ sort: (event.target.value || null) as Filters['sort'] })}
               className={sortSize}
             >
-              {/* Within one type, and for a search, the default order is most downloaded first, so it
-                  takes that name and stands for `popular` too. */}
-              <option value="">{chosenType || filters.q ? 'Most downloaded' : 'Category'}</option>
+              <option value="">{defaultSort ? sortLabel(defaultSort) : 'Category'}</option>
               {vocabularies.sorts
-                .filter((sort) => !((chosenType || filters.q) && sort.key === 'popular'))
+                .filter(({ key }) => key !== defaultSort)
+                .filter(({ key }) => key !== 'timing' || chosenType?.key === 'recitation' || filters.sort === key)
                 .map((sort) => (
                   <option key={sort.key} value={sort.key}>
                     {sort.label}

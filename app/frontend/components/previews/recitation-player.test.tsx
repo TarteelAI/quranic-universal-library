@@ -4,13 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ayahRecitationPreview,
   ayahTimedRecitationPreview,
+  letterRecitationPreview,
   recitationPreview,
   unsegmentedRecitationPreview,
   warshRecitationPreview,
 } from '@/test/previews'
 
+import { lettersOf } from '@/lib/letters'
+import { setTimingLayer } from '@/lib/timing-layer'
+
 import type { PreviewNavigation } from './navigation'
 import { Preview } from './preview'
+
+// jsdom shapes no text: a word is a shape for each of its letters, once `shapes.ready`.
+const shapes = vi.hoisted(() => ({ ready: true }))
+vi.mock('@/lib/letter-shapes', () => {
+  const draw = (word: string) => ({
+    width: 10,
+    unit: 10,
+    shapes: lettersOf(word).map((_, index) => ({ letters: [index], sign: false, path: 'M0,0Z' })),
+  })
+  return { useLetterShapes: (_: unknown, wanted: boolean) => (wanted && shapes.ready ? draw : null) }
+})
 
 function navigation(): PreviewNavigation {
   return { navigate: vi.fn(), showView: vi.fn(), loading: false }
@@ -205,6 +220,99 @@ describe('RecitationPlayer', () => {
     expect(audio().getAttribute('src')).toBe(ayahRecitationPreview.tracks[1])
     at(1500)
     expect(highlighted()).toBe('1:2')
+  })
+
+  describe('with letter timings', () => {
+    // The word each lit letter is in, and its place there.
+    const litLetters = () =>
+      Array.from(document.querySelectorAll<SVGPathElement>('path[data-lit]'), (path) => {
+        const word = path.closest<HTMLElement>('[data-word]')!
+        return `${word.dataset.word}.${path.dataset.letter}`
+      })
+    const toggle = (name: string) => screen.getByRole('button', { name })
+    beforeEach(() => {
+      shapes.ready = true
+      act(() => setTimingLayer('letters'))
+    })
+
+    it('offers Letters then Words, and lights the letters first', () => {
+      render(<Preview preview={letterRecitationPreview} navigation={navigation()} />)
+      const group = screen.getByRole('group', { name: 'Highlight' })
+      expect(Array.from(group.children, (button) => button.textContent)).toEqual(['Letters', 'Words'])
+      expect(toggle('Letters').getAttribute('aria-pressed')).toBe('true')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      // 1:1 is بِسْمِ ...: its first two letters sound together, and the word is not lit as a whole.
+      at(100)
+      expect(litLetters()).toEqual(['1.0', '1.1'])
+      expect(document.querySelector('[data-word][data-lit]')).toBeNull()
+      at(600)
+      expect(litLetters()).toEqual(['1.2'])
+      // The ayah being recited alone is drawn letter by letter.
+      expect(document.querySelectorAll('[data-words="1:2"] path')).toHaveLength(0)
+      expect(document.querySelector('[data-words="1:1"]')!.textContent).toContain('بِسْمِ')
+    })
+
+    it('lights the words alone once Words is chosen, and changes back in place', () => {
+      render(<Preview preview={letterRecitationPreview} navigation={navigation()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      at(600)
+      fireEvent.click(toggle('Words'))
+      expect(document.querySelectorAll('path[data-letter]')).toHaveLength(0)
+      expect(lit()).toEqual(['بِسْمِ'])
+
+      fireEvent.click(toggle('Letters'))
+      expect(litLetters()).toEqual(['1.2'])
+      expect(document.querySelector('[data-word][data-lit]')).toBeNull()
+    })
+
+    it('lights the words of an ayah without letter timings, and says so', () => {
+      render(<Preview preview={letterRecitationPreview} navigation={navigation()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Play from ayah 1:3' }))
+      act(() => vi.advanceTimersToNextFrame())
+      expect(litLetters()).toEqual([])
+      expect(document.querySelector('[data-word][data-lit]')?.textContent).toContain('ٱلرَّحْمَـٰنِ')
+      expect(screen.getByText(/Ayah 1:3 has no letter timings/)).toBeDefined()
+    })
+
+    it('lights the words while the letters cannot be drawn', () => {
+      shapes.ready = false
+      render(<Preview preview={letterRecitationPreview} navigation={navigation()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      at(600)
+      expect(lit()).toEqual(['بِسْمِ'])
+    })
+
+    it('shows the JSON of both layers side by side, each following the playback whichever is lit', () => {
+      render(<Preview preview={letterRecitationPreview} navigation={navigation()} />)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show timing JSON' }))
+      const words = () => screen.getByTestId('timing-json')
+      const letters = () => screen.getByTestId('letter-timing-json')
+      const marks = (box: HTMLElement) => Array.from(box.querySelectorAll('mark'), (mark) => mark.textContent)
+      expect(screen.getByText('Word timings').nextElementSibling).toBe(words())
+      expect(screen.getByText('Letter timings').nextElementSibling).toBe(letters())
+      expect(JSON.parse(letters().textContent!)['1:1']).toMatchObject({ surah_number: 1, ayah_number: 1 })
+      expect(JSON.parse(letters().textContent!)['1:1'].segments[0]).toEqual([1, 'بِ', 0, 559])
+      expect(marks(letters())).toEqual([])
+
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+      for (const layer of ['Letters', 'Words']) {
+        fireEvent.click(toggle(layer))
+        at(100)
+        expect(marks(words())).toEqual(['[1, 0, 1118]'])
+        expect(marks(letters())).toHaveLength(2)
+        at(4700)
+        expect(Object.keys(JSON.parse(words().textContent!))).toEqual(['1:2'])
+        expect(Object.keys(JSON.parse(letters().textContent!))).toEqual(['1:2'])
+      }
+    })
+
+    it('has no choice, and one JSON, for a recording with word timings alone', () => {
+      render(<Preview preview={recitationPreview} navigation={navigation()} />)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show timing JSON' }))
+      expect(screen.queryByRole('group', { name: 'Highlight' })).toBeNull()
+      expect(screen.queryByTestId('letter-timing-json')).toBeNull()
+    })
   })
 
   it('changes the surah through the navigation', () => {

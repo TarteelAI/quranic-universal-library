@@ -9,6 +9,7 @@ import type { CatalogCard } from '@/types/serializers'
 import { BundleToggle } from './bundle'
 import { NavAnchor } from './nav'
 import {
+  AyahOnly,
   type CardLabels,
   type CardVersion,
   detailHref,
@@ -189,16 +190,14 @@ function RecitationGroup({ card, versions, labels }: GroupProps) {
           const on = row.id === version.id && playing
           return (
             <div className="flex items-center gap-3 py-1.5">
-              <PlayButton
-                playing={on}
-                label={`${on ? 'Pause' : 'Play'} ${row.version}${row.audioFiles ? `, ${row.audioFiles.toLowerCase()}` : ''}`}
-                onClick={() => press(row)}
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-x-4 sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_6.5rem_3.5rem] sm:items-center">
+              <PlayButton playing={on} label={`${on ? 'Pause' : 'Play'} ${row.version}`} onClick={() => press(row)} />
+              <div className="flex min-w-0 flex-1 flex-col gap-x-4 sm:grid sm:grid-cols-[minmax(0,1fr)_11rem_3.5rem] sm:items-center">
                 <RowTitle card={card} version={row} labels={labels} />
                 <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground sm:contents">
-                  <span>{row.audioFiles}</span>
-                  <span>{row.timing && <Timing timing={row.timing} labels={labels} />}</span>
+                  <span className="flex flex-wrap gap-x-2">
+                    {row.timing && <Timing timing={row.timing} labels={labels} />}
+                    {row.ayahOnly && <AyahOnly />}
+                  </span>
                   <span className="sm:text-end">{row.hours !== null && <Hours hours={row.hours} />}</span>
                 </div>
               </div>

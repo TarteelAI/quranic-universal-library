@@ -33,6 +33,19 @@ describe('catalog/TypePage', () => {
     expect(within(cards[0]).getByTestId('card-preview').dataset.kind).toBe('text')
   })
 
+  it("takes the first of the type's sorts as the default, which the URL leaves out", () => {
+    const get = vi.spyOn(router, 'get').mockImplementation(() => {})
+    const sorts = [{ key: 'timing', label: 'Best timing first' }, ...typePageProps.sorts]
+    const search = { q: '', sort: 'popular' as const, page: 1, pages: 1, matches: 2, phrases: [], filters: [] }
+    renderPage(TypePage, { props: { ...typePageProps, sorts, search } })
+
+    const select = screen.getByRole('combobox', { name: 'Sort' })
+    fireEvent.change(select, { target: { value: 'timing' } })
+    expect(get).toHaveBeenLastCalledWith('/resources/translation', {}, expect.anything())
+    fireEvent.change(select, { target: { value: 'name' } })
+    expect(get).toHaveBeenLastCalledWith('/resources/translation?sort=name', {}, expect.anything())
+  })
+
   it('shows the type icon in the header', () => {
     renderPage(TypePage, { props: typePageProps })
 

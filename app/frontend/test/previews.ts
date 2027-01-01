@@ -1,3 +1,4 @@
+import { lettersOf } from '@/lib/letters'
 import type {
   FontFiles,
   PreviewsCardFont,
@@ -152,8 +153,29 @@ export const recitationPreview: PreviewsRecitation = {
     words: text.split(' '),
     marker: '١٢٣٤٥٦٧'[index],
     times: wordTimes(text.split(' ').length, from, to),
+    letters: [],
   })),
   surahs,
+}
+
+// The letters of an ayah share the time of their word evenly, but the first two of each word sound together.
+function letterTimesOf(words: string[], times: [number, number, number][]) {
+  return times.map(([number, from, to]) => {
+    const word = words[number - 1]
+    const [first, second, ...rest] = lettersOf(word).map((letter) => word.slice(letter.from, letter.to))
+    const length = Math.floor((to - from) / (rest.length + 1))
+    return [number, from, `${first}|${second}`, length, ...rest.flatMap((letter) => [letter, length])]
+  })
+}
+
+// Letter timings beside the word timings; ayah 1:3 has none.
+export const letterRecitationPreview: PreviewsRecitation = {
+  ...recitationPreview,
+  timing: 'letter',
+  ayahs: recitationPreview.ayahs.map((ayah) => ({
+    ...ayah,
+    letters: ayah.key === '1:3' ? [] : letterTimesOf(ayah.words, ayah.times),
+  })),
 }
 
 export const unsegmentedRecitationPreview: PreviewsRecitation = {
@@ -270,7 +292,7 @@ export const cardLayoutPreview: PreviewsCardLayout = {
 
 function cardRecitation(preview: PreviewsRecitation): PreviewsCardRecitation {
   const { kind, granularity, highlights, timing, hafs, riwayah, tracks, durations, surah, font, ayahs } = preview
-  const passage = ayahs.map(({ key, track, from, to, words, marker, times }) => ({
+  const passage = ayahs.map(({ key, track, from, to, words, marker, times, letters }) => ({
     key,
     track,
     from,
@@ -278,11 +300,13 @@ function cardRecitation(preview: PreviewsRecitation): PreviewsCardRecitation {
     words,
     marker,
     times,
+    letters,
   }))
   return { kind, granularity, highlights, timing, hafs, riwayah, tracks, durations, surah, font, passage }
 }
 
 export const cardRecitationPreview = cardRecitation(recitationPreview)
+export const cardLetterRecitationPreview = cardRecitation(letterRecitationPreview)
 export const cardAyahRecitationPreview = cardRecitation(ayahRecitationPreview)
 export const cardWarshRecitationPreview = cardRecitation(warshRecitationPreview)
 

@@ -9,15 +9,10 @@ module V1
       end
 
       def ayah_segments
-        range = [
-          params[:from].to_i,
-          (params[:to] || params[:from].to_i + per_page).to_i
-        ] if lookahead.selects?(:from)
-
         segments = finder.ayah_segments(
           recitation: recitation_id,
           chapter: chapter_id,
-          ayah_range: range
+          ayah_range: requested_ayah_range
         )
 
         @pagination = finder.pagination
@@ -25,15 +20,10 @@ module V1
       end
 
       def surah_segments
-        range = [
-          params[:from].to_i,
-          (params[:to] || params[:from].to_i + per_page).to_i
-        ] if lookahead.selects?(:from)
-
         segments = finder.surah_segments(
           recitation: recitation_id,
           chapter: chapter_id,
-          ayah_range: range
+          ayah_range: requested_ayah_range
         )
 
         @pagination = finder.pagination

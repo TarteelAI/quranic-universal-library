@@ -597,7 +597,7 @@ module Exporter
         downloadable_resource.name ||= content.name
         downloadable_resource.slug ||=  content.slug
 
-        tags = ['Recitation', recitation.recitation_style&.name, recitation.qirat_type&.name]
+        tags = ['Recitation', recitation.recitation_style&.name, recitation.riwayah&.name]
 
         tags += surah_recitation_segment_tags(content, recitation)
 
@@ -650,7 +650,7 @@ module Exporter
         downloadable_resource.name ||= content.name
         downloadable_resource.slug ||=  content.slug
 
-        tags = ['Recitation', recitation.recitation_style&.name, recitation.qirat_type&.name]
+        tags = ['Recitation', recitation.recitation_style&.name, recitation.riwayah&.name]
 
         if content.has_segments?
           tags << 'Word segments'

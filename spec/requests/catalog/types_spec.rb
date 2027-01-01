@@ -28,7 +28,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
         expect(controller).to be_a(Catalog::TypesController)
         expect(inertia).to render_component('catalog/TypePage')
         expect(inertia.props[:type]).to include(key: type)
-        published = DownloadableResource.published.where(resource_type: type)
+        published = listed_resources.where(resource_type: type)
         expect(inertia.props[:total]).to eq(published.count)
         if published.count > Catalog::TypesController::SEARCH_ABOVE
           expect(inertia.props[:cards].size).to eq(Catalog::TypesController::PER_PAGE), type
@@ -385,24 +385,35 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       expect(inertia.props[:search][:sort]).to eq('updated')
     end
 
-    it 'filters recitations by timing and granularity, not by language' do
-      recitations = DownloadableResource.published.where(resource_type: 'recitation').to_a
-      ayah_by_ayah = recitations.select { |resource| resource.cardinality_type == '1_ayah' }
-      surah_by_surah = recitations.select { |resource| resource.cardinality_type == '1_chapter' }
-      skip 'needs ayah by ayah and surah by surah recitations' if ayah_by_ayah.empty? || surah_by_surah.empty?
+    it 'filters recitations by timing, not by language or by how their files are cut' do
+      recitations = DownloadableResource.published.where(resource_type: 'recitation').reject(&:catalog_clips_of)
 
       get '/resources/recitation', params: { granularity: '1_ayah', language: 'ar' }
 
-      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['timing', 'granularity', 'style', 'riwayah'])
-      filter = inertia.props[:search][:filters].second
-      expect(filter).to include(key: 'granularity', label: 'Granularity', values: ['1_ayah'])
-      expect(filter[:options].pluck(:key)).to include('1_ayah', '1_chapter')
-      expect(inertia.props[:search][:matches]).to eq(ayah_by_ayah.size)
+      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['timing', 'style', 'riwayah'])
+      expect(inertia.props[:search][:filters].first[:options].pluck(:name))
+        .to eq(['Letter & word timings', 'Word timings', 'Ayah timings', 'No timing'])
+      expect(inertia.props[:search][:matches]).to eq(recitations.size)
+      expect(inertia.props[:total]).to eq(recitations.size)
 
       get '/resources/recitation', params: { timing: 'word' }
 
       expect(inertia.props[:resources].pluck(:timing)).to all(eq('word'))
       expect(inertia.props[:search][:matches]).to eq(recitations.count { |entry| entry.catalog_timing == 'word' })
+    end
+
+    it 'opens the recitations with the finest timing first, each recording once' do
+      get '/resources/recitation'
+
+      expect(inertia.props[:sorts].pluck(:key)).to eq(['timing', 'popular', 'name', 'updated'])
+      expect(inertia.props[:search][:sort]).to eq('timing')
+      resources = inertia.props[:resources].index_by { |resource| resource[:id] }
+      first = inertia.props[:cards].map { |card| resources.fetch(card[:ids].first)[:timing] }
+      expect(first.first).to eq('letter')
+      expect(first).to eq(first.sort_by { |timing| Catalog::Taxonomy.timings.index { |option| option.key == timing } })
+
+      get '/resources/translation'
+      expect(inertia.props[:sorts].first[:key]).to eq('popular')
     end
 
     it 'searches a smaller type with filters that fit it, on one page' do
@@ -440,7 +451,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       get '/resources/recitation', params: { q: 'husary word timing' }
 
       expect(inertia.props[:search][:phrases]).to eq([{ 'label' => 'Word timings', 'rest' => 'husary' }])
-      expect(inertia.props[:resources]).to be_present.and(all(include(timing: 'word')))
+      expect(inertia.props[:resources]).to be_present.and(all(include(timing: 'word').or(include(timing: 'letter'))))
     end
 
     it 'groups tafsirs by language in the list, and keeps older versions after the others' do

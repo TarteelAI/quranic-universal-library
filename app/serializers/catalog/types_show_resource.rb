@@ -22,7 +22,8 @@ module Catalog
     many :statuses, source: proc { Taxonomy.statuses }, resource: OptionResource
     many :timings, source: proc { Taxonomy.timings }, resource: OptionResource
     many :formats, source: proc { Taxonomy.formats }, resource: OptionResource
-    many :sorts, source: proc { Taxonomy.sorts }, resource: OptionResource
+    # The first is the default.
+    many :sorts, resource: OptionResource
 
     # Only where a resource of the type has a status other than the default.
     typelize pick: [:string, { nullable: true }]

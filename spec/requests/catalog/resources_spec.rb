@@ -3,7 +3,7 @@
 require 'clone_helper'
 
 RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
-  let(:published) { DownloadableResource.published }
+  let(:published) { listed_resources }
 
   # SQL statements a block sends to either database, without schema and transaction queries.
   def count_queries(&)
@@ -30,7 +30,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       )
       expect(inertia.props[:results].first.keys).to contain_exactly(
         'id', 'name', 'type', 'toParam', 'summary', 'language', 'granularity', 'formats', 'status', 'previewKind',
-        'previewVersion', 'version', 'facts', 'recording', 'timing', 'audioFiles', 'hours',
+        'previewVersion', 'version', 'facts', 'timing', 'ayahOnly', 'hours',
       )
       expect(inertia.props[:facets].keys).to match_array(Catalog::SearchQuery::FACETS.map(&:to_s))
       expect(inertia.props[:facets][:type]).to include({ value: 'translation',
@@ -47,7 +47,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       expect(vocabularies[:formats].pluck(:key)).to eq(Catalog::Taxonomy.formats.map(&:key))
       expect(vocabularies[:scriptFamilies].pluck(:key)).to eq(Catalog::Derived::SCRIPT_FAMILIES)
       expect(vocabularies[:statuses].pluck(:key)).to eq(Catalog::Derived::STATUSES)
-      expect(vocabularies[:sorts].pluck(:key)).to eq(['popular', 'name', 'updated'])
+      expect(vocabularies[:sorts].pluck(:key)).to eq(['timing', 'popular', 'name', 'updated'])
       expect(vocabularies[:granularities].pluck(:key)).to include('1_ayah', '1_word', '1_chapter')
       expect(vocabularies[:languages]).to include({ key: 'ar', name: 'Arabic', nativeName: 'العربية' })
 

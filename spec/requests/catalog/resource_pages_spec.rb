@@ -16,7 +16,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
   end
 
   def html
-    Nokogiri::HTML(response.body)
+    response.parsed_body
   end
 
   # A published resource on a content row of its own, with two files: JSON and SQLite.
@@ -426,6 +426,42 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
                                        { label: 'Rendering', value: 'SVG' })
     end
 
+    describe 'recitations' do
+      let(:recitations) { DownloadableResource.published.where(resource_type: 'recitation') }
+      let(:fact) { ->(label) { props[:facts].find { |row| row[:label] == label }&.fetch(:value) } }
+
+      it 'lists the ayah by ayah clips on the gapless page, and keeps the page of the clips at its own URL' do
+        clips = recitations.detect(&:catalog_clips_of)
+        gapless = DownloadableResource.find(clips.catalog_clips_of)
+
+        get page_path(gapless)
+        expect(props[:clips].pluck(:toParam)).to include(clips.to_param)
+        expect(props[:gapless]).to be_nil
+        expect(fact['Audio']).to start_with('Gapless')
+
+        get page_path(clips)
+        expect(response).to have_http_status(:ok)
+        expect(props[:gapless]).to include(toParam: gapless.to_param)
+        expect(props[:clips]).to eq([])
+      end
+
+      it 'says how much of the Quran has letter timings, and shows a recitation on licence hold as word timed' do
+        letters = recitations.detect { |row| row.catalog_timing == 'letter' }
+        get page_path(letters)
+        expect(fact['Timing data']).to eq('Letter & word timings')
+        expect(fact['Letter coverage']).to match(/\A[\d,]+ of 6,236 ayahs/)
+
+        held = Audio::Recitation.where(id: Audio::LetterTimings::LICENCE_HOLD).pluck(:resource_content_id)
+        held = recitations.where(resource_content_id: held).to_a
+        expect(held).to be_present
+        held.each do |resource|
+          get page_path(resource)
+          expect(fact['Timing data']).to eq('Word timings')
+          expect(fact['Letter coverage']).to be_nil
+        end
+      end
+    end
+
     describe 'the download sign-in returned for (?download=)' do
       it 'is started for a signed-in user' do
         sign_in create_account
@@ -485,7 +521,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
       :language, :granularity, :summary, :info, :supersededBy, :rendering,
       :key, :label, :title, :description, :category, :filename, :format, :formatLabel, :byteSize,
       :md5, # rubocop:disable Naming/VariableNumber -- the serialized prop name
-      :value, :links, :typeLabel, :url, :excerpt, :date, :path,
+      :clips, :gapless, :value, :links, :typeLabel, :url, :excerpt, :date, :path,
     ]
     shared_keys = [:auth, :nav, :errors, :flash, :head]
 

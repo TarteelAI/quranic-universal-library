@@ -4,6 +4,10 @@
 // Word timings leave small gaps, so a word stays lit until the next one starts. It lets go only in a
 // real pause. Word windows can overlap, also across two ayahs: the latest word whose window holds the
 // moment wins, and a word recited again is lit again.
+//
+// Letter timings are a layer of their own, which lights instead of the words (highlightLetters).
+
+import type { LetterTime } from './letters'
 
 /** A recited word in the track: its number in the ayah (from 1), its start and its end in milliseconds. */
 export type WordTime = [word: number, from: number, to: number]
@@ -85,4 +89,68 @@ export function highlight(ayahs: TimedAyah[], track: number, ms: number): Highli
       return { ayah, word: null }
   }
   return { ayah: wordAyah, word }
+}
+
+/** A letter on screen: its ayah (its index), its word there (from 1) and its index in the word. */
+export interface LetterPlace {
+  ayah: number
+  word: number
+  letter: number
+}
+
+/** The letters to light, and how far the recital has read: the letters after `front` are still to come. */
+export interface LetterHighlight {
+  lit: LetterPlace[]
+  front: LetterPlace | null
+}
+
+interface TimedLetter extends LetterPlace {
+  from: number
+  to: number
+}
+
+/** The letter timings of a track, in order of time (lib/letters.ts gives an ayah's). */
+export type LetterTimeline = TimedLetter[]
+
+/** Letters leave gaps shorter than this (ms) unlit for a moment; the last ones stay lit across them. */
+const BRIDGE = 250
+// More letters than ever start before a moment and still sound at it.
+const OVERLAP = 12
+
+function readsAfter(a: LetterPlace, b: LetterPlace) {
+  return a.ayah - b.ayah || a.word - b.word || a.letter - b.letter
+}
+
+export function letterTimeline(ayahs: LetterTime[][]): LetterTimeline {
+  return ayahs
+    .flatMap((letters, ayah) => letters.map((letter) => ({ ayah, ...letter })))
+    .sort((a, b) => a.from - b.from || readsAfter(a, b))
+}
+
+/**
+ * The letters to light `ms` milliseconds into the track. Every letter whose window holds the moment is lit:
+ * letters can share their exact time, also across two words. Null before the first one.
+ */
+export function highlightLetters(
+  timeline: LetterTimeline,
+  ms: number,
+): (LetterHighlight & { front: LetterPlace }) | null {
+  const at = Math.round(ms)
+  // The last letter that has started.
+  let low = 0
+  let high = timeline.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (timeline[middle].from <= at) low = middle + 1
+    else high = middle
+  }
+  if (low === 0) return null
+
+  const started = timeline.slice(Math.max(low - OVERLAP, 0), low)
+  const last = started.filter(({ from }) => from === started.at(-1)!.from)
+  const front = last.reduce((a, b) => (readsAfter(a, b) > 0 ? a : b))
+  const lit = started.filter(({ to }) => at < to)
+  const next = timeline.at(low)
+  const gap = next && next.from - Math.max(...last.map(({ to }) => to)) < BRIDGE
+  return { lit: lit.length === 0 && gap ? last : lit, front }
 }

@@ -1,12 +1,14 @@
 import { PauseIcon, PlayIcon } from 'lucide-react'
 import * as React from 'react'
 
+import type { DrawWord } from '@/lib/letter-shapes'
 import { cn } from '@/lib/utils'
 import type { PreviewsCardRecitation } from '@/types/serializers'
 
-import { AyahWords } from './recitation-words'
+import { LayerToggle } from './layer-toggle'
+import { ayahLetters, AyahWords } from './recitation-words'
 import { clock, Scrubber } from './scrubber'
-import { useRecitation } from './use-recitation'
+import { type Lit, useRecitation } from './use-recitation'
 
 // The text shows two lines at a time, each of this height (px).
 const LINE = 48
@@ -57,7 +59,7 @@ export function PlayButton({
 }
 
 // The passage in two lines that move on by whole lines, so the word being recited is always in view.
-function Stage({ preview, lit }: { preview: PreviewsCardRecitation; lit: ReturnType<typeof useRecitation>['lit'] }) {
+function Stage({ preview, lit, draw }: { preview: PreviewsCardRecitation; lit: Lit; draw: DrawWord | null }) {
   const text = React.useRef<HTMLParagraphElement>(null)
   const { ayah, word } = lit
 
@@ -68,7 +70,7 @@ function Stage({ preview, lit }: { preview: PreviewsCardRecitation; lit: ReturnT
       showLine(0)
       return
     }
-    const target = element.querySelector<HTMLElement>('[data-lit]')
+    const target = element.querySelector('[data-reading], [data-lit]')
     if (!target) return
     // The first line of the word, or of the ayah, goes to the top, until the last two lines fill the stage.
     const top = target.getClientRects()[0]?.top ?? 0
@@ -92,6 +94,8 @@ function Stage({ preview, lit }: { preview: PreviewsCardRecitation; lit: ReturnT
               ayah={entry}
               word={index === ayah ? word : null}
               lit={index === ayah && entry.times.length === 0}
+              letters={ayahLetters(lit, index)}
+              draw={draw}
             />
           </React.Fragment>
         ))}
@@ -110,10 +114,8 @@ export function RecitationCard({
   preview: PreviewsCardRecitation
   controls?: RecitationControls
 }) {
-  const { audio, events, playing, started, failed, play, pause, position, total, lit, seekTo } = useRecitation(
-    preview,
-    preview.passage,
-  )
+  const { audio, events, playing, started, failed, play, pause, position, total, layer, draw, lit, seekTo } =
+    useRecitation(preview, preview.passage)
   const toggle = () => (playing ? pause() : play())
   const current = lit.ayah === null ? null : preview.passage[lit.ayah]
 
@@ -129,21 +131,25 @@ export function RecitationCard({
   return (
     <div data-testid="recitation-card" data-playing={playing}>
       <audio ref={audio} preload="none" {...events} />
-      <p className="mb-1.5 flex h-4.5 justify-between gap-3 text-xs text-muted-foreground">
+      <div className="mb-1.5 flex h-4.5 items-center gap-2.5 text-xs text-muted-foreground">
         {failed ? (
           <span role="status" className="truncate text-error">
             This recording could not be loaded.
           </span>
         ) : (
-          <span>{current && preview.timing !== 'none' ? `Ayah ${current.key}` : preview.surah.name}</span>
+          <span className="truncate">
+            {current && preview.timing !== 'none' ? `Ayah ${current.key}` : preview.surah.name}
+          </span>
         )}
-        <span className="font-mono tabular-nums" data-testid="card-clock">
+        <span className="ms-auto" />
+        {layer && <LayerToggle layer={layer} small />}
+        <span className="font-mono whitespace-nowrap tabular-nums" data-testid="card-clock">
           {started && `${clock(position)}${total ? ' / ' : ''}`}
           {total !== null && clock(total)}
         </span>
-      </p>
+      </div>
       {preview.hafs ? (
-        <Stage preview={preview} lit={lit} />
+        <Stage preview={preview} lit={lit} draw={draw} />
       ) : (
         <p className="h-24 pt-1 text-sm text-pretty text-muted-foreground">{riwayahNote(preview.riwayah)}</p>
       )}

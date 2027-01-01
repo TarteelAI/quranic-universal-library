@@ -20,11 +20,14 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
 - **Card**: what the catalog pages list: a resource, or the versions of one thing (`Catalog::Cards`).
 - **Group**: what the versions on a card share: a reciter, a language, a tafsir, a Quran text or a
   kind of data (`Catalog::Grouping`).
-- **Version**: a resource on a card with others, chosen with a **pill**. Two packagings of one
-  recording (a file per surah, a file per ayah) share a pill.
+- **Version**: a resource on a card with others, chosen with a **pill**.
 - **Overview**: `/resources` with nothing searched: a few cards of each tab (`Catalog::Overview`).
-- **Timing level**: how fine a recitation's timings are: `word`, `ayah` or `none`
+- **Timing level**: how fine a recitation's timings are: `letter` (letter and word), `word`, `ayah` or `none`
   (`Catalog::Recitations`).
+- **Gapless**: a recitation in one file for each surah. **Clips**: the same recording in one file for each
+  ayah, which the catalog lists with the gapless one (`catalog_clips_of`).
+- **Licence hold**: letter timings that are not shown, counted or exported until the terms of their source
+  are confirmed (`Audio::LetterTimings::LICENCE_HOLD`).
 - **Phrase**: words of a search that name a filter, such as "word timing" (`Catalog::SearchPhrases`).
 - **Backfill manifest**: a generated CSV of the reciters, styles, riwayat and tafsir works no row
   records, which editors review and approve (`Catalog::BackfillManifest`). It is not committed.

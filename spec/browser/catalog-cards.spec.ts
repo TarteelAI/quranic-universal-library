@@ -79,6 +79,19 @@ test.describe('catalog cards', () => {
     expect(started.slice(-2)).toContain(lit)
   })
 
+  test('the best-timed recitation comes first and lights each letter, or each word when asked', async ({ page }) => {
+    const card = await reciter(page)
+    await expect(card.getByText('Letter & word timings')).toBeVisible()
+    const highlight = card.getByRole('group', { name: 'Highlight' })
+    await expect(highlight.getByRole('button', { name: 'Letters' })).toHaveAttribute('aria-pressed', 'true')
+
+    await playButton(card).click()
+    await expect(card.locator('path[data-lit]').first()).toBeVisible({ timeout: 30_000 })
+    await highlight.getByRole('button', { name: 'Words' }).click()
+    await expect(card.locator('path[data-letter]')).toHaveCount(0)
+    await expect(card.locator('[data-lit]')).toHaveCount(1)
+  })
+
   test('one recitation plays at a time, and it stops when a visit starts', async ({ page }) => {
     const first = await reciter(page)
     const second = page.getByRole('list', { name: 'Recitations' }).getByRole('article').nth(1)
@@ -155,8 +168,9 @@ test.describe('catalog cards', () => {
     await page.getByRole('group', { name: 'Try searching' }).getByRole('button', { name: 'husary word timing' }).click()
     await expect(page).toHaveURL(/\?q=husary%20word%20timing$|\?q=husary\+word\+timing$/)
     const facts = page.locator('main article').getByTestId('version-facts')
-    await expect(facts.first()).toContainText('Word timings')
-    for (const text of await facts.allTextContents()) expect(text).toContain('Word timings')
+    // Letter timings come with word timings, so they answer it too.
+    await expect(facts.first()).toContainText(/word timings/i)
+    for (const text of await facts.allTextContents()) expect(text).toMatch(/word timings/i)
 
     await page.getByRole('button', { name: 'Remove Word timings' }).click()
     await expect(page).toHaveURL(/\?q=husary$/)

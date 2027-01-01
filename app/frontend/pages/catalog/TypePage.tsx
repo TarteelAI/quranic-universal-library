@@ -45,7 +45,6 @@ import type {
 } from '@/types/serializers'
 
 const SEARCH_PROPS = ['resources', 'cards', 'sections', 'view', 'search']
-const DEFAULT_SORT = 'popular'
 
 type View = CatalogTypesShow['view']
 type FilterKey = CatalogTypeFilter['key']
@@ -54,8 +53,9 @@ type SearchState = Pick<CatalogTypeSearch, 'q' | 'sort' | 'page'> & {
   view: View
 }
 
-function stateOf(search: CatalogTypeSearch | null, view: View): SearchState {
-  if (!search) return { q: '', sort: DEFAULT_SORT, page: 1, values: {}, view }
+// The first of the page's sorts is the default.
+function stateOf(search: CatalogTypeSearch | null, view: View, sorts: CatalogOption[]): SearchState {
+  if (!search) return { q: '', sort: sorts[0].key as SearchState['sort'], page: 1, values: {}, view }
   const { q, sort, page, filters } = search
   return { q, sort, page, values: Object.fromEntries(filters.map(({ key, values }) => [key, values])), view }
 }
@@ -181,12 +181,12 @@ function ComparisonTable({
 }
 
 // The query string of a type page search, without the values that are the defaults.
-function searchUrl(type: CatalogType, { q, sort, page, values, view }: SearchState) {
+function searchUrl(type: CatalogType, sorts: CatalogOption[], { q, sort, page, values, view }: SearchState) {
   return catalogType(type.key, {
     query: {
       q: q || null,
       ...Object.fromEntries(Object.entries(values).map(([key, chosen]) => [key, facetQuery(chosen)])),
-      sort: sort === DEFAULT_SORT ? null : sort,
+      sort: sort === sorts[0].key ? null : sort,
       page: page > 1 ? page : null,
       view: view === 'grid' ? null : view,
     },
@@ -197,7 +197,7 @@ function searchUrl(type: CatalogType, { q, sort, page, values, view }: SearchSta
 // sort or view change adds a history entry, typing (and clearing the field) replaces it. A change shows on the
 // controls at once (Inertia's optimistic update of the search prop) while the server finds the
 // resources; a failed visit puts the controls back.
-function useTypeSearch({ type, search, view }: CatalogTypesShow) {
+function useTypeSearch({ type, search, view, sorts }: CatalogTypesShow) {
   const [loading, setLoading] = React.useState(false)
   // A new visit cancels the one in flight, whose finish can come after the new one starts.
   const inFlight = React.useRef(0)
@@ -205,11 +205,11 @@ function useTypeSearch({ type, search, view }: CatalogTypesShow) {
     onStart: () => setLoading(++inFlight.current > 0),
     onFinish: () => setLoading(--inFlight.current > 0),
   }
-  const state = stateOf(search, view)
+  const state = stateOf(search, view, sorts)
 
   const visit = (next: SearchState, replace = false) =>
     router.get(
-      searchUrl(type, next),
+      searchUrl(type, sorts, next),
       {},
       {
         only: SEARCH_PROPS,
@@ -250,7 +250,7 @@ function useTypeSearch({ type, search, view }: CatalogTypesShow) {
       apply({ q: '', values: {} })
     },
     pageLink: (page: number) => ({
-      href: searchUrl(type, { ...state, page }),
+      href: searchUrl(type, sorts, { ...state, page }),
       only: SEARCH_PROPS,
       preserveState: true,
       ...loadingEvents,
@@ -271,7 +271,7 @@ function runsOf(cards: CatalogCard[]) {
 
 // /resources/:type: the type's resources as cards, the versions of one reciter, language, tafsir or
 // script on one card, or as a list of them, with search, the filters that fit the type and a sort, most
-// downloaded first. Older versions are collapsed after them. Under the cards, where the type has status data, which one
+// downloaded first (recitations: best timing first). Older versions are collapsed after them. Under the cards, where the type has status data, which one
 // to pick, and the comparison table for layouts, scripts and fonts.
 export default function TypePage(props: CatalogTypesShow) {
   const { type, types, resources, cards, sections, view, total, search, statuses, timings, sorts, pick, comparison } =

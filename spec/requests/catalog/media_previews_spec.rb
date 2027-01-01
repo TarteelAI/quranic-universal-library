@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'clone_helper'
 require 'net/http'
 
@@ -21,9 +23,9 @@ RSpec.describe 'Audio, text and record previews', type: :request do
   end
 
   # The page as the browser has it once the deferred preview arrived, rendered by the SSR bundle.
-  def server_rendered_preview(resource)
+  def server_rendered_preview(resource) # rubocop:disable Metrics/AbcSize -- the page, then its preview
     get page_path(resource)
-    page = JSON.parse(Nokogiri::HTML(response.body).at('script[data-page="app"]').text)
+    page = JSON.parse(response.parsed_body.at('script[data-page="app"]').text)
     inertia_load_deferred_props
     page['props']['preview'] = inertia.props[:preview]
     SsrServer.with_ssr do
@@ -44,10 +46,10 @@ RSpec.describe 'Audio, text and record previews', type: :request do
 
       expect(preview).to include(kind: 'recitation', granularity: 'surah', highlights: true)
       expect(preview[:tracks].size).to eq(1)
-      expect(preview[:ayahs].map { |ayah| ayah[:key] }).to eq((1..6).map { |n| "114:#{n}" })
+      expect(preview[:ayahs].pluck(:key)).to eq((1..6).map { |n| "114:#{n}" })
       expect(preview[:ayahs]).to all(include(track: 0, from: Integer, to: Integer))
       expect(preview[:ayahs].each_cons(2)).to all(satisfy { |a, b| a[:to] <= b[:from] })
-      expect(inertia.props.keys.map(&:to_sym) - %i[errors head]).to eq([:preview])
+      expect(inertia.props.keys.map(&:to_sym) - [:errors, :head]).to eq([:preview])
     end
 
     it 'gives a surah recitation without segments no times, and says so with highlights false' do
@@ -64,12 +66,23 @@ RSpec.describe 'Audio, text and record previews', type: :request do
       expect(preview[:ayahs]).to all(include(from: nil, to: nil))
     end
 
+    it 'falls back to the words in a surah whose letter timings do not match the audio' do
+      id, (surah,) = Audio::LetterTimings::MISTIMED_SURAHS.first
+      content_id = Audio::Recitation.find(id).resource_content_id
+      recitation = recitations.find { |resource| resource.resource_content_id == content_id }
+
+      expect(preview(recitation, surah: surah - 1)).to include(timing: 'letter')
+      bad = preview(recitation, surah:)
+      expect(bad).to include(timing: 'word')
+      expect(bad[:ayahs]).to all(include(letters: [], times: be_present))
+    end
+
     it 'gives an ayah-by-ayah recitation one track per ayah' do
       preview = preview(recitations.find { |r| r.resource_content.one_ayah? }, surah: 112)
 
       expect(preview).to include(granularity: 'ayah', highlights: true)
       expect(preview[:tracks].size).to eq(4)
-      expect(preview[:ayahs].map { |ayah| ayah[:track] }).to eq([0, 1, 2, 3])
+      expect(preview[:ayahs].pluck(:track)).to eq([0, 1, 2, 3])
       expect(preview[:tracks]).to all(start_with('https://'))
     end
   end
@@ -110,7 +123,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
       row = Translation.find_by!(resource_content_id: resource.resource_content_id, verse_key: '1:1')
       row.update_columns(text: "#{attack}<sup foot_note=1>1</sup>")
       FootNote.create!(translation_id: row.id, text: attack, resource_content_id: row.resource_content_id,
-                       language_id: row.language_id)
+                       language_id: row.language_id,)
 
       entry = preview(resource)[:entries].first
       expect(entry[:text]).to eq('alert(1)<b>kept</b>link<sup>1</sup>')
@@ -120,7 +133,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
     it 'strips them from tafsir text' do
       resource = published('tafsir').first
       Tafsir.where(resource_content_id: resource.resource_content_id, archived: false)
-            .where('start_verse_id <= 1 AND end_verse_id >= 1').update_all(text: "<p>#{attack}</p>")
+        .where('start_verse_id <= 1 AND end_verse_id >= 1').update_all(text: "<p>#{attack}</p>")
 
       expect(preview(resource)[:entries].first[:text]).to eq('<p>alert(1)<b>kept</b>link</p>')
     end
@@ -129,7 +142,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
       resource = published('tafsir').first
       long = Array.new(400) { |n| "<p>#{"Paragraph #{n}. " * 10}</p>" }.join
       Tafsir.where(resource_content_id: resource.resource_content_id, archived: false)
-            .where('start_verse_id <= 1 AND end_verse_id >= 1').update_all(text: long)
+        .where('start_verse_id <= 1 AND end_verse_id >= 1').update_all(text: long)
 
       entry = preview(resource)[:entries].first
       expect(entry[:truncated]).to be(true)
@@ -144,7 +157,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
         Tafsir.exists?(['resource_content_id = ? AND chapter_id = 2 AND group_verses_count > 1', r.resource_content_id])
       end
       group = Tafsir.where(resource_content_id: resource.resource_content_id, chapter_id: 2, archived: false)
-                    .where('group_verses_count > 1').order(:start_verse_id).first
+        .where('group_verses_count > 1').order(:start_verse_id).first
       first = Verse.find(group.start_verse_id)
       preview = preview(resource, surah: 2, from: first.verse_number)
 
@@ -156,7 +169,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
 
   describe 'record samples' do
     def records(type, query = {})
-      published(type).to_h { |resource| [resource, preview(resource, query)] }
+      published(type).index_with { |resource| preview(resource, query) }
     end
 
     def expect_bounded(previews)
@@ -224,7 +237,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
         [resource.resource_content.cardinality_type, preview[:records].first[:label]]
       end
       expect(labels).to include('1_juz' => 'Juz 1', '1_hizb' => 'Hizb 1', '1_chapter' => '1. Al-Fatihah',
-                                '1_ayah' => '1:1', '1_sajda' => 'Sajdah 1')
+                                '1_ayah' => '1:1', '1_sajda' => 'Sajdah 1',)
       expect(previews.values.map { |preview| preview[:records].size }).to all(be_between(1, Previews::Records::LIMIT))
     end
 
@@ -233,7 +246,7 @@ RSpec.describe 'Audio, text and record previews', type: :request do
       resource.resource_content.update_columns(meta_data: { 'morphology-resource-type' => 'unknown' })
 
       expect(preview(resource)).to eq(kind: 'unavailable',
-                                      reason: 'There is no sample of this morphology resource yet.')
+                                      reason: 'There is no sample of this morphology resource yet.',)
     end
   end
 end

@@ -8,6 +8,7 @@ import {
   cardWarshRecitationPreview,
   cardFontPreview,
   cardLayoutPreview,
+  cardLetterRecitationPreview,
   cardRecitationPreview,
   cardScriptPreview,
   cardTextPreview,
@@ -272,6 +273,34 @@ describe('CardPreview', () => {
     expect(pause).toHaveBeenCalledTimes(1)
     expect(wells.map((well) => well.dataset.playing)).toEqual(['false', 'true'])
     vi.useRealTimers()
+  })
+
+  it('offers Letters, the first choice, and Words on a recitation with letter timings alone', async () => {
+    fontSet()
+    respond(cardLetterRecitationPreview)
+    const { unmount } = render(card('recitation'))
+    scrollOnScreen()
+
+    const group = await screen.findByRole('group', { name: 'Highlight' })
+    const pressed = () => Array.from(group.children, (button) => [button.textContent, button.ariaPressed])
+    expect(pressed()).toEqual([
+      ['Letters', 'true'],
+      ['Words', 'false'],
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Words' }))
+    expect(pressed()).toEqual([
+      ['Letters', 'false'],
+      ['Words', 'true'],
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Letters' }))
+    unmount()
+
+    observers = []
+    respond(cardRecitationPreview)
+    render(card('recitation'))
+    scrollOnScreen()
+    await screen.findByRole('button', { name: 'Play Surah Al-Fatihah' })
+    expect(screen.queryByRole('group', { name: 'Highlight' })).toBeNull()
   })
 
   it('shows no Hafs words for a recitation in another riwayah, which still plays', async () => {

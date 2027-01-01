@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module Exporter
   class ExportSurahRecitation < BaseExporter
     attr_accessor :recitation
@@ -7,14 +9,14 @@ module Exporter
       @recitation = recitation
     end
 
-    def export_json
+    def export_json # rubocop:disable Metrics/AbcSize -- the surah files, then the segments
       FileUtils.mkdir_p(@export_file_path)
       surah_json_file_path = "#{@export_file_path}/surah.json"
       segments_json_file_path = "#{@export_file_path}/segments.json"
       surah_data = {}
 
       audio_files.map do |row|
-        surah_data[row.chapter_id] = Hash[surah_table_column_names.map { |attr, col| [col, row.send(attr)] }]
+        surah_data[row.chapter_id] = surah_table_column_names.to_h { |attr, col| [col, row.send(attr)] }
       end
 
       segments_data = {}
@@ -25,7 +27,7 @@ module Exporter
             duration_sec: segment.duration.to_i.abs,
             duration_ms: segment.duration_ms.to_i.abs,
             timestamp_from: segment.timestamp_from,
-            timestamp_to: segment.timestamp_to
+            timestamp_to: segment.timestamp_to,
           }
         end
       end
@@ -36,7 +38,7 @@ module Exporter
       @export_file_path
     end
 
-    def export_sqlite
+    def export_sqlite # rubocop:disable Metrics/AbcSize -- the surah files, then the segments
       db_file_path = "#{@export_file_path}.db"
 
       surah_table_attributes = surah_table_column_names.keys
@@ -67,8 +69,9 @@ module Exporter
       db_file_path
     end
 
+    # Whether any ayah has letter timings that may be exported: several recitations have none for 1:1.
     def letter_segments?
-      first_segment&.get_letter_segments.present?
+      Audio::LetterTimings.segments(recitation.id).exists?
     end
 
     def export_letter_segments_json
@@ -82,7 +85,7 @@ module Exporter
           letter_segments_data[segment.verse_key] = {
             surah_number: segment.surah_number,
             ayah_number: segment.ayah_number,
-            segments: segment.get_letter_segments
+            segments: Audio::LetterTimings.of(segment),
           }
         end
       end
@@ -102,7 +105,7 @@ module Exporter
           fields = [
             row.surah_number,
             row.ayah_number,
-            encode(:segments, row.get_letter_segments)
+            encode(:segments, Audio::LetterTimings.of(row)),
           ]
 
           letter_segments_statement.execute(fields)
@@ -117,28 +120,21 @@ module Exporter
     protected
 
     def audio_files
-      recitation.chapter_audio_files.order('chapter_id ASC')
+      recitation.chapter_audio_files.order(:chapter_id)
     end
 
     def segments
       Audio::Segment
         .where(audio_recitation_id: recitation.id)
-        .order('verse_id ASC')
+        .order(:verse_id)
         .in_batches(of: 1000)
-    end
-
-    def first_segment
-      Audio::Segment
-        .where(audio_recitation_id: recitation.id)
-        .order('verse_id ASC')
-        .first
     end
 
     def surah_table_column_names
       {
         chapter_id: 'surah_number',
         audio_url: 'audio_url',
-        duration: 'duration'
+        duration: 'duration',
       }
     end
 
@@ -146,7 +142,7 @@ module Exporter
       {
         surah_number: 'INTEGER',
         audio_url: 'TEXT',
-        duration: 'INTEGER'
+        duration: 'INTEGER',
       }
     end
 
@@ -157,7 +153,7 @@ module Exporter
         duration_sec: 'INTEGER',
         timestamp_from: 'INTEGER',
         timestamp_to: 'INTEGER',
-        segments: 'TEXT'
+        segments: 'TEXT',
       }
     end
 
@@ -165,7 +161,7 @@ module Exporter
       {
         surah_number: 'INTEGER',
         ayah_number: 'INTEGER',
-        segments: 'TEXT'
+        segments: 'TEXT',
       }
     end
 

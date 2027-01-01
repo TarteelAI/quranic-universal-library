@@ -34,6 +34,28 @@ describe('catalog/ResourcePage', () => {
     expect(screen.queryByText(/not yet reviewed/)).toBeNull()
   })
 
+  it('keeps the ayah by ayah clips of a gapless recitation in a block of their own near the end', () => {
+    const clip = { id: 90, name: 'A Reciter (Ayah by Ayah)', type: 'recitation', toParam: 'a-reciter-ayah-by-ayah' }
+    renderPage(ResourcePage, { props: { ...props, clips: [clip] }, url })
+
+    const block = screen.getByRole('region', { name: 'Ayah by ayah clips' })
+    expect(block.textContent).toMatch(/repeating one ayah or cutting a clip.*legacy timings/)
+    expect(within(block).getByRole('link', { name: clip.name }).getAttribute('href')).toBe(
+      '/resources/recitation/a-reciter-ayah-by-ayah',
+    )
+    expect(within(block).getByRole('button', { name: `Add ${clip.name} to bundle` })).toBeDefined()
+    const overview = screen.getByRole('region', { name: 'Overview' })
+    expect(overview.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('names the gapless recording on the page of its clips', () => {
+    const gapless = { id: 91, name: 'A Reciter', type: 'recitation', toParam: 'a-reciter' }
+    renderPage(ResourcePage, { props: { ...props, gapless }, url })
+
+    expect(screen.getByRole('link', { name: 'A Reciter' }).getAttribute('href')).toBe('/resources/recitation/a-reciter')
+    expect(screen.queryByRole('region', { name: 'Ayah by ayah clips' })).toBeNull()
+  })
+
   it('lists the files of the picked format with size, MD5 and a nofollow download link', () => {
     renderPage(ResourcePage, { props, url })
 

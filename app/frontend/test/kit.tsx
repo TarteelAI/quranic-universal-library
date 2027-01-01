@@ -109,7 +109,7 @@ const { AddToBundle, BundleFormats, BundleToggle, BundleTray } = bundle
 const { ShardRing } = shardRing
 const { ZipDownload } = zipDownload
 const { ActiveFilters, CatalogSearch, CategoryTabs, FilterDrawer, FilterRail, Pages, Segmented } = catalogBrowse
-const { CardGrid, Hours, SeeAll, Timing, VersionCard, VersionStatus } = versionCard
+const { AyahOnly, CardGrid, Hours, SeeAll, Timing, VersionCard, VersionStatus } = versionCard
 const { VersionList } = versionList
 const { EmptyState, FacetGroup, FilterChip } = catalog
 const { RequestButton, RequestCard, RequestDialogProvider, RequestStatusBadge } = requestDialog
@@ -453,14 +453,15 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   Pages: { element: <Pages page={1} pages={3} link={(page) => ({ href: `/resources?page=${page}` })} />, text: 'of' },
   VersionCard: {
     element: <VersionCard card={reciterCard} versions={recordings} labels={cardLabels} />,
-    text: 'Surah and ayah files',
+    text: 'Letter &amp; word timings',
   },
   CardGrid: {
     element: <CardGrid label="Recitations" cards={[reciterCard]} versions={recordings} labels={cardLabels} />,
-    text: 'Word timings',
+    text: 'Letter &amp; word timings',
   },
   SeeAll: { element: <SeeAll href="/resources/recitation" count={12} label="recitations" />, text: 'See all' },
   Timing: { element: <Timing timing="ayah" labels={cardLabels} />, text: 'Ayah timings' },
+  AyahOnly: { element: <AyahOnly />, text: 'Ayah files only' },
   Hours: { element: <Hours hours={43} />, text: 'about' },
   VersionStatus: {
     element: <VersionStatus version={{ ...recordings[0], status: 'legacy' }} labels={cardLabels} />,
@@ -468,7 +469,7 @@ export const fixtures: Record<string, { element: ReactElement; text: string; ope
   },
   VersionList: {
     element: <VersionList label="Recitations" cards={[reciterCard]} versions={recordings} labels={cardLabels} />,
-    text: 'Play Murattal, surah by surah',
+    text: 'Ayah files only',
   },
   EmptyState: { element: <EmptyState title="Nothing matches this search" />, text: 'Nothing matches this search' },
   FilterChip: {

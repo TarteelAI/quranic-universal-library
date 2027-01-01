@@ -36,17 +36,29 @@ export function labelOf(options: CatalogOption[], key: string) {
   return options.find((option) => option.key === key)?.label ?? key
 }
 
-/** A recitation's timing level: word timings, which light each word, stand out. */
+// A recitation's timing levels, the finest first, as bars: one for ayahs, two for words, three for letters.
+const TIMING_BARS = { letter: 3, word: 2, ayah: 1, none: 0 }
+
+/** A recitation's timing level. Word and letter timings, which light the text as it is recited, stand out. */
 export function Timing({ timing, labels }: { timing: NonNullable<CardVersion['timing']>; labels: CardLabels }) {
   return (
     <span
       data-timing={timing}
       className={cn(
-        timing === 'word' && 'font-medium text-success',
+        'inline-flex items-center gap-1.5 whitespace-nowrap',
+        (timing === 'letter' || timing === 'word') && 'font-medium text-success',
         timing === 'ayah' && 'text-foreground',
         timing === 'none' && 'text-muted-foreground',
       )}
     >
+      <span aria-hidden="true" className="inline-flex items-end gap-0.5">
+        {['h-1.5', 'h-2', 'h-2.5'].map((height, index) => (
+          <span
+            key={height}
+            className={cn('w-0.75', height, index < TIMING_BARS[timing] ? 'bg-current' : 'bg-foreground/15')}
+          />
+        ))}
+      </span>
       {labelOf(labels.timings, timing)}
     </span>
   )
@@ -75,28 +87,6 @@ export function VersionStatus({ version, labels }: { version: CardVersion; label
   )
 }
 
-/**
- * A pill: one thing to hear or read, in one or more packagings (`versions`; the first is the one shown).
- * `key` is the recording's or else the version's id, which no filter changes.
- */
-interface Pill {
-  key: string
-  label: string
-  versions: CardVersion[]
-}
-
-// Two packagings of one recording (a file per surah and a file per ayah) are one pill.
-function pillsOf(versions: CardVersion[]): Pill[] {
-  const pills = new Map<string, Pill>()
-  for (const version of versions) {
-    const key = version.recording ?? String(version.id)
-    const pill = pills.get(key)
-    if (pill) pill.versions.push(version)
-    else pills.set(key, { key, label: version.version, versions: [version] })
-  }
-  return [...pills.values()]
-}
-
 const MAX_PILLS = 5
 // Labels this short leave room for a few more, so one or two are never hidden.
 const MAX_SHORT_PILLS = 8
@@ -104,39 +94,39 @@ const SHORT = 14
 
 function Pills({
   title,
-  pills,
+  versions,
   selected,
   onSelect,
 }: {
   title: string
-  pills: Pill[]
-  selected: Pill
-  onSelect: (key: string) => void
+  versions: CardVersion[]
+  selected: CardVersion
+  onSelect: (id: number) => void
 }) {
   const [expanded, setExpanded] = React.useState(false)
-  const limit = pills.every((pill) => pill.label.length <= SHORT) ? MAX_SHORT_PILLS : MAX_PILLS
-  const collapses = pills.length > limit
+  const limit = versions.every(({ version }) => version.length <= SHORT) ? MAX_SHORT_PILLS : MAX_PILLS
+  const collapses = versions.length > limit
   // A filter can move the version shown behind the button: it stays on screen.
-  const shown = pills.filter((entry, index) => !collapses || expanded || index < MAX_PILLS || entry === selected)
+  const shown = versions.filter((entry, index) => !collapses || expanded || index < MAX_PILLS || entry === selected)
   const pill =
     "relative inline-flex min-h-9 max-w-full items-center rounded-full border px-3.5 py-1 text-start text-[13px] leading-snug outline-none transition-colors after:absolute after:-inset-1 after:content-[''] focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-7 sm:px-3 sm:text-xs"
 
   return (
     <div role="group" aria-label={`Versions of ${title}`} className="relative z-10 flex flex-wrap gap-2 sm:gap-1.5">
-      {shown.map(({ key, label }) => (
+      {shown.map(({ id, version }) => (
         <button
-          key={key}
+          key={id}
           type="button"
-          aria-pressed={key === selected.key}
-          onClick={() => onSelect(key)}
+          aria-pressed={id === selected.id}
+          onClick={() => onSelect(id)}
           className={cn(
             pill,
-            key === selected.key
+            id === selected.id
               ? 'border-primary bg-primary text-primary-foreground'
               : 'bg-card font-medium hover:border-foreground/35',
           )}
         >
-          {label}
+          {version}
         </button>
       ))}
       {collapses && (
@@ -145,27 +135,29 @@ function Pills({
           aria-expanded={expanded}
           onClick={() => {
             // The version shown stays one of the pills on screen.
-            if (expanded && pills.indexOf(selected) >= MAX_PILLS) onSelect(pills[0].key)
+            if (expanded && versions.indexOf(selected) >= MAX_PILLS) onSelect(versions[0].id)
             setExpanded(!expanded)
           }}
           className={cn(pill, 'border-dashed border-input text-muted-foreground hover:text-foreground')}
         >
-          {expanded ? 'Show fewer' : `${pills.length - shown.length} more`}
+          {expanded ? 'Show fewer' : `${versions.length - shown.length} more`}
         </button>
       )}
     </div>
   )
 }
 
-// What sets a recitation apart: its timing, its files and its length, which both of its packagings share.
-function RecitationFacts({ pill, labels }: { pill: Pill; labels: CardLabels }) {
-  const [version] = pill.versions
-  const files = new Set(pill.versions.map((entry) => entry.audioFiles))
-  const hours = pill.versions.find((entry) => entry.hours !== null)?.hours
+/** Said of the few recitations that are not gapless; the others say nothing. */
+export function AyahOnly() {
+  return <span>Ayah files only</span>
+}
+
+// What sets a recitation apart: its timing and its length.
+function RecitationFacts({ version, labels }: { version: CardVersion; labels: CardLabels }) {
   const facts = [
     version.timing && <Timing key="timing" timing={version.timing} labels={labels} />,
-    version.audioFiles && <span key="files">{files.size > 1 ? 'Surah and ayah files' : version.audioFiles}</span>,
-    hours && <Hours key="hours" hours={hours} />,
+    version.hours && <Hours key="hours" hours={version.hours} />,
+    version.ayahOnly && <AyahOnly key="ayah-only" />,
   ].filter(Boolean)
   return (
     <span className="text-muted-foreground" data-testid="version-facts">
@@ -199,21 +191,19 @@ export function VersionCard({
   labels: CardLabels
   className?: string
 }) {
-  // The key of the pill chosen, not its place: a filter changes which versions the card has and keeps this
+  // The id of the version chosen, not its place: a filter changes which versions the card has and keeps this
   // state. The first is shown until one is chosen, and while the chosen one is filtered out.
-  const [selected, setSelected] = React.useState<string | null>(null)
-  const pills = pillsOf(versions)
-  const pill = pills.find(({ key }) => key === selected) ?? pills[0]
-  const [version] = pill.versions
+  const [selected, setSelected] = React.useState<number | null>(null)
+  const version = versions.find(({ id }) => id === selected) ?? versions[0]
   const media = MEDIA_TYPES.includes(card.type)
   const typeLabel = labels.types && labelOf(labels.types, card.type)
   // A group of one names its version, since no pill does; a kind of data is its own name.
   const only =
-    pills.length === 1 &&
+    versions.length === 1 &&
     GROUPED_TYPES.includes(card.type) &&
     !card.key.startsWith('resource:') &&
-    pill.label !== card.title
-      ? pill.label
+    version.version !== card.title
+      ? version.version
       : null
 
   return (
@@ -227,12 +217,16 @@ export function VersionCard({
       bundleName={version.name}
       typeIcon={Boolean(typeLabel)}
       facts={[typeLabel, card.count ?? only, ...version.facts].filter((fact): fact is string => Boolean(fact))}
-      versions={pills.length > 1 && <Pills title={card.title} pills={pills} selected={pill} onSelect={setSelected} />}
+      versions={
+        versions.length > 1 && (
+          <Pills title={card.title} versions={versions} selected={version} onSelect={setSelected} />
+        )
+      }
       status={
         (version.status !== 'stable' || card.type === 'recitation') && (
           <>
             <VersionStatus version={version} labels={labels} />
-            {card.type === 'recitation' && <RecitationFacts pill={pill} labels={labels} />}
+            {card.type === 'recitation' && <RecitationFacts version={version} labels={labels} />}
           </>
         )
       }

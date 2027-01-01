@@ -22,17 +22,20 @@ module Catalog
     SCRIPT_FAMILIES = ['madani', 'indopak', 'other'].freeze
     RENDERINGS = ['unicode_font', 'glyph_page', 'image', 'svg'].freeze
     STATUSES = ['stable', 'beta', 'legacy', 'superseded'].freeze
+    OLDER = ['legacy', 'superseded'].freeze
     RELATION_TYPES = ['requires', 'pairs_with'].freeze
 
     OVERRIDES = Overrides::KEYS
 
     # `superseded_by_id` is the replacement's id or nil (CatalogFields#superseded_by finds it).
     # `group` (Grouping::Group) and `version` are the card a resource is on and its label there, nil
-    # without a group. `recording` is shared by two packagings of one recitation. `style`, `riwayah`
+    # without a group. `recording` is shared by two packagings of one recitation, and `clips_of` is the id
+    # of the published gapless resource that a recitation in ayah files has the clips of: the catalog
+    # lists that one alone. `style`, `riwayah`
     # and `arabic_names` are names, and `other_riwayah` is the riwayah when it is not Hafs; `timing`,
     # `font_use` and `lines` nil where they do not apply.
     Values = Struct.new(:display_name, :script_family, :rendering, :status, :superseded_by_id, :group, :version,
-                        :recording, :timing, :style, :riwayah, :other_riwayah, :font_use, :lines, :pages,
+                        :recording, :clips_of, :timing, :style, :riwayah, :other_riwayah, :font_use, :lines, :pages,
                         :arabic_names, keyword_init: true,)
     DEFAULTS = Values.new(status: 'stable', arabic_names: [].freeze).freeze
 
@@ -150,6 +153,21 @@ module Catalog
       of(resource).superseded_by_id&.then { |id| by_id[id] }
     end
 
+    # The recitations in ayah files that hold the clips of this one, and the gapless recitation that this
+    # one holds the clips of, or nil.
+    def clips_of(resource)
+      @snapshot.values.filter_map { |id, values| by_id[id] if values.clips_of == resource.id }
+    end
+
+    def gapless_of(resource)
+      of(resource).clips_of&.then { |id| by_id[id] }
+    end
+
+    # The ids of every resource the catalog lists with its gapless recitation.
+    def clip_ids
+      @snapshot.values.filter_map { |id, values| id if values.clips_of }
+    end
+
     # Links the resource holds, and links other resources hold to it, in row order. A link with
     # a missing end is skipped, and so is a repeat of a pair (the oldest row counts).
     def links_from(resource) = links.select { |link| link.source.id == resource.id }
@@ -187,7 +205,8 @@ module Catalog
       values = derive
       summaries = @facts.transform_values { |facts| Inference.summary(facts)&.freeze }
       links = link_rows
-      referenced = (links.flat_map { |link| link[1, 2] } + values.values.filter_map(&:superseded_by_id)).uniq
+      referenced = links.flat_map { |link| link[1, 2] } + values.values.filter_map(&:superseded_by_id)
+      referenced = (referenced + @clips.to_a.flatten).uniq
       Snapshot.new(values: values.freeze, summaries: summaries.freeze, tags: @tags.freeze, links: links.freeze,
                    referenced: referenced.freeze, texts: search_texts(values).freeze,)
     end
@@ -284,6 +303,8 @@ module Catalog
       end
       replacements = catalog.to_h { |facts| [facts.id, lifecycle(facts, catalog)] }
       groups, versions = group_versions(catalog)
+      current = resources.select { |resource| resource.published && !@facts[resource.id].status.in?(OLDER) }
+      @clips = Recitations.clips(resources.select(&:published), current, @recitations)
       fonts = catalog.select { |facts| facts.type == 'font' }
       catalog.each { |facts| facts.requires = [Inference.required_font(facts, fonts)].compact }
 
@@ -292,7 +313,7 @@ module Catalog
           display_name: @names.fetch(facts.id), script_family: facts.script_family, rendering: facts.rendering,
           status: facts.status, superseded_by_id: replacements[facts.id]&.id, group: groups[facts.id],
           version: versions[facts.id], font_use: Inference.font_use(facts), lines: facts.mushaf&.lines,
-          pages: facts.mushaf&.pages, **recitation_values(facts.id),
+          pages: facts.mushaf&.pages, clips_of: @clips[facts.id], **recitation_values(facts.id),
         ).freeze,]
       end
     end
@@ -301,7 +322,10 @@ module Catalog
       content_id = by_id[id].resource_content_id
       recitation = @recitations[content_id]
       names = @arabic_names.fetch(content_id, []) + (recitation&.arabic_names || [])
-      { recording: recitation&.recording, timing: recitation&.timing, style: recitation&.style,
+      timing = recitation&.timing
+      # The letters are those of the Hafs text, so they are never offered with another riwayah.
+      timing = 'word' if timing == 'letter' && recitation.other_riwayah
+      { recording: recitation&.recording, timing:, style: recitation&.style,
         riwayah: recitation&.riwayah, other_riwayah: recitation&.other_riwayah, arabic_names: names.uniq.freeze, }
     end
 
@@ -325,7 +349,7 @@ module Catalog
       meta = ->(key) { content&.meta_value(key).presence }
       Grouping::Facts.new(
         id: facts.id, type: facts.type, name: facts.name, cardinality: facts.cardinality,
-        older: ['legacy', 'superseded'].include?(facts.status), recitation: @recitations[resource.resource_content_id],
+        older: OLDER.include?(facts.status), recitation: @recitations[resource.resource_content_id],
         language: language && [language.iso_code.presence || "language-#{language.id}", language.name.split(',').first],
         text_type: meta['text-type'], riwayah: meta['qirat'], mukhtasar: meta['mukhtasar'] == 'yes',
         **@overrides[facts.id].slice(:group, :version),

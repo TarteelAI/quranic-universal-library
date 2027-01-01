@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { highlight, HOLD, type TimedAyah } from './highlight'
+import { highlight, highlightLetters, HOLD, letterTimeline, type TimedAyah } from './highlight'
 
 const ayah = (from: number | null, to: number | null, times: TimedAyah['times'] = [], track = 0): TimedAyah => ({
   track,
@@ -115,5 +115,40 @@ describe('highlight', () => {
     const files = [ayah(0, null, [[1, 0, 900]], 0), ayah(0, null, [[1, 0, 900]], 1)]
     expect(lit(files, 5000, 0)).toBe('0:1')
     expect(lit(files, 100, 1)).toBe('1:1')
+  })
+})
+
+describe('highlightLetters', () => {
+  const letter = (word: number, index: number, from: number, to: number) => ({ word, letter: index, from, to })
+  // The last letter of an ayah's first word sounds with the first of the next word; then a pause; then ayah 2.
+  const timeline = letterTimeline([
+    [letter(1, 0, 100, 200), letter(1, 1, 200, 400), letter(2, 0, 200, 400), letter(2, 1, 500, 600)],
+    [letter(1, 0, 2000, 2050)],
+  ])
+  const at = (ms: number) => {
+    const now = highlightLetters(timeline, ms)
+    const name = ({ ayah, word, letter }: { ayah: number; word: number; letter: number }) => `${ayah}:${word}.${letter}`
+    return now && { lit: now.lit.map(name), front: name(now.front) }
+  }
+
+  it('lights nothing before the first letter', () => {
+    expect(at(99)).toBeNull()
+    expect(highlightLetters([], 50)).toBeNull()
+  })
+
+  it('lights every letter that shares the moment, also across two words', () => {
+    expect(at(150)).toEqual({ lit: ['0:1.0'], front: '0:1.0' })
+    expect(at(200)).toEqual({ lit: ['0:1.1', '0:2.0'], front: '0:2.0' })
+  })
+
+  it('holds the last letters across a short gap, and lets go in a pause', () => {
+    expect(at(450)).toEqual({ lit: ['0:1.1', '0:2.0'], front: '0:2.0' })
+    expect(at(700)).toEqual({ lit: [], front: '0:2.1' })
+    expect(at(2050)).toEqual({ lit: [], front: '1:1.0' })
+  })
+
+  it('goes back with a reciter who repeats', () => {
+    const again = letterTimeline([[letter(1, 0, 0, 10), letter(2, 0, 10, 20), letter(1, 0, 20, 30)]])
+    expect(highlightLetters(again, 25)).toMatchObject({ lit: [{ word: 1 }], front: { word: 1 } })
   })
 })

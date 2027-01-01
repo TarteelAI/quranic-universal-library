@@ -23,10 +23,10 @@ module Catalog
     TYPES = [
       Type.new(
         key: 'recitation', label: 'Recitation', title: 'Recitations', category: CATEGORIES.fetch('audio'),
-        summary: 'Surah and ayah audio, with timestamps for each ayah and word.',
-        description: 'Audio files of full Quran recitations, surah by surah or ayah by ayah. Many recitations ' \
-                     'have segment data: the start and end time of each ayah and each word. Use the segments ' \
-                     'to highlight the text while the audio plays.',
+        summary: 'Gapless surah audio, with timestamps for each ayah, word and letter.',
+        description: 'Gapless audio of full Quran recitations, one file for each surah. Many recitations have ' \
+                     'timing data: the start and end time of each ayah, each word and, in some, each letter. ' \
+                     'Use it to highlight the text while the audio plays.',
       ),
       Type.new(
         key: 'mushaf-layout', label: 'Mushaf layout', title: 'Mushaf layouts', category: CATEGORIES.fetch('layout'),
@@ -174,8 +174,10 @@ module Catalog
       Option.new(key: 'svg', label: 'SVG'),
     ].freeze
 
-    # What a recitation's segment data times (Catalog::Recitations): each word, each ayah or nothing.
+    # What a recitation's segment data times (Catalog::Recitations), the finest first: each letter and
+    # word, each word, each ayah or nothing.
     TIMINGS = [
+      Option.new(key: 'letter', label: 'Letter & word timings'),
       Option.new(key: 'word', label: 'Word timings'),
       Option.new(key: 'ayah', label: 'Ayah timings'),
       Option.new(key: 'none', label: 'No timing'),
@@ -263,6 +265,8 @@ module Catalog
       Option.new(key: 'name', label: 'Name'),
       Option.new(key: 'updated', label: 'Recently updated'),
     ].freeze
+    # The order of recitations: the finest timing level first.
+    TIMING_SORT = Option.new(key: 'timing', label: 'Best timing first').freeze
 
     # The search filters that fit each type, in the order its filters show them, with their labels.
     # A type page, and the catalog filtered to one type, show a filter only when the type's
@@ -282,7 +286,7 @@ module Catalog
       Option.new(key: 'riwayah', label: 'Riwayah'),
     ].index_by(&:key).freeze
     TYPE_FILTERS = {
-      'recitation' => ['timing', 'granularity', 'style', 'riwayah'],
+      'recitation' => ['timing', 'style', 'riwayah'],
       'mushaf-layout' => ['script', 'lines'],
       'quran-script' => ['script', 'granularity', 'rendering'],
       'font' => ['use', 'script', 'format'],
@@ -340,8 +344,13 @@ module Catalog
     def self.script_families = SCRIPT_FAMILIES
     def self.statuses = STATUSES
     def self.granularities = GRANULARITIES
-    def self.sorts = SORTS
+    def self.sorts = [TIMING_SORT, *SORTS]
     def self.renderings = RENDERINGS
+
+    # The sorts of a type's page; the first is its default.
+    def self.sorts_for(type)
+      type.key == 'recitation' ? sorts : SORTS
+    end
 
     # The path of the type's resource guide, or nil for a type without one.
     def self.guide_path(type_key)

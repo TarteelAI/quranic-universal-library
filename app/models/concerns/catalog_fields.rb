@@ -25,8 +25,8 @@ module CatalogFields
 
   delegate :script_family, :rendering, :status, to: :catalog_fields
   # Under their own names these would read like columns of other models.
-  delegate :group, :version, :recording, :timing, :style, :riwayah, :other_riwayah, :font_use, :lines, :pages,
-           :arabic_names, to: :catalog_fields, prefix: :catalog
+  delegate :group, :version, :recording, :clips_of, :timing, :style, :riwayah, :other_riwayah, :font_use, :lines,
+           :pages, :arabic_names, to: :catalog_fields, prefix: :catalog
 
   # The length of a recitation's audio in hours, once Catalog::AudioHours.load has read it.
   attr_accessor :audio_hours

@@ -277,6 +277,26 @@ describe('catalog/CatalogPage', () => {
     expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search resources' }).value).toBe('husary')
   })
 
+  it('calls the order of recitations by its name, the finest timing first, and keeps the other sorts', () => {
+    const sorts = () =>
+      Array.from(screen.getByRole('combobox', { name: 'Sort' }).children, (option) => option.textContent)
+    const filters = { ...catalogPageProps.filters, q: '', sort: null }
+    const { vocabularies } = catalogPageProps
+    const recitation = { ...vocabularies.types[0], key: 'recitation', label: 'Recitation' }
+    const { unmount } = renderPage(CatalogPage, {
+      props: {
+        ...catalogPageProps,
+        filters: { ...filters, type: ['recitation'] },
+        vocabularies: { ...vocabularies, types: [...vocabularies.types, recitation] },
+      },
+    })
+    expect(sorts()).toEqual(['Best timing first', 'Most downloaded', 'Name', 'Recently updated'])
+    unmount()
+
+    renderPage(CatalogPage, { props: { ...catalogPageProps, filters: { ...filters, type: ['translation'] } } })
+    expect(sorts()).toEqual(['Most downloaded', 'Name', 'Recently updated'])
+  })
+
   it('shows the overview: a few cards of each category with a link to all of them', () => {
     renderPage(CatalogPage, {
       props: {

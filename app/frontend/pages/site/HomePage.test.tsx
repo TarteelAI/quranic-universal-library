@@ -120,7 +120,18 @@ describe('site/HomePage', () => {
           surah: { number: 1, name: 'Al-Fatihah', versesCount: 7 },
           surahs: [],
           ayahs: [
-            { key: '1:1', number: 1, text: 'بِسْمِ', track: 0, from: 0, to: 5000, words: [], marker: null, times: [] },
+            {
+              key: '1:1',
+              number: 1,
+              text: 'بِسْمِ',
+              track: 0,
+              from: 0,
+              to: 5000,
+              words: [],
+              marker: null,
+              times: [],
+              letters: [],
+            },
             {
               key: '1:2',
               number: 2,
@@ -131,6 +142,7 @@ describe('site/HomePage', () => {
               words: [],
               marker: null,
               times: [],
+              letters: [],
             },
           ],
         },
@@ -408,7 +420,18 @@ describe('site/HomePage', () => {
           surah: { number: 1, name: 'Al-Fatihah', versesCount: 7 },
           surahs: [],
           ayahs: [
-            { key: '1:1', number: 1, text: 'بِسْمِ', track: 0, from: 0, to: 4000, words: [], marker: null, times: [] },
+            {
+              key: '1:1',
+              number: 1,
+              text: 'بِسْمِ',
+              track: 0,
+              from: 0,
+              to: 4000,
+              words: [],
+              marker: null,
+              times: [],
+              letters: [],
+            },
             {
               key: '1:2',
               number: 2,
@@ -419,6 +442,7 @@ describe('site/HomePage', () => {
               words: [],
               marker: null,
               times: [],
+              letters: [],
             },
             {
               key: '1:3',
@@ -430,6 +454,7 @@ describe('site/HomePage', () => {
               words: [],
               marker: null,
               times: [],
+              letters: [],
             },
           ],
         },

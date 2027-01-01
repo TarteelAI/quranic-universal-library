@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 module Catalog
-  # A type's resources as cards (Catalog::Cards), most downloaded first and older versions last. The
+  # A type's resources as cards (Catalog::Cards), most downloaded first (recitations by their timing
+  # first) and older versions last. The
   # query string's `q`, `sort`, `view`, the filters that fit the type (Catalog::Taxonomy.filters) and
   # `page` pick the cards through Catalog::SearchQuery. A type is searched when it has more than
   # SEARCH_ABOVE resources or a filter with more than one value among them. Only a type with more
@@ -9,16 +10,17 @@ module Catalog
   class TypesController < InertiaController
     SEARCH_ABOVE = 48
     PER_PAGE = 24
-    DEFAULT_SORT = 'popular'
     VOCABULARIES = {
       'script' => Taxonomy.script_families, 'format' => Taxonomy.formats, 'granularity' => Taxonomy.granularities,
       'timing' => Taxonomy.timings, 'rendering' => Taxonomy.renderings, 'use' => Taxonomy.font_uses,
     }.freeze
 
-    def show
+    def show # rubocop:disable Metrics/AbcSize -- sets each prop of the page
       @type = Taxonomy.type(params[:type]) or raise ActiveRecord::RecordNotFound, "Unknown type #{params[:type]}"
       @types = Taxonomy.types
-      @all = ResourcesQuery.new(type: @type.key).call
+      @sorts = Taxonomy.sorts_for(@type)
+      # Ayah by ayah clips are listed with their gapless recitation.
+      @all = ResourcesQuery.new(type: @type.key).call.reject(&:catalog_clips_of)
       @comparison = Comparison.new(@type, @all).call
       @total = @all.size
       @search = search
@@ -50,7 +52,7 @@ module Catalog
 
     def result(query, keys)
       filters = SearchFilters.from(request.query_parameters.slice(*keys))
-      filters = filters.with(type: [@type.key], sort: filters.sort || DEFAULT_SORT)
+      filters = filters.with(type: [@type.key], sort: filters.sort || @sorts.first.key)
       per_page = @total > SEARCH_ABOVE ? PER_PAGE : SEARCH_ABOVE
       by_language = filters.view == 'list'
       SearchQuery.new(filters, rows: query.rows, grouped: true, older_last: true, by_language:, per_page:).call

@@ -2,7 +2,7 @@
 
 module Catalog
   # Counts of the published catalog, for the home page: resources, the languages they are in, and
-  # resources per category and type.
+  # resources per category and type. Ayah by ayah clips count with their gapless recitation, as in the catalog.
   #
   # A resource's language is the CMS row's, else its content row's (as in SearchQuery). Content
   # rows are in the Quran content database, so they are read in a second query.
@@ -18,8 +18,9 @@ module Catalog
       end
     end
 
-    def call
-      rows = DownloadableResource.published.pluck(:resource_type, :language_id, :resource_content_id)
+    def call # rubocop:disable Metrics/AbcSize -- the rows, then a count of each kind
+      rows = DownloadableResource.published.where.not(id: Derived.current.clip_ids)
+        .pluck(:resource_type, :language_id, :resource_content_id)
       content_languages = ResourceContent.where(id: rows.filter_map(&:third)).pluck(:id, :language_id).to_h
       language_ids = rows.filter_map { |_type, language_id, content_id| language_id || content_languages[content_id] }
       per_type = rows.map(&:first).tally

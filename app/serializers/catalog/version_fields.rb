@@ -29,18 +29,15 @@ module Catalog
         attribute(:version) { |object| resource.call(object).catalog_version }
         typelize facts: [:string, { multi: true }]
         attribute(:facts) { |object| VersionFields.facts(resource.call(object)) }
-        # The same for two packagings of one recording, which share a pill.
-        typelize recording: [:string, { nullable: true }]
-        attribute(:recording) { |object| resource.call(object).catalog_recording }
         typelize timing: [:string, { nullable: true, enum: Taxonomy.timings.map(&:key) }]
         attribute(:timing) { |object| resource.call(object).catalog_timing }
-        # How a recitation's audio is cut: "Surah by surah" or "Ayah by ayah".
-        typelize audio_files: [:string, { nullable: true }]
-        attribute(:audio_files) do |object|
+        # A recitation that only has ayah files. Every other one is gapless, which goes without saying.
+        typelize ayah_only: :boolean
+        attribute(:ayah_only) do |object|
           row = resource.call(object)
-          Taxonomy.label(Taxonomy.granularities, row.cardinality_type) if row.resource_type == 'recitation'
+          row.resource_type == 'recitation' && row.cardinality_type == '1_ayah' && row.catalog_clips_of.nil?
         end
-        # The length of a surah by surah recitation in hours (Catalog::AudioHours).
+        # The length of a gapless recitation in hours (Catalog::AudioHours).
         typelize hours: [:number, { nullable: true }]
         attribute(:hours) { |object| resource.call(object).audio_hours }
       end

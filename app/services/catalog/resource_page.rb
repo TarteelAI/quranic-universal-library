@@ -168,7 +168,7 @@ module Catalog
     # download panel.
     def facts # rubocop:disable Metrics/AbcSize -- one list of facts, in display order
       [
-        Fact.new(label: 'Granularity', value: resource.humanize_cardinality_type),
+        *(type.key == 'recitation' ? recitation_facts : granularity_fact),
         Fact.new(label: 'Language', value: language),
         Fact.new(label: 'Script family', value: Taxonomy.label(Taxonomy.script_families, resource.script_family)),
         Fact.new(label: 'Rendering', value: Taxonomy.label(Taxonomy.renderings, resource.rendering)),
@@ -177,6 +177,16 @@ module Catalog
         Fact.new(label: 'Files', value: files.size.to_s),
         Fact.new(label: 'Tags', value: resource.tag_names.sort_by(&:downcase).join(', ')),
       ].select { |fact| fact.value.present? }
+    end
+
+    # The recitations that hold this recording's ayah by ayah clips.
+    def clips
+      Derived.current.clips_of(resource)
+    end
+
+    # The gapless recitation whose clips this resource holds, or nil.
+    def gapless
+      Derived.current.gapless_of(resource)
     end
 
     def guide_path
@@ -286,6 +296,26 @@ module Catalog
     def linked(links, relation)
       links.select { |link| link.relation_type == relation }
         .map { |link| Link.new(resource: yield(link)) }
+    end
+
+    def granularity_fact
+      [Fact.new(label: 'Granularity', value: resource.humanize_cardinality_type)]
+    end
+
+    def recitation_facts
+      audio = if resource.cardinality_type == '1_chapter' then 'Gapless, one file for each surah'
+              elsif gapless then 'One file for each ayah'
+              else 'One file for each ayah, no gapless version'
+              end
+      coverage = letter_coverage if resource.catalog_timing == 'letter'
+      [Fact.new(label: 'Timing data', value: Taxonomy.label(Taxonomy.timings, resource.catalog_timing)),
+       Fact.new(label: 'Letter coverage', value: coverage&.to_s), Fact.new(label: 'Audio', value: audio),
+       Fact.new(label: 'Riwayah', value: resource.catalog_riwayah),]
+    end
+
+    def letter_coverage
+      id = ::Audio::Recitation.where(resource_content_id: resource.resource_content_id).pick(:id)
+      ::Audio::LetterTimings.coverage(id) if id
     end
 
     def language

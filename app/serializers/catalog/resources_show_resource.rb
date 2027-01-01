@@ -10,6 +10,10 @@ module Catalog
     many :files, source: proc { self[:page].files }, resource: ResourceFileResource
     many :facts, source: proc { self[:page].facts }, resource: ResourceFactResource
     many :works_with, source: proc { self[:page].works_with }, resource: WorksWithGroupResource
+    # A recording's ayah by ayah clips, and for those the gapless recording they are of.
+    many :clips, source: proc { self[:page].clips }, resource: ResourceRefResource
+    typelize gapless: { nullable: true }
+    one :gapless, source: proc { self[:page].gapless }, resource: ResourceRefResource
     many :changelog, source: proc { self[:page].changelog }, resource: ResourceChangeResource
 
     typelize licence: { nullable: true }

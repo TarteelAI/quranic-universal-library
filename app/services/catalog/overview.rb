@@ -2,7 +2,8 @@
 
 module Catalog
   # The catalog with nothing searched or filtered: for each tab the most downloaded cards, a few of
-  # them, out of the rows of a Catalog::SearchQuery. Older versions are never picked.
+  # them, out of the rows of a Catalog::SearchQuery; recitations with the finest timing come first. Older
+  # versions are never picked.
   class Overview
     PICKS = 3
     # Fonts and layouts are small cards, four to a row.
@@ -17,7 +18,8 @@ module Catalog
     # A Part for each tab with resources, in tab order.
     def call # rubocop:disable Metrics/AbcSize -- one pass to pick, one to count
       cards = Cards.new(@rows).call.reject(&:older?)
-        .sort_by { |card| [-card.downloads, TextKey.call(card.title)] }.group_by { |card| section(card.type) }
+        .sort_by { |card| [card.timing_rank, -card.downloads, TextKey.call(card.title)] }
+        .group_by { |card| section(card.type) }
       totals = @rows.map { |row| section(row.resource.resource_type) }.tally
 
       Taxonomy.sections.filter_map do |section|

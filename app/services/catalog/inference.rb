@@ -192,13 +192,17 @@ module Catalog
                  when 'translation', 'transliteration', 'tafsir'
                    [capitalize([language, facts.type].compact.join(' ')), granularity]
                  when 'surah-info' then [capitalize("#{[language, 'introduction'].compact.join(' ')} to each surah")]
-                 when 'recitation' then ['Quran recitation', granularity]
+                 when 'recitation' then recitation_sentence(facts.cardinality, granularity)
                  when 'quran-script' then [TEXT.fetch(facts.rendering, 'Quran text'), granularity]
                  when 'font' then [FONT.fetch(facts.rendering, 'Font')]
                  when 'mushaf-layout' then layout_sentence(facts.mushaf, granularity)
                  else [facts.type_label || facts.type, granularity]
                  end
       "#{sentence.compact.join(', ')}."
+    end
+
+    def recitation_sentence(cardinality, granularity)
+      cardinality == '1_chapter' ? ['Gapless Quran recitation'] : ['Quran recitation', granularity]
     end
 
     def layout_sentence(mushaf, granularity)

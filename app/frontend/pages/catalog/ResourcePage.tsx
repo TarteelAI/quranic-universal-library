@@ -1,4 +1,4 @@
-import { Deferred, router, usePage } from '@inertiajs/react'
+import { Deferred, Link, router, usePage } from '@inertiajs/react'
 import { FlagIcon } from 'lucide-react'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Container, SiteShell } from '@/components/layout'
 import type { PreviewNavigation, PreviewQuery } from '@/components/previews/navigation'
 import { Preview } from '@/components/previews/preview'
+import { BundleToggle } from '@/components/qul/bundle'
 import { CodeBlock, DocBody } from '@/components/qul/docs'
 import { AgentPrompt } from '@/components/qul/agent-prompt'
 import { DownloadPanel, WorksWith } from '@/components/qul/download-panel'
@@ -147,6 +148,45 @@ function DataOverview({
   )
 }
 
+// The other form of a recitation: under a gapless one its ayah by ayah clips, and on a page of clips the
+// gapless recording they are of.
+function RecitationForms({ clips, gapless }: Pick<CatalogResourcesShow, 'clips' | 'gapless'>) {
+  const href = ({ type, toParam }: { type: string; toParam: string }) => catalogResource({ type, slug: toParam }).url
+  if (gapless)
+    return (
+      <p className="text-sm text-muted-foreground">
+        These are the ayah by ayah clips of{' '}
+        <Link href={href(gapless)} className="text-foreground underline underline-offset-2">
+          {gapless.name}
+        </Link>
+        , the gapless recording, which has the current timings.
+      </p>
+    )
+  if (clips.length === 0) return null
+
+  return (
+    <section aria-labelledby="clips" className="flex flex-col gap-2 border-t pt-5 text-sm">
+      <h2 id="clips" className="font-medium">
+        Ayah by ayah clips
+      </h2>
+      <p className="max-w-prose text-muted-foreground">
+        For repeating one ayah or cutting a clip, this recitation also comes as one file for each ayah. Those files keep
+        their own legacy timings, with no letters.
+      </p>
+      <ul className="flex flex-col">
+        {clips.map((clip) => (
+          <li key={clip.id} className="flex items-center justify-between gap-3 py-1">
+            <Link href={href(clip)} className="min-w-0 underline underline-offset-2">
+              {clip.name}
+            </Link>
+            <BundleToggle id={clip.id} name={clip.name} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // /resources/:type/:slug: one resource with its files and download control, what it works with,
 // and the Data, Docs, Licence and Changelog tabs. The open tab is `?tab=` (none for Data, the
 // overview and preview). Docs is the type's format doc; without one there is no Docs tab.
@@ -279,10 +319,12 @@ export default function ResourcePage(props: CatalogResourcesShow) {
                 dangerouslySetInnerHTML={{ __html: resource.info }}
               />
             )}
+            {props.gapless && <RecitationForms clips={[]} gapless={props.gapless} />}
             <DataOverview props={props} openDocs={() => selectTab('docs')} />
             <Deferred data="preview" fallback={<Skeleton className="h-64 rounded-xl" />}>
               <Preview preview={props.preview} navigation={navigation} />
             </Deferred>
+            {!props.gapless && <RecitationForms clips={props.clips} gapless={null} />}
             <ContentNotice type={resource.type} issueUrl={props.issueUrl} />
           </TabsContent>
 

@@ -48,6 +48,7 @@ const sections: CatalogSection[] = [
 ]
 
 const timings = [
+  { key: 'letter', label: 'Letter & word timings' },
   { key: 'word', label: 'Word timings' },
   { key: 'ayah', label: 'Ayah timings' },
   { key: 'none', label: 'No timing' },
@@ -63,9 +64,8 @@ export const typePageProps: CatalogTypesShow = {
       name: 'Sahih International',
       version: 'Sahih International',
       facts: [],
-      recording: null,
       timing: null,
-      audioFiles: null,
+      ayahOnly: false,
       hours: null,
       type: 'translation',
       toParam: 'sahih-international',
@@ -84,9 +84,8 @@ export const typePageProps: CatalogTypesShow = {
       name: 'Word by word in Urdu',
       version: 'Word by word',
       facts: [],
-      recording: null,
       timing: null,
-      audioFiles: null,
+      ayahOnly: false,
       hours: null,
       type: 'translation',
       toParam: '2',
@@ -155,9 +154,8 @@ function layout(id: number, name: string, fields: Partial<CatalogResourceCard> =
     previewVersion: '0123456789ab',
     version: name,
     facts: ['15 lines', '604 pages'],
-    recording: null,
     timing: null,
-    audioFiles: null,
+    ayahOnly: false,
     hours: null,
     supersededBy: null,
     ...fields,
@@ -265,9 +263,8 @@ export const catalogPageProps: CatalogResourcesIndex = {
       name: 'Sahih International',
       version: 'Sahih International',
       facts: [],
-      recording: null,
       timing: null,
-      audioFiles: null,
+      ayahOnly: false,
       hours: null,
       type: 'translation',
       toParam: 'sahih-international',
@@ -284,9 +281,8 @@ export const catalogPageProps: CatalogResourcesIndex = {
       name: 'Tafsir Ibn Kathir',
       version: 'Tafsir Ibn Kathir',
       facts: [],
-      recording: null,
       timing: null,
-      audioFiles: null,
+      ayahOnly: false,
       hours: null,
       type: 'tafsir',
       toParam: 'tafsir-ibn-kathir',
@@ -358,6 +354,7 @@ export const catalogPageProps: CatalogResourcesIndex = {
     works: [],
     statuses: [{ key: 'stable', label: 'Stable' }],
     sorts: [
+      { key: 'timing', label: 'Best timing first' },
       { key: 'popular', label: 'Most downloaded' },
       { key: 'name', label: 'Name' },
       { key: 'updated', label: 'Recently updated' },
@@ -422,6 +419,8 @@ export const resourcePageProps: CatalogResourcesShow = {
     { label: 'Language', value: 'English' },
     { label: 'Formats', value: 'SQLite, JSON' },
   ],
+  clips: [],
+  gapless: null,
   worksWith: [
     {
       key: 'requires',
@@ -519,16 +518,15 @@ function recording(id: number, version: string, fields: Partial<CatalogResourceC
     toParam: `husary-${id}`,
     previewKind: 'recitation',
     version,
-    recording: `surah-${id}`,
     timing: 'word',
-    audioFiles: 'Surah by surah',
+    ayahOnly: false,
     hours: 43,
     ...fields,
   }
 }
 export const recordings = [
-  recording(21, 'Murattal'),
-  recording(22, 'Murattal', { recording: 'surah-21', audioFiles: 'Ayah by ayah', hours: null }),
+  recording(21, 'Murattal', { timing: 'letter' }),
+  recording(22, 'Ijazah', { ayahOnly: true, hours: null }),
   recording(23, 'Mujawwad', { timing: 'ayah', hours: 61 }),
   recording(24, 'Muallim', { timing: 'none', hours: null }),
 ]
@@ -538,7 +536,7 @@ export const reciterCard: CatalogCard = {
   type: 'recitation',
   ids: recordings.map(({ id }) => id),
   category: 'audio',
-  count: '3 recordings',
+  count: '4 recordings',
   heading: null,
 }
 

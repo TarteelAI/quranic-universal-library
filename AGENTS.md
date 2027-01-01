@@ -657,6 +657,8 @@ proxy in front of the container. GitHub Actions builds `linux/amd64` on native `
   `Catalog::Derived.reset` after changing rows without the model (`update_columns`), or use
   `override_catalog`. Overrides are `Catalog::Overrides`. `audio_segments` is never in the
   fingerprint, and what a recitation's rows add is in `Catalog::Recitations` (DECISIONS.md).
+- **Letter timings.** Read `Audio::Segment#letter_segments` through `Audio::LetterTimings`, which leaves out the
+  recitations on licence hold and the surahs whose letters do not match the audio.
 - **Backfills** are idempotent and keyed on stable fields, because editors keep changing
   production while development runs on the snapshot. `bin/rails catalog:backfill` only gives a
   slug to resources that have none. `bin/rails catalog:backfill_manifest` writes the missing

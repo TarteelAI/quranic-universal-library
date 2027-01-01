@@ -62,6 +62,7 @@ RSpec.describe Ayahs::RecitationAudio do
   end
 
   def clip_of(recitation)
+    Catalog::Derived.reset
     audio.clip(ResourceContent.find(recitation.resource_content_id))
   end
 
@@ -83,6 +84,15 @@ RSpec.describe Ayahs::RecitationAudio do
         expect(clip).to have_attributes(hafs: true, riwayah: name, words: be_present, ayah_words: be_present)
       end
     end
+  end
+
+  it 'gives no words when the recording that plays is in another riwayah than its catalog entry says' do
+    recitation = ayah_recitation
+    recitation.update_columns(riwayah_id: riwayah('Warsh').id)
+    entry = instance_double(DownloadableResource, catalog_riwayah: 'Hafs', catalog_other_riwayah: nil)
+
+    expect(Previews::RecordingRiwayah.of(recitation, entry)).to have_attributes(name: 'Warsh', hafs: false)
+    expect(Previews::RecordingRiwayah.of(recitation, nil)).to have_attributes(name: 'Warsh', hafs: false)
   end
 
   it 'gives no words with a recording filed as not Hafs before its riwayah is recorded' do

@@ -18,7 +18,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
   end
 
   describe 'the new pages' do
-    it 'renders the Inertia page for each of the 16 types, with one card per published resource' do
+    it 'renders the Inertia page for each of the 16 types, with each published resource on a card' do
       expect(types.size).to eq(16)
 
       types.each do |type|
@@ -31,12 +31,13 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
         published = DownloadableResource.published.where(resource_type: type)
         expect(inertia.props[:total]).to eq(published.count)
         if published.count > Catalog::TypesController::SEARCH_ABOVE
-          expect(inertia.props[:resources].size).to eq(Catalog::TypesController::PER_PAGE), type
+          expect(inertia.props[:cards].size).to eq(Catalog::TypesController::PER_PAGE), type
           expect(published.ids).to include(*inertia.props[:resources].pluck(:id)), type
         else
           expect(inertia.props[:resources].pluck(:id)).to match_array(published.ids), type
         end
         expect(inertia.props[:resources].pluck(:name)).to all(be_present)
+        expect(inertia.props[:cards].pluck(:ids).flatten).to eq(inertia.props[:resources].pluck(:id)), type
       end
     end
 
@@ -44,7 +45,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       heads = types.map do |type|
         get "/resources/#{type}"
 
-        html = Nokogiri::HTML(response.body)
+        html = response.parsed_body
         taxonomy = Catalog::Taxonomy.type(type)
         title = html.at('title').text
         description = html.at('meta[name="description"]')['content']
@@ -99,7 +100,8 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       # A query per resource would add more than 20 here; a preload with nothing to load is skipped.
       expect(inertia.props[:resources].size).to eq(2)
       expect(all).to be_between(few, few + 2)
-      expect(all).to be <= 20
+      # With the catalog fields computed anew, five of them for the recitations (Catalog::Recitations).
+      expect(all).to be <= 25
     end
 
     it "compares every published layout with its mushaf's page count and lines per page" do
@@ -229,7 +231,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       expect(response).to have_http_status(:not_found)
       expect(inertia).to render_component('errors/ErrorPage')
       expect(inertia).to have_props(status: 404)
-      html = Nokogiri::HTML(response.body)
+      html = response.parsed_body
       expect(html.at('meta[name="turbo-visit-control"]')['content']).to eq('reload')
       expect(html.at('meta[name="robots"]')['content']).to eq('noindex')
       expect(html.at('title').text).to eq('Page not found - QUL')
@@ -244,7 +246,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     it 'puts the head on the page: title, description, canonical, Open Graph, Twitter, JSON-LD' do
       get '/resources/mushaf-layout'
 
-      html = Nokogiri::HTML(response.body)
+      html = response.parsed_body
       type = Catalog::Taxonomy.type('mushaf-layout')
       expect(html.at('title').text).to eq('Mushaf layouts - QUL')
       expect(html.at('meta[name="description"]')['content']).to eq(type.description)
@@ -265,8 +267,8 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
     it 'loads GA4 without its own page view, and the Sentry loader' do
       get '/resources/font'
 
-      html = Nokogiri::HTML(response.body)
-      expect(html.css('script[src]').map { |s| s['src'] }).to include(
+      html = response.parsed_body
+      expect(html.css('script[src]').pluck('src')).to include(
         'https://www.googletagmanager.com/gtag/js?id=G-57749XV2P9',
         a_string_starting_with('https://js.sentry-cdn.com/'),
       )
@@ -277,16 +279,16 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       SsrServer.with_ssr { get '/resources/tafsir' }
 
       expect(response).to have_http_status(:ok)
-      app = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
+      app = response.parsed_body.at('#app[data-server-rendered="true"]')
       expect(app).to be_present
       expect(app.at('h1').text).to start_with('Tafsirs')
       card_names = app.css('article h3').map(&:text)
-      expect(card_names).to eq(inertia.props[:resources].pluck(:name))
+      expect(card_names).to eq(inertia.props[:cards].pluck(:title))
       expect(card_names.size).to eq(Catalog::TypesController::PER_PAGE)
       expect(app.at('input[type="search"]')).to be_present
       expect(app.at('nav[aria-label="Pages"]')).to be_present
 
-      head = Nokogiri::HTML(response.body).at('head')
+      head = response.parsed_body.at('head')
       expect(head.at('title').text).to eq('Tafsirs - QUL')
       expect(head.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/resources/tafsir')
       expect(JSON.parse(head.at('script[type="application/ld+json"]').text)).to include('@type' => 'CollectionPage')
@@ -305,9 +307,11 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       get '/resources/translation'
 
       expect(inertia.props[:total]).to eq(translations.size)
-      expect(inertia.props[:resources].size).to eq(per_page)
-      expect(inertia.props[:search]).to include(q: '', sort: 'name', page: 1, matches: translations.size,
-                                                pages: (translations.size / per_page.to_f).ceil,)
+      expect(inertia.props[:cards].size).to eq(per_page)
+      expect(inertia.props[:search]).to include(q: '', sort: 'popular', page: 1, matches: translations.size)
+      # The pages count cards, which hold every translation of a language.
+      cards = translations.map { |resource| resource.catalog_group&.key || resource.id }.uniq
+      expect(inertia.props[:search][:pages]).to eq((cards.size / per_page.to_f).ceil)
       expect(inertia.props[:search][:filters].pluck(:key)).to eq(['language', 'granularity'])
     end
 
@@ -330,7 +334,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       urdu = translations.select { |resource| language_of(resource)&.name == 'Urdu' }
       expect(urdu.size).to be > 1
       expect(inertia.props[:search]).to include(q: 'urdu', matches: urdu.size)
-      expect(inertia.props[:resources].pluck(:id)).to match_array(urdu.map(&:id).first(per_page))
+      expect(inertia.props[:resources].pluck(:id)).to match_array(urdu.map(&:id))
       expect(inertia.props[:resources].pluck(:language)).to all(eq('Urdu'))
     end
 
@@ -348,24 +352,27 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       languages = translations.filter_map { |resource| language_of(resource) }
       offered = inertia.props[:search][:filters].find { |filter| filter[:key] == 'language' }[:options]
       expect(offered.pluck(:key)).to match_array(languages.map(&:iso_code).uniq)
-      choices = languages.map(&:iso_code).uniq.size
-      expect(inertia.props[:search][:filters].first[:choices]).to eq(choices)
       expect(offered.find { |language| language[:key] == 'ur' }).to include(
         name: 'Urdu', count: languages.count { |language| language.iso_code == 'ur' },
       )
 
       get '/resources/translation', params: { language: 'ur' }
 
-      expect(inertia.props[:search][:filters].first).to include(key: 'language', value: 'ur')
+      expect(inertia.props[:search][:filters].first).to include(key: 'language', values: ['ur'])
       expect(inertia.props[:resources].pluck(:language)).to all(eq('Urdu'))
       expect(inertia.props[:search][:matches]).to eq(languages.count { |language| language.iso_code == 'ur' })
 
-      # A search that leaves fewer languages keeps the type's count, which picks the control.
+      # Two languages: a URL takes any number of values.
+      get '/resources/translation', params: { language: ['ur', 'en'] }
+
+      expect(inertia.props[:search][:filters].first[:values]).to contain_exactly('ur', 'en')
+      expect(inertia.props[:search][:matches]).to eq(languages.map(&:iso_code).tally.values_at('ur', 'en').sum)
+      expect(inertia.props[:cards].pluck(:title)).to contain_exactly('Urdu', 'English')
+
+      # A search offers only the languages it found.
       get '/resources/translation', params: { q: 'urdu' }
 
-      language = inertia.props[:search][:filters].first
-      expect(language[:options].size).to be < choices
-      expect(language[:choices]).to eq(choices)
+      expect(inertia.props[:search][:filters].first[:options].size).to be < offered.size
     end
 
     it 'takes only the query, the sort, the filters of the type and the page from the query string' do
@@ -378,7 +385,7 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       expect(inertia.props[:search][:sort]).to eq('updated')
     end
 
-    it 'filters recitations by granularity, not by language' do
+    it 'filters recitations by timing and granularity, not by language' do
       recitations = DownloadableResource.published.where(resource_type: 'recitation').to_a
       ayah_by_ayah = recitations.select { |resource| resource.cardinality_type == '1_ayah' }
       surah_by_surah = recitations.select { |resource| resource.cardinality_type == '1_chapter' }
@@ -386,10 +393,16 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
 
       get '/resources/recitation', params: { granularity: '1_ayah', language: 'ar' }
 
-      filter = inertia.props[:search][:filters].sole
-      expect(filter).to include(key: 'granularity', label: 'Granularity', value: '1_ayah')
+      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['timing', 'granularity', 'style', 'riwayah'])
+      filter = inertia.props[:search][:filters].second
+      expect(filter).to include(key: 'granularity', label: 'Granularity', values: ['1_ayah'])
       expect(filter[:options].pluck(:key)).to include('1_ayah', '1_chapter')
       expect(inertia.props[:search][:matches]).to eq(ayah_by_ayah.size)
+
+      get '/resources/recitation', params: { timing: 'word' }
+
+      expect(inertia.props[:resources].pluck(:timing)).to all(eq('word'))
+      expect(inertia.props[:search][:matches]).to eq(recitations.count { |entry| entry.catalog_timing == 'word' })
     end
 
     it 'searches a smaller type with filters that fit it, on one page' do
@@ -399,8 +412,12 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       get '/resources/font'
 
       expect(inertia.props[:search]).to include(page: 1, pages: 1, matches: fonts.size)
-      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['script', 'format'])
+      expect(inertia.props[:search][:filters].pluck(:key)).to eq(['use', 'script', 'format'])
       expect(inertia.props[:resources].pluck(:id)).to match_array(fonts.map(&:id))
+      # The fonts come in runs, one for each use.
+      headings = inertia.props[:cards].pluck(:heading)
+      expect(headings.chunk_while(&:eql?).map(&:first)).to eq(headings.uniq)
+      expect(headings).to all(be_in(Catalog::Taxonomy.font_uses.map(&:label)))
 
       get '/resources/font', params: { script: 'madani' }
 
@@ -417,6 +434,35 @@ RSpec.describe 'Type pages (/resources/:type)', type: :request do
       expect(inertia.props[:search]).to be_nil
       expect(inertia.props[:total]).to eq(published.count)
       expect(inertia.props[:resources].pluck(:id)).to match_array(published.ids)
+    end
+
+    it 'reads a phrase of the query as a filter of the type' do
+      get '/resources/recitation', params: { q: 'husary word timing' }
+
+      expect(inertia.props[:search][:phrases]).to eq([{ 'label' => 'Word timings', 'rest' => 'husary' }])
+      expect(inertia.props[:resources]).to be_present.and(all(include(timing: 'word')))
+    end
+
+    it 'groups tafsirs by language in the list, and keeps older versions after the others' do
+      get '/resources/tafsir', params: { view: 'list', language: 'ur' }
+
+      expect(inertia.props[:view]).to eq('list')
+      expect(inertia.props[:cards].sole).to include(key: 'language:ur', title: 'Urdu')
+
+      get '/resources/transliteration', params: { sort: 'name' }
+
+      older = inertia.props[:resources].pluck(:status).map { |status| status.in?(['legacy', 'superseded']) ? 1 : 0 }
+      expect(older).to eq(older.sort).and include(1)
+    end
+
+    it 'counts the query in every tab, whatever the filters' do
+      get '/resources/translation', params: { q: 'urdu', language: 'en' }
+
+      counts = inertia.props[:sections].to_h { |section| [section[:key], section[:count]] }
+      get '/resources', params: { q: 'urdu' }
+
+      expect(inertia.props[:total]).to eq(counts.values.sum)
+      expect(inertia.props[:facets][:type]).to include({ value: 'translation', count: counts['translation'] })
     end
   end
 end

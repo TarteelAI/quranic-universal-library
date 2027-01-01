@@ -7,12 +7,16 @@ module Previews
   # Only a recording known to be in another riwayah loses the text. A blank riwayah (`name` nil) keeps
   # it, and is never named Hafs.
   RecordingRiwayah = Data.define(:name, :hafs) do
-    # `recitation` is the Recitation or Audio::Recitation row that plays.
-    def self.of(recitation)
-      riwayah = recitation.riwayah
-      return new(name: riwayah.name, hafs: HafsRiwayah.row?(riwayah)) if riwayah
+    # `recitation` is the Recitation or Audio::Recitation row that plays; `resource` its catalog entry,
+    # where an editor may have recorded the riwayah (Catalog::Overrides), or nil. Either is enough to
+    # say that it is not Hafs: several recitations can share one entry, which then speaks for another.
+    def self.of(recitation, resource)
+      row = recitation.riwayah
+      other = resource&.catalog_other_riwayah || (row.name if row && !HafsRiwayah.row?(row))
+      return new(name: other, hafs: false) if other
 
-      new(name: nil, hafs: recitation.try(:section)&.name != Recitation::NON_HAFS_SECTION)
+      name = resource&.catalog_riwayah || row&.name
+      new(name:, hafs: name.present? || recitation.try(:section)&.name != Recitation::NON_HAFS_SECTION)
     end
   end
 end

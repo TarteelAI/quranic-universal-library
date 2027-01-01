@@ -4,6 +4,8 @@ module Catalog
   # One catalog search result (a Catalog::SearchQuery::Row). Download totals order the results
   # and are not sent.
   class SearchResultResource < ApplicationResource
+    include VersionFields
+
     typelize id: :number, name: :string, type: :string, to_param: :string,
              summary: [:string, { nullable: true }],
              language: [:string, { nullable: true }], granularity: [:string, { nullable: true }],
@@ -25,5 +27,7 @@ module Catalog
     # The preview URL's `v` (Previews::Card.version), so a shared cache can keep the preview.
     typelize preview_version: [:string, { nullable: true }]
     attribute(:preview_version) { |row| Previews::Card.version(row.resource) }
+
+    version_fields :resource.to_proc
   end
 end

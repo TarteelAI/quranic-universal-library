@@ -26,10 +26,6 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
     named('mushaf-layout', 'KFGQPC V2 layout')
   end
 
-  def surah_recitation(resource)
-    Audio::Recitation.find_by(resource_content_id: resource.resource_content_id)
-  end
-
   def shared
     'max-age=3600, public, stale-while-revalidate=86400, s-maxage=86400'
   end
@@ -70,9 +66,8 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
 
     it "gives a surah recitation's Al-Fatihah file with its words and their times" do
       recitation = published('recitation').find do |resource|
-        recitation = surah_recitation(resource)
-        recitation&.riwayah&.name == HafsRiwayah.row_name &&
-          Previews.for(resource, 'surah' => '1').then { |preview| preview.try(:timing) == 'word' }
+        resource.resource_content.chapter? && resource.catalog_timing == 'word' && resource.catalog_riwayah &&
+          resource.catalog_other_riwayah.nil?
       end
       preview = card_preview(recitation)
 
@@ -91,12 +86,9 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
     end
 
     it 'sends no words with a recitation in another riwayah, nor with one filed as not Hafs' do
-      other = published('recitation').find do |resource|
-        riwayah = surah_recitation(resource)&.riwayah
-        riwayah && !HafsRiwayah.row?(riwayah)
-      end
+      other = published('recitation').find(&:catalog_other_riwayah)
       filed = published('recitation').find do |resource|
-        recitation = surah_recitation(resource)
+        recitation = Audio::Recitation.find_by(resource_content_id: resource.resource_content_id)
         recitation&.riwayah.nil? && recitation&.section&.name == Previews::Recitation::NON_HAFS_SECTION
       end
       expect(other).to be_present
@@ -109,10 +101,9 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
     end
 
     it 'sends the words with a recitation in Hafs, whatever its row is called' do
-      recitation = published('recitation').find do |resource|
-        surah_recitation(resource)&.riwayah&.name == HafsRiwayah.row_name
-      end
+      recitation = published('recitation').find { |resource| resource.catalog_riwayah == HafsRiwayah.row_name }
       Riwayah.find_by!(name: HafsRiwayah.row_name).update_columns(slug: 'hafs', name: "Hafs 'an 'Asim")
+      Catalog::Derived.reset
 
       preview = card_preview(recitation)
       expect(preview).to include(hafs: true, riwayah: "Hafs 'an 'Asim")

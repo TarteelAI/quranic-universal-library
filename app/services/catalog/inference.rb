@@ -19,9 +19,10 @@ module Catalog
     # formats:       the file types of its published files
     # requires:      ids of the resources it has a requires-link to
     # linked_fonts:  ids of the fonts it links to
+    # labels:        the `tags` an editor gave a font's content row, in lower case
     Facts = Struct.new(:id, :type, :type_label, :name, :cardinality, :published, :status, :script_family,
                        :rendering, :language, :text_types, :font_codes, :per_page, :svg, :tags,
-                       :mushaf, :formats, :requires, :linked_fonts, keyword_init: true,)
+                       :mushaf, :formats, :requires, :linked_fonts, :labels, keyword_init: true,)
     Mushaf = Struct.new(:font, :pages, :lines, keyword_init: true)
 
     SCRIPT_TYPES = ['quran-script', 'font', 'mushaf-layout'].freeze
@@ -92,6 +93,18 @@ module Catalog
       return 'svg' if facts.svg
 
       'unicode_font' if facts.text_types.any? { |type| text_rendering(type) == 'unicode_font' }
+    end
+
+    # What a font draws (Taxonomy::FONT_USES), from its files and the tags of its content row, or nil
+    # for another type.
+    FONT_LABELS = { 'juz names' => 'juz-name', 'surah names' => 'surah-name', "qira'at" => 'riwayah',
+                    'hafs' => 'quran', }.freeze
+
+    def font_use(facts)
+      return unless facts.type == 'font'
+      return 'page' if facts.per_page
+
+      FONT_LABELS.find { |label, _| facts.labels&.include?(label) }&.last || 'other'
     end
 
     OLD = /\(\s*old\s*\)/i
@@ -189,7 +202,7 @@ module Catalog
     end
 
     def layout_sentence(mushaf, granularity)
-      return ['Mushaf layout', granularity] unless mushaf&.pages && mushaf&.lines
+      return ['Mushaf layout', granularity] unless mushaf&.pages && mushaf.lines
 
       ["Mushaf layout with #{mushaf.pages} pages and #{mushaf.lines} lines on each page"]
     end

@@ -2,7 +2,8 @@
 
 module Catalog
   # Catalog search: the query string holds the filters (Catalog::SearchFilters); values it does
-  # not know are ignored.
+  # not know are ignored. Results come in cards (Catalog::Cards), and the unfiltered catalog is the
+  # overview, a few cards for each tab (Catalog::Overview).
   #
   # Detail page: the slug URL is the only one. An id URL, a wrong type and the old tab and
   # copyright URLs redirect to it permanently, keeping the query string. `?tab=` names the open
@@ -20,9 +21,7 @@ module Catalog
                   'fonts, mushaf layouts and more. Search the catalog and filter it by type, language and format.'
 
     def index
-      search = SearchQuery.new(SearchFilters.from(request.query_parameters)).call
-
-      render_inertia 'catalog/CatalogPage', locals: search.to_h, meta: page_meta(
+      render_inertia 'catalog/CatalogPage', locals: catalog_props, meta: page_meta(
         title: 'Resources - QUL',
         description: DESCRIPTION,
         json_ld: {
@@ -33,7 +32,7 @@ module Catalog
     end
 
     def show # rubocop:disable Metrics/AbcSize -- sets each prop of the page
-      resource = ResourcePage.find(params[:slug])
+      resource = ResourcePage.find(params.expect(:slug))
       return redirect_to_page(resource, request.query_parameters) unless canonical?(resource)
 
       @page = ResourcePage.new(resource, viewer: current_user)
@@ -55,14 +54,28 @@ module Catalog
     end
 
     def tab
-      redirect_to_page(ResourcePage.find(params[:slug]), old_query(OLD_TABS.fetch(params[:tab])))
+      redirect_to_page(ResourcePage.find(params.expect(:slug)), old_query(OLD_TABS.fetch(params[:tab])))
     end
 
     def copyright
-      redirect_to_page(ResourcePage.find(params[:slug]), old_query(tab: 'licence'))
+      redirect_to_page(ResourcePage.find(params.expect(:slug)), old_query(tab: 'licence'))
     end
 
     private
+
+    # The search's result; for the unfiltered catalog, with the cards the overview picks as its results.
+    def catalog_props
+      filters = SearchFilters.from(request.query_parameters)
+      query = SearchQuery.new(filters, grouped: true)
+      props = query.call.to_h.merge(overview: nil)
+      if filters.blank?
+        overview = Overview.new(query.rows).call
+        cards = overview.flat_map(&:cards)
+        props.update(overview:, cards:, results: cards.flat_map(&:versions), groups: nil, pages: 1)
+      end
+      AudioHours.load(props[:results].map(&:resource))
+      props
+    end
 
     # A partial reload of this page that asks for the preview only (Inertia's partial reload
     # headers), as the deferred preview and the preview's own navigation send it.

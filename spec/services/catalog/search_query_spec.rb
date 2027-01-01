@@ -5,6 +5,8 @@ require 'clone_helper'
 # The catalog search runs over the published catalog on the clone. Expected rows come from
 # direct queries; rows the clone lacks are created inside the example's transaction.
 RSpec.describe Catalog::SearchQuery do
+  RSpec::Matchers.define_negated_matcher :exclude, :include
+
   def search(per_page: described_class::PER_PAGE, **filters)
     described_class.new(Catalog::SearchFilters.from(filters), per_page: per_page).call
   end
@@ -17,7 +19,9 @@ RSpec.describe Catalog::SearchQuery do
 
   # Resource content rows no catalog resource uses yet (a resource needs its own one).
   let(:free_contents) do
-    ResourceContent.where.not(id: DownloadableResource.where.not(resource_content_id: nil).pluck(:resource_content_id))
+    # Two databases: the ids cannot be a subquery.
+    used = DownloadableResource.where.not(resource_content_id: nil).pluck(:resource_content_id)
+    ResourceContent.where.not(id: used)
       .order(:id).limit(5).to_a
   end
 
@@ -47,8 +51,9 @@ RSpec.describe Catalog::SearchQuery do
       voweled = create_resource('تَفْسِيرُ السَّعْدِيِّ')
       plain = create_resource('تفسير ابن كثير')
 
-      expect(ids(search(q: 'تفسير السعدي'))).to eq([voweled.id])
-      expect(ids(search(q: 'تَفْسِيرُ ابْنِ كَثِيرٍ'))).to eq([plain.id])
+      # The catalog's tafsirs are found by their Arabic names too.
+      expect(ids(search(q: 'تفسير السعدي'))).to include(voweled.id).and exclude(plain.id)
+      expect(ids(search(q: 'تَفْسِيرُ ابْنِ كَثِيرٍ'))).to include(plain.id).and exclude(voweled.id)
       expect(ids(search(q: 'تفسير'))).to include(voweled.id, plain.id)
     end
 
@@ -58,7 +63,7 @@ RSpec.describe Catalog::SearchQuery do
       DownloadableResourceTagging.create!(downloadable_resource: resource, downloadable_resource_tag: tag)
 
       expect(ids(search(q: 'مصحف المدينة'))).to eq([resource.id])
-      expect(ids(search(q: 'مُصْحَف'))).to eq([resource.id])
+      expect(ids(search(q: 'مُصْحَف'))).to include(resource.id)
     end
 
     it "matches a language's native name in Arabic, with and without diacritics" do
@@ -151,8 +156,8 @@ RSpec.describe Catalog::SearchQuery do
       result = search(type: 'nope', language: 'xx', script: ['madani', 'nope'], format: 'exe', granularity: '2_ayah',
                       status: 'gone', sort: 'random', page: 'two',)
 
-      expect(result.filters.to_h).to include(type: nil, language: nil, script: ['madani'], format: nil,
-                                             granularity: nil, status: nil, sort: nil, page: 1,)
+      expect(result.filters.to_h).to include(type: [], language: [], script: ['madani'], format: [],
+                                             granularity: [], status: [], sort: nil, page: 1,)
       expect(ids(result)).to match_array(published_ids { |resource| resource.script_family == 'madani' })
     end
   end

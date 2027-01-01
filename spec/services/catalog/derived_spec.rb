@@ -5,6 +5,8 @@ require 'clone_helper'
 # The catalog fields are computed once per catalog change in a process: a request whose
 # fingerprint matches the last one uses that computation (Catalog::Derived.latest).
 RSpec.describe Catalog::Derived do
+  include ActiveSupport::Testing::TimeHelpers
+
   # SQL statements a block sends to either database, without schema and transaction queries.
   def count_queries(&)
     count = 0
@@ -32,6 +34,17 @@ RSpec.describe Catalog::Derived do
 
     expect(queries).to eq(2) # one fingerprint query per database
     expect(described_class.new.of(resource)).to equal(computed.of(resource))
+  end
+
+  it 'computes again once the computation is old, since new segments do not change the fingerprint' do
+    computed = described_class.new.instance_variable_get(:@snapshot)
+
+    travel(described_class::MAX_AGE - 1.minute) do
+      expect(described_class.new.instance_variable_get(:@snapshot)).to equal(computed)
+    end
+    travel(described_class::MAX_AGE + 1.minute) do
+      expect(described_class.new.instance_variable_get(:@snapshot)).not_to equal(computed)
+    end
   end
 
   it 'gives every resource the fields a fresh computation gives' do

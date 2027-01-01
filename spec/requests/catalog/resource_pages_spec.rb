@@ -16,7 +16,7 @@ RSpec.describe 'Resource detail pages (/resources/:type/:slug)', type: :request 
   end
 
   def html
-    Nokogiri::HTML(response.body)
+    response.parsed_body
   end
 
   # A published resource on a content row of its own, with two files: JSON and SQLite.

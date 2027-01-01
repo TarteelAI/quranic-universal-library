@@ -4,7 +4,7 @@ require 'clone_helper'
 
 RSpec.describe 'Home page (/)', type: :request do
   def json_ld
-    JSON.parse(Nokogiri::HTML(response.body).at('script[type="application/ld+json"]').text)
+    JSON.parse(response.parsed_body.at('script[type="application/ld+json"]').text)
   end
 
   describe 'with the apps page group on', page_groups: ['apps'] do
@@ -14,7 +14,7 @@ RSpec.describe 'Home page (/)', type: :request do
       expect(response).to have_http_status(:ok)
       expect(controller).to be_a(Site::HomeController)
       expect(inertia).to render_component('site/HomePage')
-      app = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
+      app = response.parsed_body.at('#app[data-server-rendered="true"]')
       expect(app).to be_present
       expect(app.at('h1').text).to eq('Verified data for builders impacting the Ummah.')
       expect(app.at('canvas')).to be_present
@@ -236,7 +236,7 @@ RSpec.describe 'Home page (/)', type: :request do
       it 'renders a card per category on the server, the sampled ones without their preview' do
         SsrServer.with_ssr { get '/' }
 
-        app = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
+        app = response.parsed_body.at('#app[data-server-rendered="true"]')
         cards = app.css('[data-testid="library-card"]')
         expect(cards.pluck('data-category')).to eq(Catalog::Taxonomy::CATEGORIES.keys)
         cards.zip(inertia.props[:categories]).each do |card, category|
@@ -284,7 +284,7 @@ RSpec.describe 'Home page (/)', type: :request do
     it "keeps the old landing page's title and description, and its WebSite and Organization JSON-LD" do
       get '/'
 
-      html = Nokogiri::HTML(response.body)
+      html = response.parsed_body
       expect(html.at('title').text).to eq('Quranic Universal Library — Download Quran Data, JSON & APIs')
       expect(html.at('meta[name="description"]')['content']).to start_with('Download free Quran data as JSON')
       expect(html.at('meta[property="og:title"]')['content']).to be_present

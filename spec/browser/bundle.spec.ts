@@ -40,11 +40,11 @@ async function lookup(context: BrowserContext, ids: number[]) {
 
 const downloadable = (item: CatalogBundleItem) => item.resource !== null && !item.restricted && item.files.length > 0
 
-// Two downloadable translations from the type page that are not in the kit.
+// Two downloadable translations that the type page's cards show first and that are not in the kit.
 async function translations(page: Page, exclude: number[]) {
   await page.goto('/resources/translation')
-  const { resources } = await pageProps<{ resources: { id: number }[] }>(page)
-  const ids = resources.map((resource) => resource.id).filter((id) => !exclude.includes(id))
+  const { cards } = await pageProps<{ cards: { ids: number[] }[] }>(page)
+  const ids = cards.map((card) => card.ids[0]).filter((id) => !exclude.includes(id))
   const { items } = await lookup(page.context(), ids.slice(0, 30))
   const picked = items.filter(downloadable)
   expect(picked.length).toBeGreaterThanOrEqual(2)

@@ -25,7 +25,7 @@ async function pageProps(page: Page) {
 }
 
 test.describe('type pages', () => {
-  test('every type page has one card per published resource (on its first page), each with a title', async ({
+  test('every type page has each published resource on a card (on its first page), each with a title', async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'one width is enough for the sweep')
@@ -39,9 +39,16 @@ test.describe('type pages', () => {
       await page.goto(`/resources/${type}`)
       const count = Number(await page.getByRole('heading', { level: 1 }).locator('span').textContent())
       expect(count, type).toBe(published)
-      // A type with more than 48 resources shows them 24 to a page (002-11).
+      // A type with more than 48 resources shows 24 cards to a page (002-11).
       const cards = page.locator('main article')
-      await expect(cards, type).toHaveCount(published > 48 ? 24 : published)
+      const props = await pageProps(page)
+      await expect(cards, type).toHaveCount(props.cards.length)
+      if (published > 48) expect(props.cards, type).toHaveLength(24)
+      else
+        expect(
+          props.cards.flatMap((card: { ids: number[] }) => card.ids),
+          type,
+        ).toHaveLength(published)
       const titles = await cards.locator('h3').allTextContents()
       expect(
         titles.filter((title) => title.trim() === ''),

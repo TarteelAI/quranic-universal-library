@@ -3,10 +3,9 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/test'
 
 // Resource cards (story 002-10) on the development clone: every type's cards show the preview
-// kind of their type (Previews::Card::KINDS), or the type icon beside the title where the type
-// has no card preview, and type headers carry the type icon.
+// kind of their type (Previews::Card::KINDS), and type headers carry the type icon.
 
-const KINDS: Record<string, string | null> = {
+const KINDS: Record<string, string> = {
   recitation: 'recitation',
   'mushaf-layout': 'layout',
   'quran-script': 'script',
@@ -96,12 +95,11 @@ async function loadFirst(page: Page, list: Locator, count = LOADED) {
 
 test.describe('resource cards', () => {
   for (const [type, kind] of Object.entries(KINDS)) {
-    test(`${type}: every card has the ${kind ?? 'no-preview'} form, and the header the type icon`, async ({
-      page,
-    }, testInfo) => {
+    test(`${type}: every card has the ${kind} form, and the header the type icon`, async ({ page }, testInfo) => {
       await page.goto(`/resources/${type}`)
       const header = page.getByRole('heading', { level: 1 }).locator('xpath=../..')
-      await expect(header.locator('> span > svg')).toBeVisible()
+      // A phone leaves the icon out, so the first card is on the first screen.
+      await expect(header.locator('> span > svg')).toBeVisible({ visible: testInfo.project.name === 'desktop' })
 
       const list = page.locator('[data-testid="resource-card"]:visible')
       await expect(list.first()).toBeVisible()
@@ -111,20 +109,12 @@ test.describe('resource cards', () => {
       expect(shown.length).toBeGreaterThan(0)
       for (const card of shown) {
         expect(typeOf(card.href), card.href).toBe(type)
-        if (kind) {
-          // A failed preview removes the well; the card then shows the small icon only.
-          expect(card.kind === kind || card.state === 'none', card.href).toBe(true)
-          expect(card.tile, card.href).toBe(false)
-        } else {
-          expect(card.state, card.href).toBe('none')
-          expect(card.tile, card.href).toBe(true)
-        }
+        expect(card.kind, card.href).toBe(kind)
+        expect(card.tile, card.href).toBe(false)
       }
-      if (kind) {
-        const first = shown.slice(0, LOADED)
-        expect(first.filter((card) => card.state === 'loaded').length, 'loaded previews').toBeGreaterThan(0)
-        expect(first.filter((card) => card.state === 'waiting')).toEqual([])
-      }
+      const first = shown.slice(0, LOADED)
+      expect(first.filter((card) => card.state === 'loaded').length, 'loaded previews').toBeGreaterThan(0)
+      expect(first.filter((card) => card.state === 'waiting')).toEqual([])
 
       expectOwnPalettes(await palettes(page))
 
@@ -138,7 +128,7 @@ test.describe('resource cards', () => {
     })
   }
 
-  test('the catalog gives each card the form of its type, with its summary, status and formats', async ({
+  test('the catalog gives each card the form of its type, and leaves the formats to the detail page', async ({
     page,
   }, testInfo) => {
     await page.goto('/resources?sort=name')
@@ -146,16 +136,8 @@ test.describe('resource cards', () => {
     await expect(list).toHaveCount(24)
     await loadFirst(page, list)
 
-    for (const card of await cards(page)) {
-      const kind = KINDS[typeOf(card.href)]
-      if (kind) expect(card.kind === kind || card.state === 'none', card.href).toBe(true)
-      else expect(card.tile && card.state === 'none', card.href).toBe(true)
-    }
-
-    // Formats are the card's last line, in capitals; a summary sits above them. A preview has mono text too.
-    const formats = await list.locator('.font-mono:not([data-testid="card-preview"] *)').allTextContents()
-    expect(formats.length).toBeGreaterThan(0)
-    expect(formats.every((text) => /^[A-Z ·]+$/i.test(text))).toBe(true)
+    for (const card of await cards(page)) expect(card.kind, card.href).toBe(KINDS[typeOf(card.href)])
+    await expect(list.filter({ hasText: /SQLite|JSON/ })).toHaveCount(0)
 
     await list.first().scrollIntoViewIfNeeded()
     await page.screenshot({ path: `tmp/playwright/resource-cards/catalog-${testInfo.project.name}.png` })

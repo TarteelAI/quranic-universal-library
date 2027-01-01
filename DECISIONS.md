@@ -115,7 +115,8 @@ them is in [`AGENTS.md`](AGENTS.md).
 - **Decision:** a key in the resource's `meta_data` (the JSON editor of the CMS form) overrides
   the computed value: `display-name`, `script-family` (`madani`, `indopak`, `other`), `rendering`
   (`unicode_font`, `glyph_page`, `image`, `svg`), `status` (`stable`, `beta`, `legacy`,
-  `superseded`) and `superseded-by` (the slug or id of the replacement). An invalid value is
+  `superseded`) and `superseded-by` (the slug or id of the replacement). Sprint 004 adds `group`,
+  `version-label`, `reciter`, `style` and `riwayah`. An invalid value is
   ignored and the computed value shows.
 - **Why:** editors already edit `meta_data`, so corrections need no developer, no new column and
   no CMS form change.
@@ -368,3 +369,59 @@ them is in [`AGENTS.md`](AGENTS.md).
   and ZIP64 checks; `.bz2` archives unpack with `bunzip2`) and lives outside `app/frontend`'s
   TypeScript toolchain.
 
+## Sprint 004: Catalog cards, search recall and word timing
+
+### The versions of one thing share a card, and only the data says what belongs together
+
+- **Decision:** the catalog and the type pages show cards, not rows (`Catalog::Cards`). Recitations
+  group by their reciter link, translations and transliterations by language, tafsirs by work, Quran
+  text by its text type and the record types by kind (`Catalog::Grouping`). A key comes from a
+  link, a content meta key or an editor's `group` override, never from a resource's name or the
+  length of its audio. Two packagings of one recording share a pill only where
+  `gapless_recitation_id` links them. A resource with no key, and an older version, keeps its own
+  card. Pages are counted in cards; totals and facet counts stay per resource.
+- **Why:** a name pattern puts two different things on one card without anybody seeing it, and a card
+  that is not grouped is only less tidy.
+- **Cost:** recitations without a reciter link and tafsirs without a work stay on cards of their own
+  until an editor fills them in.
+
+### The timing level comes from one sample ayah, and segments are not in the fingerprint
+
+- **Decision:** a recitation has word, ayah or no timing by the segment rows of ayah 1:2
+  (`Catalog::Recitations`, one grouped query). `audio_segments` is not in `Derived.fingerprint`.
+- **Why:** the table holds a row per ayah of every recitation, so counting it on each request would
+  cost more than the page. The sample is enough to name the level, and its index makes it cheap.
+- **Cost:** new segments change the level on cards only when another catalog row changes or, at the
+  latest, an hour later (`Derived::MAX_AGE`), when a process computes the fields anew; until then two
+  processes can name different levels. A recitation timed only in part is named by its sample ayah. The player reads the
+  surah's own rows, so what it lights is always current.
+
+### Search folds spellings in a key of its own, and a clear phrase becomes a filter
+
+- **Decision:** `Catalog::SearchKey` folds articles, doubled letters and the usual spellings of Arabic
+  names (oo/u, ee/i) for matching only; `Catalog::TextKey`, which slugs and display names use, is
+  unchanged. The searched text and its folded form are kept with the computed fields, per process.
+  `Catalog::SearchPhrases` reads a few phrases about timing, units and lines as filters and shows
+  each as a chip. A phrase whose filter leaves no result is searched as text.
+- **Why:** visitors type names in many spellings. Only facts that every resource of a type has can be
+  phrases: a style or riwayah is blank on many recitations, so a filter would hide the ones that
+  name it in their title.
+- **Cost:** the folded text adds to the memory of each process. Folding can match a little
+  too much; results are ordered by downloads, not by how closely they match.
+
+### One rule lights the word being recited, in every player
+
+- **Decision:** `lib/highlight.ts` is a pure function of the timings and the playback time, and the
+  card, detail, home and ayah players all use it. A word stays lit until the next one starts, lets go
+  1.5 seconds into a silence of 3 seconds or more, and where words overlap the latest wins. All of
+  them play through `lib/player.ts`, which lets one sound at a time and loads nothing before play.
+- **Why:** word timings leave short gaps, so a highlight that follows them exactly flickers.
+- **Cost:** an ayah also stays lit in the pause after it, which the detail player did not do before.
+
+### No Hafs text beside another riwayah
+
+- **Decision:** a recitation preview and the ayah page's player show the words only when the riwayah is
+  Hafs, or is blank and the section is not the non-Hafs one (`Previews::RecordingRiwayah`). Otherwise
+  they play without words and say why. Hafs is the riwayah with the slug `hafs` (`HafsRiwayah`).
+- **Why:** the sample text is Hafs, and other riwayat read some words differently.
+- **Cost:** a recording in another riwayah that nobody has marked as such still shows the text.

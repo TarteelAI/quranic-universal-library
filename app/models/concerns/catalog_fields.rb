@@ -2,7 +2,8 @@
 
 # Catalog fields of a DownloadableResource. The slug is stored. The display name, script family,
 # rendering, lifecycle status and replacement and the summary of a resource without one are
-# computed from the catalog when they are read (Catalog::Derived), where an
+# computed from the catalog when they are read (Catalog::Derived), and so is what its card groups and
+# filters by (the group, the version label, the timing level, the style, …), where an
 # editor's `meta_data` key overrides the computed value. They live here so the model file, which
 # other work also changes, gains a single include line.
 module CatalogFields
@@ -23,6 +24,12 @@ module CatalogFields
   end
 
   delegate :script_family, :rendering, :status, to: :catalog_fields
+  # Under their own names these would read like columns of other models.
+  delegate :group, :version, :recording, :timing, :style, :riwayah, :other_riwayah, :font_use, :lines, :pages,
+           :arabic_names, to: :catalog_fields, prefix: :catalog
+
+  # The length of a recitation's audio in hours, once Catalog::AudioHours.load has read it.
+  attr_accessor :audio_hours
 
   # The resource that replaces this one, or nil.
   def superseded_by
@@ -53,7 +60,7 @@ module CatalogFields
   # A new resource's slug comes from the name the editor gave it.
   def assign_slug
     override = meta_value(Catalog::Derived::OVERRIDES.fetch(:display_name))
-    name = Catalog::Derived.display_name_override(override) || self.name
+    name = Catalog::Overrides.name(override) || self.name
     self.slug = Catalog::Slugs.generate(name, resource_type) do |candidate|
       DownloadableResource.where.not(id: id).exists?(slug: candidate)
     end

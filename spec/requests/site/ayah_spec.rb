@@ -100,6 +100,7 @@ RSpec.describe 'Ayah page (/ayah/:key)', type: :request do
                 Recitation.find_by!(resource_content_id: choice)
     audio = lambda do |riwayah|
       recording.update_columns(riwayah_id: riwayah&.id)
+      Catalog::Derived.reset
       reload('recitation', reciter: choice)[:recitation][:audio]
     end
 

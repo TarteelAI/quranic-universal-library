@@ -20,7 +20,7 @@ module Start
       end
     end
     many :items, source: proc { self[:entries] }, resource: KitItemResource
-    one :vocabularies, source: proc { { languages: [] } }, resource: Catalog::VocabulariesResource
+    one :vocabularies, source: proc { { languages: [], names: { style: [], riwayah: [], work: [] } } }, resource: Catalog::VocabulariesResource
     typelize download_mode: [:string, { enum: DownloadMode::MODES }]
     attribute(:download_mode) { DownloadMode.current }
   end

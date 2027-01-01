@@ -29,6 +29,7 @@ module Previews
     FONT = 'qpc-hafs'
 
     def initialize(resource, query, fonts: Previews.font_resolver)
+      @resource = resource
       @content = resource.resource_content
       @query = query
       @fonts = fonts
@@ -49,7 +50,7 @@ module Previews
         .where.not(audio_url: [nil, '']).order(:id).first
       return missing unless file
 
-      @riwayah = RecordingRiwayah.of(recitation)
+      @riwayah = RecordingRiwayah.of(recitation, @resource)
       times = ::Audio::Segment.where(audio_recitation_id: recitation.id, chapter_id: @surah.number)
         .where.not(timestamp_from: nil)
         .pluck(:verse_number, :timestamp_from, :timestamp_to, :segments)
@@ -68,7 +69,7 @@ module Previews
       files = files.select { |file| file.url.present? || file[:audio_url].present? }.index_by(&:verse_number)
       return missing if files.empty?
 
-      @riwayah = RecordingRiwayah.of(recitation)
+      @riwayah = RecordingRiwayah.of(recitation, @resource)
       tracks = []
       ayahs = verses(files.keys).map do |verse|
         file = files[verse[:number]]

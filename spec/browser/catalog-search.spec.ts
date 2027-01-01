@@ -2,7 +2,7 @@ import type { Page, Request } from '@playwright/test'
 
 import { expect, test } from './support/test'
 
-const SEARCH_PROPS = 'filters,results,groups,facets,total,page,pages'
+const SEARCH_PROPS = 'filters,results,cards,overview,phrases,sections,groups,facets,total,page,pages'
 
 // React has taken over the server-rendered page, so its handlers respond.
 async function hydrated(page: Page) {
@@ -82,11 +82,12 @@ test.describe('catalog search', () => {
     await expect(page).toHaveURL(/\/resources\?type=tafsir$/)
     await expect.poll(() => resultCount(page)).toBeLessThan(before)
     // No sort and no query: the results come under their category's heading.
-    const facts = await page
+    const links = await page
       .getByRole('list', { name: 'Tafsir', exact: true })
-      .locator('article h3 + p')
-      .allTextContents()
-    expect(facts.every((fact) => fact.startsWith('Tafsir'))).toBe(true)
+      .locator('article h3 a')
+      .evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href')))
+    expect(links.length).toBeGreaterThan(0)
+    expect(links.every((href) => href!.startsWith('/resources/tafsir/'))).toBe(true)
     expect(await sameDocument(page)).toBe(true)
   })
 
@@ -130,9 +131,8 @@ test.describe('catalog search', () => {
     await page.getByRole('searchbox', { name: 'Search resources' }).fill('اردو')
     await expect(page).toHaveURL(/\?q=%D8%A7%D8%B1%D8%AF%D9%88$/)
     await expect.poll(() => resultCount(page)).toBeLessThan(50)
-    const facts = await page.getByRole('list', { name: 'Resources' }).locator('article h3 + p').allTextContents()
-    expect(facts.length).toBeGreaterThan(0)
-    expect(facts.every((fact) => fact.includes('Urdu'))).toBe(true)
+    const cards = page.getByRole('list', { name: 'Resources' }).getByRole('article')
+    await expect(cards.filter({ has: page.getByRole('heading', { name: 'Urdu', exact: true }) }).first()).toBeVisible()
     expect(await sameDocument(page)).toBe(true)
   })
 

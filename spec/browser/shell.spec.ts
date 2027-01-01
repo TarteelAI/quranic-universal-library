@@ -1,5 +1,6 @@
 import type { Locator, Page, Response } from '@playwright/test'
 
+import { sendSignIn } from './support/sign-in'
 import { expect, test } from './support/test'
 
 // The parts of the `nav` shared prop (SiteNavResource) the tests read.
@@ -300,7 +301,7 @@ test.describe('site header and footer', () => {
     await stubs.route(`**${PAGE}`, async (route) => {
       const response = await route.fetch()
       const body = (await response.text())
-        .replace(/"version":"[^"]*"/, '"version":"another-setting"')
+        .replace(/"version":"[0-9a-f]{40}[^"]*"/, '"version":"another-setting"')
         .replace('"heading":"Docs"', '"heading":"Old docs"')
       await route.fulfill({ response, body })
     })
@@ -329,9 +330,7 @@ test.describe('account control', () => {
 
     await header(page).getByRole('link', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/\/users\/sign_in\?user_return_to=%2Fresources%2Ftranslation$/)
-    await page.locator('#user_email').fill(READER.email)
-    await page.locator('#user_password').fill(READER.password)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await sendSignIn(page, READER.email, READER.password)
 
     await expect(page).toHaveURL(new RegExp(`${PAGE}$`))
     await expect(

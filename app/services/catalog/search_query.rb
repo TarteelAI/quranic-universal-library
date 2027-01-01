@@ -10,35 +10,59 @@ module Catalog
   # tags from the CMS database, content rows and languages from the content database; files
   # here) and then searched, filtered, counted, sorted and paged in Ruby. If the
   # catalog grows into the thousands, filtering moves into SQL behind this interface.
+  #
+  # `grouped: true` pages the matches in cards (Catalog::Cards) instead of rows: a page holds
+  # `per_page` cards, and its results are the rows on them. Totals and facet counts stay per
+  # resource.
   class SearchQuery
     PER_PAGE = 24
 
-    # The filters with facet counts. The script family takes several values; the others one.
-    FACETS = [:category, :type, :language, :script, :format, :granularity, :status].freeze
+    # The filters with facet counts. All but the category and the tab take several values.
+    FACETS = [:category, :section, *SearchFilters::LISTS.keys].freeze
 
     # One published resource with what search reads: its language (the CMS row's, else the
     # content row's), its formats and download total over published files, the date of its
-    # last update and its search text.
+    # last update and its search text (Catalog::SearchText::Keys).
     Row = Data.define(:resource, :language, :formats, :downloads, :updated_at, :text)
 
-    # `filters` are the filters applied (a language no published resource has is dropped);
+    # `filters` are the filters applied (values no published resource has are dropped);
     # `matches` every matching row in order, `results` the rows of `page`; `facets` maps each
     # facet to {value => count}, where a count is the total that selecting that value gives,
-    # under the other filters; `languages` are the languages of the published catalog. With no
-    # sort and no query, matches are ordered by category and `groups` holds one Group for each
-    # category on the page, in order; otherwise it is nil.
-    Result = Data.define(:filters, :matches, :results, :total, :page, :pages, :facets, :languages, :groups)
+    # under the other filters; `languages` are the languages of the published catalog and `names` the
+    # names of its styles, riwayat and tafsir works. With no sort and no query, matches are
+    # ordered by category and `groups` holds one Group for each
+    # category on the page, in order; otherwise it is nil. `cards` are the cards of a grouped
+    # page (nil ungrouped). `phrases` are the phrases of the query applied as filters, each with the
+    # query left without it, and `sections` the tabs with the text's matches in each, whatever the
+    # filters.
+    Result = Data.define(:filters, :matches, :results, :total, :page, :pages, :facets, :languages, :names,
+                         :groups, :cards, :phrases, :sections,)
+    Phrase = Data.define(:label, :rest)
+    # A tab (Taxonomy::Section) with the number of matches in it.
+    Tab = Data.define(:key, :label, :type, :types, :count)
 
     # A category's run of results on the page: `count` rows here, `total` over every page.
     Group = Data.define(:category, :total, :count)
 
     CATEGORY_ORDER = Taxonomy::CATEGORIES.keys.each_with_index.to_h.freeze
+    # The facets whose values come from the catalog, not from a vocabulary.
+    OPEN_FACETS = SearchFilters::LISTS.select { |_, options| options.nil? }.keys.freeze
+
+    # The URL value of a name from the catalog ("Kids repeat" is kids-repeat).
+    def self.slug(name)
+      name && TextKey.call(name).tr(' ', '-')
+    end
 
     # `rows` are another query's `rows`, to search the same catalog again without loading it.
-    def initialize(filters, per_page: PER_PAGE, rows: nil)
+    # `older_last` puts cards of legacy and superseded resources after the others, and `by_language`
+    # groups tafsirs by language.
+    def initialize(filters, per_page: PER_PAGE, rows: nil, grouped: false, older_last: false, by_language: false)
       @filters = filters
       @per_page = per_page
       @rows = rows
+      @grouped = grouped
+      @older_last = older_last
+      @by_language = by_language
     end
 
     # The published catalog as rows, loaded on first use.
@@ -47,23 +71,22 @@ module Catalog
     end
 
     def call # rubocop:disable Metrics/AbcSize -- one pipeline: search, filter, sort, page, count
-      languages = rows.filter_map(&:language).uniq.sort_by(&:name)
-      filters = @filters
-      filters = filters.with(language: nil) if languages.none? { |language| language.iso_code == filters.language }
-
-      tokens = TextKey.call(filters.q).split
-      found = rows.select { |row| tokens.all? { |token| row.text.include?(token) } }
-      order = order(filters, tokens)
-      matches = sort(found.select { |row| FACETS.all? { |facet| match?(row, facet, filters) } }, order)
-      pages = [(matches.size / @per_page.to_f).ceil, 1].max
-      page = filters.page.clamp(1, pages)
-      results = matches[(page - 1) * @per_page, @per_page]
+      filters = known(@filters)
+      phrases, found = find(filters)
+      order = order(filters)
+      pages, matches = @grouped ? card_pages(found, filters, order) : row_pages(found, filters, order)
+      page = filters.page.clamp(1, pages.size)
+      cards = pages[page - 1] if @grouped
+      results = cards ? cards.flat_map(&:versions) : pages[page - 1]
 
       Result.new(
-        filters: filters.with(page: page), matches: matches, results: results,
-        total: matches.size, page: page, pages: pages,
-        facets: FACETS.index_with { |facet| counts(found, facet, filters) }, languages: languages,
+        filters: filters.with(page: page), matches: matches, results: results, total: matches.size, page: page,
+        pages: pages.size, facets: facets(found, filters),
+        languages: rows.filter_map(&:language).uniq.sort_by(&:name), names: names,
         groups: groups(matches, results, order),
+        cards: cards, sections: tabs(found), phrases: phrases.map do |phrase|
+          Phrase.new(label: phrase.label, rest: SearchPhrases.without(filters.q, phrase.text))
+        end,
       )
     end
 
@@ -84,32 +107,81 @@ module Catalog
 
     def build_row(resource, language, files)
       Row.new(
-        resource: resource, language: language,
-        formats: Taxonomy.formats_of(files.map(&:file_type)),
-        downloads: files.sum(&:total_download_count),
-        updated_at: files.map(&:updated_at).max || resource.updated_at,
-        text: search_text(resource, language),
+        resource: resource, language: language, formats: Taxonomy.formats_of(files.map(&:file_type)),
+        downloads: files.sum(&:total_download_count), updated_at: files.map(&:updated_at).max || resource.updated_at,
+        text: Derived.current.search_text(resource),
       )
     end
 
-    def search_text(resource, language)
-      type = Taxonomy.type(resource.resource_type)
-      parts = [resource.catalog_name, resource.name, type&.label, type&.title, language&.name, language&.native_name,
-               *Derived.current.tag_names(resource),]
-      parts.filter_map { |part| TextKey.call(part).presence }.uniq.join(' | ')
+    # Drops the values of the open facets that no published resource has.
+    def known(filters)
+      OPEN_FACETS.reduce(filters) do |kept, facet|
+        chosen = selected(facet, kept)
+        next kept if chosen.empty?
+
+        kept.with(facet => chosen & rows.flat_map { |row| values(row, facet) })
+      end
+    end
+
+    # The phrases applied as filters and the rows that match the text and those phrases. A phrase
+    # that leaves no result under the filters is searched as text: the most phrases that give a
+    # result win, earlier ones first.
+    def find(filters)
+      phrases = SearchPhrases.in(filters.q)
+      phrases.size.downto(1) do |count|
+        phrases.combination(count) do |applied|
+          found = text_matches(SearchPhrases.without(filters.q, *applied.map(&:text)))
+            .select { |row| applied.all? { |phrase| phrase?(row, phrase) } }
+          return [applied, found] if found.any? { |row| mismatches(row, filters).empty? }
+        end
+      end
+      [[], text_matches(filters.q)]
+    end
+
+    def phrase?(row, phrase)
+      (phrase.type.nil? || row.resource.resource_type == phrase.type) &&
+        values(row, phrase.facet).intersect?(phrase.values)
+    end
+
+    # Every word of the query is in the text, in one of its spellings.
+    def text_matches(query)
+      words = SearchKey.words(query)
+      rows.select do |row|
+        words.all? { |forms| forms.any? { |form| row.text.text.include?(form) || row.text.folded.include?(form) } }
+      end
     end
 
     # No sort and no query: by category, most downloaded first in each.
-    def order(filters, tokens)
-      filters.sort || (tokens.empty? ? :category : 'popular')
+    def order(filters)
+      filters.sort || (TextKey.call(filters.q).empty? ? :category : 'popular')
+    end
+
+    def row_pages(found, filters, order)
+      matches = sort(found.select { |row| mismatches(row, filters).empty? }, order)
+      [matches.each_slice(@per_page).to_a.presence || [[]], matches]
+    end
+
+    def card_pages(found, filters, order)
+      matched = found.select { |row| mismatches(row, filters).empty? }
+      cards = sort_cards(Cards.new(matched, by_language: @by_language).call, order)
+      cards = cards.partition { |card| !card.older? }.flatten(1) if @older_last
+      [cards.each_slice(@per_page).to_a.presence || [[]], cards.flat_map(&:versions)]
     end
 
     def category(row)
       Taxonomy.type(row.resource.resource_type).category.key
     end
 
-    def category_rank(row)
-      CATEGORY_ORDER.fetch(category(row))
+    def section(row)
+      Taxonomy.section_of(row.resource.resource_type)&.key
+    end
+
+    # The tabs that have resources at all.
+    def tabs(found)
+      counts = found.map { |row| section(row) }.tally
+      published = rows.to_set { |row| section(row) }
+      Taxonomy.sections.select { |section| published.include?(section.key) }
+        .map { |section| Tab.new(**section.to_h, type: section.type, count: counts.fetch(section.key, 0)) }
     end
 
     def groups(matches, results, order)
@@ -121,48 +193,97 @@ module Catalog
       end
     end
 
-    def values(row, facet)
-      case facet
-      when :category then [category(row)]
-      when :type then [row.resource.resource_type]
-      when :language then [row.language&.iso_code]
-      when :script then [row.resource.script_family]
-      when :format then row.formats
-      when :granularity then [row.resource.cardinality_type]
-      when :status then [row.resource.status]
-      end
+    # The values of a row a facet counts and filters by, as strings.
+    def values(row, facet) # rubocop:disable Metrics/CyclomaticComplexity, Metrics/AbcSize -- a table of the facets
+      resource = row.resource
+      value = case facet
+              when :category then category(row)
+              when :section then section(row)
+              when :type then resource.resource_type
+              when :language then row.language&.iso_code
+              when :script then resource.script_family
+              when :format then return row.formats
+              when :granularity then resource.cardinality_type
+              when :status then resource.status
+              when :timing then resource.catalog_timing
+              when :style then recorded(resource, resource.catalog_style)
+              when :riwayah then recorded(resource, resource.catalog_riwayah)
+              when :work then self.class.slug(resource.catalog_group&.title) if resource.resource_type == 'tafsir'
+              when :rendering then resource.rendering
+              when :use then resource.catalog_font_use
+              when :lines then resource.catalog_lines&.to_s
+              end
+      [value].compact
+    end
+
+    # A recitation's style or riwayah; one an editor has not recorded has a value of its own.
+    def recorded(resource, name)
+      return unless resource.resource_type == 'recitation'
+
+      name ? self.class.slug(name) : Taxonomy::UNRECORDED.key
     end
 
     def selected(facet, filters)
       Array(filters.public_send(facet))
     end
 
-    def match?(row, facet, filters)
-      chosen = selected(facet, filters)
-      chosen.empty? || values(row, facet).intersect?(chosen)
+    # The options of the facets named in the catalog, unrecorded values last.
+    def names # rubocop:disable Metrics/AbcSize -- three lists of names
+      recitations = rows.map(&:resource).select { |resource| resource.resource_type == 'recitation' }
+      tafsirs = rows.map(&:resource).select { |resource| resource.resource_type == 'tafsir' }
+      { style: options(recitations.map(&:catalog_style)) + [Taxonomy::UNRECORDED],
+        riwayah: options(recitations.map(&:catalog_riwayah)) + [Taxonomy::UNRECORDED],
+        work: options(tafsirs.filter_map(&:catalog_group).map(&:title)), }
     end
 
-    # Value counts of one facet over the rows that match every other filter. Selected values
+    def options(names)
+      names.compact.uniq.sort.map { |name| Taxonomy::Option.new(key: self.class.slug(name), label: name) }
+    end
+
+    # The facets whose filter the row does not pass.
+    def mismatches(row, filters)
+      active(filters).reject { |facet| values(row, facet).intersect?(selected(facet, filters)) }
+    end
+
+    def active(filters)
+      (@active ||= {})[filters] ||= FACETS.reject { |facet| selected(facet, filters).empty? }
+    end
+
+    # Value counts of each facet over the rows that match every other filter. Selected values
     # with no rows are kept, with 0.
-    def counts(rows, facet, filters)
-      others = FACETS - [facet]
-      tally = rows.select { |row| others.all? { |other| match?(row, other, filters) } }
-        .flat_map { |row| values(row, facet).compact }.tally
-      selected(facet, filters).each { |value| tally[value] ||= 0 }
-      tally.sort_by { |value, count| [-count, value] }.to_h
+    def facets(rows, filters) # rubocop:disable Metrics/AbcSize -- one pass over the rows for every facet
+      missed = rows.map { |row| [row, mismatches(row, filters)] }.select { |_, facets| facets.size < 2 }
+      FACETS.index_with do |facet|
+        tally = missed.select { |_, facets| facets.empty? || facets.first == facet }
+          .flat_map { |row, _| values(row, facet) }.tally
+        selected(facet, filters).each { |value| tally[value] ||= 0 }
+        tally.sort_by { |value, count| [-count, value] }.to_h
+      end
     end
 
     def sort(rows, order)
       case order
       when 'name' then rows.sort_by { |row| name_key(row) }
       when 'updated' then rows.sort_by { |row| [-row.updated_at.to_f, *name_key(row)] }
-      when :category then rows.sort_by { |row| [category_rank(row), -row.downloads, *name_key(row)] }
+      when :category then rows.sort_by { |row| [CATEGORY_ORDER.fetch(category(row)), -row.downloads, *name_key(row)] }
       else rows.sort_by { |row| [-row.downloads, *name_key(row)] }
       end
     end
 
     def name_key(row)
       [TextKey.call(row.resource.catalog_name), row.resource.id]
+    end
+
+    def sort_cards(cards, order)
+      cards.sort_by do |card|
+        name = [TextKey.call(card.title), card.versions.first.resource.id]
+        case order
+        when 'name' then name
+        when 'updated' then [-card.updated_at.to_f, *name]
+        when :category then [CATEGORY_ORDER.fetch(category(card.versions.first)), -card.downloads, *name]
+        else [-card.downloads, *name]
+        end
+      end
     end
   end
 end

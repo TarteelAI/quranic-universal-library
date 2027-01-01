@@ -1,4 +1,6 @@
 import type {
+  CatalogCard,
+  CatalogSection,
   CatalogResourceCard,
   CatalogResourcesIndex,
   CatalogResourcesShow,
@@ -24,6 +26,33 @@ const tafsir = {
   category: { key: 'tafsir', label: 'Tafsir' },
 } satisfies CatalogType
 
+function card(version: { id: number; name: string; type: string }, fields: Partial<CatalogCard> = {}): CatalogCard {
+  const { id, name, type } = version
+  return {
+    key: `resource:${id}`,
+    title: name,
+    type,
+    ids: [id],
+    category: 'translation',
+    count: null,
+    heading: null,
+    ...fields,
+  }
+}
+
+const sections: CatalogSection[] = [
+  { key: 'recitation', label: 'Recitations', type: 'recitation', count: 3, category: 'audio' },
+  { key: 'translation', label: 'Translations', type: 'translation', count: 2, category: 'translation' },
+  { key: 'tafsir', label: 'Tafsirs', type: 'tafsir', count: 1, category: 'tafsir' },
+  { key: 'data', label: 'Quran data', type: null, count: 4, category: 'metadata' },
+]
+
+const timings = [
+  { key: 'word', label: 'Word timings' },
+  { key: 'ayah', label: 'Ayah timings' },
+  { key: 'none', label: 'No timing' },
+]
+
 // Props of catalog/TypePage, shaped like Catalog::TypesShowResource.
 export const typePageProps: CatalogTypesShow = {
   type: translation,
@@ -32,6 +61,12 @@ export const typePageProps: CatalogTypesShow = {
     {
       id: 1,
       name: 'Sahih International',
+      version: 'Sahih International',
+      facts: [],
+      recording: null,
+      timing: null,
+      audioFiles: null,
+      hours: null,
       type: 'translation',
       toParam: 'sahih-international',
       summary: 'English translation of the Quran, ayah by ayah.',
@@ -47,6 +82,12 @@ export const typePageProps: CatalogTypesShow = {
     {
       id: 2,
       name: 'Word by word in Urdu',
+      version: 'Word by word',
+      facts: [],
+      recording: null,
+      timing: null,
+      audioFiles: null,
+      hours: null,
       type: 'translation',
       toParam: '2',
       summary: null,
@@ -66,6 +107,13 @@ export const typePageProps: CatalogTypesShow = {
     { key: 'legacy', label: 'Legacy' },
     { key: 'superseded', label: 'Superseded' },
   ],
+  cards: [
+    card({ id: 1, name: 'Sahih International', type: 'translation' }),
+    card({ id: 2, name: 'Word by word in Urdu', type: 'translation' }),
+  ],
+  sections,
+  view: 'grid',
+  timings,
   formats: [
     { key: 'json', label: 'JSON' },
     { key: 'sqlite', label: 'SQLite' },
@@ -105,6 +153,12 @@ function layout(id: number, name: string, fields: Partial<CatalogResourceCard> =
     scriptFamily: 'Madani',
     previewKind: 'layout',
     previewVersion: '0123456789ab',
+    version: name,
+    facts: ['15 lines', '604 pages'],
+    recording: null,
+    timing: null,
+    audioFiles: null,
+    hours: null,
     supersededBy: null,
     ...fields,
   }
@@ -112,22 +166,25 @@ function layout(id: number, name: string, fields: Partial<CatalogResourceCard> =
 
 const qpcV2 = { id: 3, name: 'QPC V2 Font', type: 'font', toParam: 'qpc-v2-font' }
 
+const layouts = [
+  layout(10, 'KFGQPC V2 layout'),
+  layout(11, 'Indopak 15 lines', { scriptFamily: 'IndoPak' }),
+  layout(12, 'Mushaf Qatar'),
+  layout(13, 'Old Indopak layout', { status: 'legacy', scriptFamily: 'IndoPak' }),
+  layout(14, 'KFGQPC V2 layout (Old)', {
+    status: 'superseded',
+    supersededBy: { id: 10, name: 'KFGQPC V2 layout', type: 'mushaf-layout', toParam: 'kfgqpc-v2-layout' },
+  }),
+]
+
 // Props of a type page with status data: three current layouts, a legacy one
 // and a superseded one, and the comparison table.
 export const layoutPageProps: CatalogTypesShow = {
   ...typePageProps,
   type: layoutType,
   types: [layoutType, translation],
-  resources: [
-    layout(10, 'KFGQPC V2 layout'),
-    layout(11, 'Indopak 15 lines', { scriptFamily: 'IndoPak' }),
-    layout(12, 'Mushaf Qatar'),
-    layout(13, 'Old Indopak layout', { status: 'legacy', scriptFamily: 'IndoPak' }),
-    layout(14, 'KFGQPC V2 layout (Old)', {
-      status: 'superseded',
-      supersededBy: { id: 10, name: 'KFGQPC V2 layout', type: 'mushaf-layout', toParam: 'kfgqpc-v2-layout' },
-    }),
-  ],
+  resources: layouts,
+  cards: layouts.map((entry) => card(entry, { category: 'layout' })),
   total: 5,
   pick: 'Use the layout of the printed mushaf that your readers know.',
   comparison: {
@@ -176,21 +233,42 @@ export const catalogPageProps: CatalogResourcesIndex = {
   filters: {
     q: '',
     category: null,
-    type: null,
-    language: null,
+    section: null,
+    type: [],
+    language: [],
     script: [],
-    format: null,
-    granularity: null,
-    status: null,
+    format: [],
+    granularity: [],
+    status: [],
+    timing: [],
+    style: [],
+    riwayah: [],
+    work: [],
+    rendering: [],
+    use: [],
+    lines: [],
     sort: 'popular',
     page: 1,
     view: 'grid',
   },
   groups: null,
+  overview: null,
+  phrases: [],
+  sections,
+  cards: [
+    card({ id: 1, name: 'Sahih International', type: 'translation' }),
+    card({ id: 3, name: 'Tafsir Ibn Kathir', type: 'tafsir' }, { category: 'tafsir' }),
+  ],
   results: [
     {
       id: 1,
       name: 'Sahih International',
+      version: 'Sahih International',
+      facts: [],
+      recording: null,
+      timing: null,
+      audioFiles: null,
+      hours: null,
       type: 'translation',
       toParam: 'sahih-international',
       summary: 'English translation of the Quran, ayah by ayah.',
@@ -204,6 +282,12 @@ export const catalogPageProps: CatalogResourcesIndex = {
     {
       id: 3,
       name: 'Tafsir Ibn Kathir',
+      version: 'Tafsir Ibn Kathir',
+      facts: [],
+      recording: null,
+      timing: null,
+      audioFiles: null,
+      hours: null,
       type: 'tafsir',
       toParam: 'tafsir-ibn-kathir',
       summary: null,
@@ -238,6 +322,14 @@ export const catalogPageProps: CatalogResourcesIndex = {
       { value: 'n_ayah', count: 1 },
     ],
     status: [{ value: 'stable', count: 2 }],
+    section: [],
+    timing: [],
+    style: [],
+    riwayah: [],
+    work: [],
+    rendering: [],
+    use: [],
+    lines: [],
   },
   vocabularies: {
     types: [
@@ -258,6 +350,12 @@ export const catalogPageProps: CatalogResourcesIndex = {
       { key: '1_ayah', label: 'Ayah by ayah' },
       { key: 'n_ayah', label: 'Multiple ayahs' },
     ],
+    timings,
+    renderings: [],
+    fontUses: [],
+    styles: [],
+    riwayat: [],
+    works: [],
     statuses: [{ key: 'stable', label: 'Stable' }],
     sorts: [
       { key: 'popular', label: 'Most downloaded' },
@@ -410,3 +508,38 @@ export const licenceTerms: NonNullable<CatalogResourcesShow['licence']> = {
   contact: { label: 'hello@qul.tarteel', href: 'mailto:hello@qul.tarteel' },
   confidence: 'published',
 }
+
+// One reciter's card: three recordings, the first in two packagings, which share a pill.
+function recording(id: number, version: string, fields: Partial<CatalogResourceCard> = {}): CatalogResourceCard {
+  return {
+    ...typePageProps.resources[0],
+    id,
+    name: `Mahmoud Khalil Al-Husary (${version})`,
+    type: 'recitation',
+    toParam: `husary-${id}`,
+    previewKind: 'recitation',
+    version,
+    recording: `surah-${id}`,
+    timing: 'word',
+    audioFiles: 'Surah by surah',
+    hours: 43,
+    ...fields,
+  }
+}
+export const recordings = [
+  recording(21, 'Murattal'),
+  recording(22, 'Murattal', { recording: 'surah-21', audioFiles: 'Ayah by ayah', hours: null }),
+  recording(23, 'Mujawwad', { timing: 'ayah', hours: 61 }),
+  recording(24, 'Muallim', { timing: 'none', hours: null }),
+]
+export const reciterCard: CatalogCard = {
+  key: 'recitation:reciter-5',
+  title: 'Mahmoud Khalil Al-Husary',
+  type: 'recitation',
+  ids: recordings.map(({ id }) => id),
+  category: 'audio',
+  count: '3 recordings',
+  heading: null,
+}
+
+export const cardLabels = { statuses: typePageProps.statuses, timings: typePageProps.timings }

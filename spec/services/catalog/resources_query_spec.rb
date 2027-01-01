@@ -24,6 +24,7 @@ RSpec.describe Catalog::ResourcesQuery do
     resources = described_class.new(type: type.key).call
     props = Catalog::TypesShowResource.new(
       { type: type, types: Catalog::Taxonomy.types, resources: resources, total: resources.size, search: nil,
+        cards: [], sections: [], view: 'grid',
         comparison: Catalog::Comparison.new(type, resources).call, },
     ).serializable_hash
 
@@ -32,7 +33,7 @@ RSpec.describe Catalog::ResourcesQuery do
     expect(props['types'].size).to eq(16)
     expect(props['resources'].first.keys).to contain_exactly(
       'id', 'name', 'type', 'toParam', 'summary', 'formats', 'language', 'granularity', 'status', 'scriptFamily',
-      'previewKind', 'previewVersion', 'supersededBy',
+      'previewKind', 'previewVersion', 'supersededBy', 'version', 'facts', 'recording', 'timing', 'audioFiles', 'hours',
     )
     expect(props['resources']).to all(include('language' => be_present))
   end

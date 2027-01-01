@@ -124,6 +124,21 @@ module Catalog
     # A value of one of the search vocabularies below, with its label.
     Option = Data.define(:key, :label)
 
+    # The tabs of the catalog: a type each, and one for the record types together. `label` names a
+    # tab of several types; a tab of one type takes the type's title.
+    Section = Data.define(:key, :label, :types) do
+      # The type the tab is the page of, or nil for a tab of several types.
+      def type = types.one? ? types.first : nil
+    end
+    SECTIONS = [
+      *['recitation', 'translation', 'tafsir', 'quran-script', 'font', 'mushaf-layout', 'transliteration'].map do |key|
+        Section.new(key: key, label: TYPES.fetch(key).title, types: [key])
+      end,
+      Section.new(key: 'data', label: 'Quran data',
+                  types: ['quran-metadata', 'surah-info', 'morphology', 'ayah-topics', 'ayah-theme', 'mutashabihat',
+                          'similar-ayah', 'riwayah-text', 'ayah-numbering',],),
+    ].index_by(&:key).freeze
+
     # The formats a file can have. File type strings (about two dozen, several of them variants
     # of JSON and SQLite) map onto these in .format_for.
     FORMATS = [
@@ -159,12 +174,43 @@ module Catalog
       Option.new(key: 'svg', label: 'SVG'),
     ].freeze
 
-    # What a recitation's segment data times: each word, each ayah or nothing.
+    # What a recitation's segment data times (Catalog::Recitations): each word, each ayah or nothing.
     TIMINGS = [
       Option.new(key: 'word', label: 'Word timings'),
       Option.new(key: 'ayah', label: 'Ayah timings'),
       Option.new(key: 'none', label: 'No timing'),
     ].freeze
+
+    # What a font draws: the headings of the font list, in order.
+    FONT_USES = [
+      Option.new(key: 'quran', label: 'Quran text'),
+      Option.new(key: 'riwayah', label: 'Other riwayat'),
+      Option.new(key: 'page', label: 'Mushaf pages, one font per page'),
+      Option.new(key: 'surah-name', label: 'Surah names'),
+      Option.new(key: 'juz-name', label: 'Juz names'),
+      Option.new(key: 'other', label: 'Other'),
+    ].freeze
+
+    # The Quran texts by the text type a script's content row names. A script card holds the word by
+    # word and ayah by ayah versions of one text.
+    SCRIPT_TEXTS = {
+      'text_qpc_hafs' => 'QPC Hafs', 'text_uthmani_tajweed' => 'QPC Hafs with Tajweed',
+      'text_uthmani' => 'Uthmani', 'text_uthmani_simple' => 'Uthmani simple',
+      'text_imlaei' => 'Imlaei', 'text_imlaei_simple' => 'Imlaei simple',
+      'text_indopak' => 'IndoPak', 'text_indopak_nastaleeq' => 'IndoPak Nastaleeq',
+      'text_qpc_nastaleeq' => 'QPC Nastaleeq', 'text_qpc_nastaleeq_hafs' => 'QPC Nastaleeq Hafs',
+      'text_digital_khatt' => 'Digital Khatt V2', 'text_digital_khatt_v1' => 'Digital Khatt V1',
+      'text_digital_khatt_indopak' => 'Digital Khatt IndoPak',
+      'code_v1' => 'QPC V1 glyphs', 'code_v2' => 'QPC V2 glyphs', 'code_v4' => 'QPC V4 Tajweed glyphs',
+      'qa_black_image_url' => 'Black word images', 'rq_tajweed_image_url' => 'Tajweed word images',
+    }.freeze
+
+    # What the versions of a card are called, one and several.
+    VERSION_NOUNS = {
+      'recitation' => ['recording', 'recordings'], 'translation' => ['translation', 'translations'],
+      'morphology' => ['dataset', 'datasets'], 'quran-metadata' => ['dataset', 'datasets'],
+    }.freeze
+    VERSION_NOUN = ['version', 'versions'].freeze
 
     # How to choose among the resources of a type, for the "Which one should I pick?" block of a
     # type page. A type without its own text gets PICK_DEFAULT.
@@ -218,27 +264,36 @@ module Catalog
       Option.new(key: 'updated', label: 'Recently updated'),
     ].freeze
 
-    # The search filters that fit each type, in the order its filter bar shows them, with their
-    # labels. A type page, and the catalog filtered to one type, show a filter only when the
-    # type's published resources have more than one value of it. Every recitation is Arabic, so
-    # recitations filter by granularity (ayah by ayah or surah by surah), not by language.
+    # The search filters that fit each type, in the order its filters show them, with their labels.
+    # A type page, and the catalog filtered to one type, show a filter only when the type's
+    # published resources have more than one value of it. Every recitation is Arabic, so
+    # recitations have no language filter.
     FILTERS = [
+      Option.new(key: 'timing', label: 'Timing data'),
       Option.new(key: 'language', label: 'Language'),
+      Option.new(key: 'work', label: 'Work'),
+      Option.new(key: 'use', label: 'Used for'),
+      Option.new(key: 'lines', label: 'Lines per page'),
       Option.new(key: 'script', label: 'Script'),
+      Option.new(key: 'rendering', label: 'Rendering'),
       Option.new(key: 'format', label: 'Format'),
       Option.new(key: 'granularity', label: 'Granularity'),
+      Option.new(key: 'style', label: 'Style'),
+      Option.new(key: 'riwayah', label: 'Riwayah'),
     ].index_by(&:key).freeze
     TYPE_FILTERS = {
-      'recitation' => ['granularity'],
-      'mushaf-layout' => ['script'],
-      'quran-script' => ['script', 'granularity'],
-      'font' => ['script', 'format'],
+      'recitation' => ['timing', 'granularity', 'style', 'riwayah'],
+      'mushaf-layout' => ['script', 'lines'],
+      'quran-script' => ['script', 'granularity', 'rendering'],
+      'font' => ['use', 'script', 'format'],
       'translation' => ['language', 'granularity'],
       'transliteration' => ['language', 'granularity'],
-      'tafsir' => ['language'],
+      'tafsir' => ['language', 'work'],
       'surah-info' => ['language'],
       'morphology' => ['granularity'],
     }.freeze
+    # A style or riwayah an editor has not recorded, as a filter value.
+    UNRECORDED = Option.new(key: 'unrecorded', label: 'Not recorded').freeze
 
     # The resource guide (/docs/:key) of each type.
     GUIDES = {
@@ -270,8 +325,18 @@ module Catalog
       TYPES[key.to_s]
     end
 
+    def self.sections
+      SECTIONS.values
+    end
+
+    # The tab a type belongs to.
+    def self.section_of(type_key)
+      sections.find { |section| section.types.include?(type_key) }
+    end
+
     def self.formats = FORMATS
     def self.timings = TIMINGS
+    def self.font_uses = FONT_USES
     def self.script_families = SCRIPT_FAMILIES
     def self.statuses = STATUSES
     def self.granularities = GRANULARITIES
@@ -308,6 +373,12 @@ module Catalog
       return 'image' if type == 'images'
 
       FORMATS.any? { |format| format.key == type } ? type : 'other'
+    end
+
+    # "5 recordings", "1 version".
+    def self.count_versions(type_key, count)
+      one, many = VERSION_NOUNS.fetch(type_key, VERSION_NOUN)
+      "#{count} #{count == 1 ? one : many}"
     end
 
     # The formats of a set of file types, each once, in vocabulary order.

@@ -25,16 +25,14 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       expect(inertia).to have_props(
         total: published.count,
         page: 1,
-        filters: { q: '', category: nil, type: nil, language: nil, script: [], format: nil, granularity: nil,
-                   status: nil, sort: nil, page: 1, view: 'grid', },
+        filters: { q: '', category: nil, section: nil, **Catalog::SearchFilters::LISTS.transform_values { [] },
+                   sort: nil, page: 1, view: 'grid', },
       )
-      expect(inertia.props[:results].size).to eq(Catalog::SearchQuery::PER_PAGE)
       expect(inertia.props[:results].first.keys).to contain_exactly(
         'id', 'name', 'type', 'toParam', 'summary', 'language', 'granularity', 'formats', 'status', 'previewKind',
-        'previewVersion',
+        'previewVersion', 'version', 'facts', 'recording', 'timing', 'audioFiles', 'hours',
       )
-      expect(inertia.props[:facets].keys).to contain_exactly('category', 'type', 'language', 'script', 'format',
-                                                             'granularity', 'status',)
+      expect(inertia.props[:facets].keys).to match_array(Catalog::SearchQuery::FACETS.map(&:to_s))
       expect(inertia.props[:facets][:type]).to include({ value: 'translation',
                                                          count: published.where(resource_type: 'translation').count, })
     end
@@ -53,17 +51,18 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       expect(vocabularies[:granularities].pluck(:key)).to include('1_ayah', '1_word', '1_chapter')
       expect(vocabularies[:languages]).to include({ key: 'ar', name: 'Arabic', nativeName: 'العربية' })
 
-      page = JSON.parse(Nokogiri::HTML(response.body).at('script[data-page="app"]').text)
+      page = JSON.parse(response.parsed_body.at('script[data-page="app"]').text)
       expect(page['onceProps'].keys).to include('vocabularies')
     end
 
     it 'applies the filters from the query string' do
       get '/resources', params: { q: 'english', type: 'translation', script: ['madani', 'indopak'], sort: 'name' }
 
-      expect(inertia.props[:filters]).to include(q: 'english', type: 'translation', script: ['madani', 'indopak'],
+      expect(inertia.props[:filters]).to include(q: 'english', type: ['translation'], script: ['madani', 'indopak'],
                                                  sort: 'name',)
       expected = Catalog::SearchQuery.new(
         Catalog::SearchFilters.from(q: 'english', type: 'translation', script: ['madani', 'indopak'], sort: 'name'),
+        grouped: true,
       ).call
       expect(inertia.props[:total]).to eq(expected.total)
       expect(inertia.props[:results].pluck(:id)).to eq(expected.results.map { |row| row.resource.id })
@@ -93,15 +92,16 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
                                   granularity: { a: 1 }, }
 
       expect(response).to have_http_status(:ok)
-      expect(inertia.props[:filters]).to include(category: nil, type: nil, script: ['madani'], format: nil,
-                                                 language: nil, status: nil, sort: nil, page: 1, granularity: nil,)
-      expect(inertia.props[:total]).to eq(published.count { |resource| resource.script_family == 'madani' })
+      expect(inertia.props[:filters]).to include(category: nil, type: [], script: ['madani'], format: ['json'],
+                                                 language: [], status: [], sort: nil, page: 1, granularity: [],)
+      expected = Catalog::SearchQuery.new(Catalog::SearchFilters.from(script: 'madani', format: 'json')).call
+      expect(inertia.props[:total]).to eq(expected.total)
     end
 
     it 'has the head tags of the catalog, with the canonical on the unfiltered page' do
       get '/resources', params: { type: 'font' }
 
-      html = Nokogiri::HTML(response.body)
+      html = response.parsed_body
       expect(html.at('title').text).to eq('Resources - QUL')
       expect(html.at('meta[name="description"]')['content']).to be_present
       expect(html.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/resources')
@@ -112,22 +112,23 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       SsrServer.with_ssr { get "/resources?#{query}" }
 
       expect(response).to have_http_status(:ok)
-      app = Nokogiri::HTML(response.body).at('#app[data-server-rendered="true"]')
+      app = response.parsed_body.at('#app[data-server-rendered="true"]')
       expect(app).to be_present
       expect(app.at('input[type="search"]')['value']).to eq('english')
       expect(app.at('select option[selected]')['value']).to eq('name')
       rail = app.at('aside[aria-label="Filters"]')
       checked = rail.css('label:has(button[aria-checked="true"]) span.truncate').map(&:text)
       expect(checked).to contain_exactly('Madani', 'IndoPak', 'JSON')
-      chips = app.css('[aria-label="Active filters"] button[aria-label^="Remove"]').map { |chip| chip['aria-label'] }
+      chips = app.css('[aria-label="Active filters"] button[aria-label^="Remove"]').pluck('aria-label')
       expect(chips).to eq(['Remove “english”', 'Remove Madani', 'Remove IndoPak', 'Remove JSON'])
 
       expected = Catalog::SearchQuery.new(
         Catalog::SearchFilters.from(q: 'english', script: ['madani', 'indopak'], format: 'json', sort: 'name'),
+        grouped: true,
       ).call
       expect(app.at('h1 span').text).to eq(expected.total.to_s)
       expect(app.css('ul[aria-label="Resources"] article h3').map(&:text))
-        .to eq(expected.results.map { |row| row.resource.catalog_name })
+        .to eq(expected.cards.map(&:title))
     end
 
     it 'points the canonical of every filtered view at the unfiltered catalog' do
@@ -135,7 +136,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
         .each do |query|
         get "/resources?#{query}"
 
-        head = Nokogiri::HTML(response.body).at('head')
+        head = response.parsed_body.at('head')
         expect(head.at('link[rel="canonical"]')['href']).to eq('https://qul.tarteel.ai/resources'), query
         expect(head.at('title').text).to eq('Resources - QUL')
         expect(head.at('meta[name="description"]')['content']).to eq(Catalog::ResourcesController::DESCRIPTION)
@@ -166,7 +167,8 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
     end
 
     it 'groups the results by category in taxonomy order with no sort and no query, across pages' do
-      ranks = [1, 6, 7].flat_map do |page|
+      pages = Catalog::SearchQuery.new(Catalog::SearchFilters.from({}), grouped: true).call.pages
+      ranks = [2, pages - 1, pages].flat_map do |page|
         get '/resources', params: { page: page }
 
         expect(inertia.props[:filters]).to include(sort: nil, q: '')
@@ -193,7 +195,7 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
 
       expect(inertia.props[:filters]).to include(sort: 'popular')
       expect(inertia.props[:groups]).to be_nil
-      expected = Catalog::SearchQuery.new(Catalog::SearchFilters.from(sort: 'popular')).call
+      expected = Catalog::SearchQuery.new(Catalog::SearchFilters.from(sort: 'popular'), grouped: true).call
       expect(inertia.props[:results].pluck(:id)).to eq(expected.results.map { |row| row.resource.id })
     end
 
@@ -201,7 +203,8 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
       get '/resources', params: { q: 'english' }
 
       expect(inertia.props[:groups]).to be_nil
-      expected = Catalog::SearchQuery.new(Catalog::SearchFilters.from(q: 'english', sort: 'popular')).call
+      expected = Catalog::SearchQuery.new(Catalog::SearchFilters.from(q: 'english', sort: 'popular'),
+                                          grouped: true,).call
       expect(inertia.props[:results].pluck(:id)).to eq(expected.results.map { |row| row.resource.id })
       categories = inertia.props[:results].map { |result| category_order.index(category_of(result)) }
       expect(categories).not_to eq(categories.sort)
@@ -219,7 +222,45 @@ RSpec.describe 'Catalog search (/resources and /spotlight)', type: :request do
     end
   end
 
+  describe 'GET /resources: the overview' do
+    it 'shows a few cards of each tab when nothing is asked for, and the full list for anything else' do
+      get '/resources'
+
+      overview = inertia.props[:overview]
+      expect(overview.pluck(:key)).to eq(inertia.props[:sections].pluck(:key))
+      expect(overview.pluck(:total)).to eq(inertia.props[:sections].pluck(:count))
+      expect(overview.pluck(:cards)).to all(be_between(1, 4))
+      expect(inertia.props[:cards].size).to eq(overview.pluck(:cards).sum)
+      expect(inertia.props[:results].pluck(:id)).to eq(inertia.props[:cards].pluck(:ids).flatten)
+      expect(inertia.props[:results].pluck(:status)).to all(eq('stable').or(eq('beta')))
+
+      [{ q: 'english' }, { type: 'font' }, { sort: 'name' }, { page: 2 }, { section: 'data' }].each do |params|
+        get('/resources', params:)
+        expect(inertia.props[:overview]).to be_nil, params.to_s
+      end
+    end
+
+    it 'splits no group between two pages' do
+      query = ->(page) { Catalog::SearchFilters.from(type: 'translation', sort: 'popular', page:) }
+      first = Catalog::SearchQuery.new(query.call(1), grouped: true).call
+      second = Catalog::SearchQuery.new(query.call(2), grouped: true).call
+
+      expect(first.cards.size).to eq(Catalog::SearchQuery::PER_PAGE)
+      expect(first.cards.map(&:key) & second.cards.map(&:key)).to eq([])
+      expect(first.total).to eq(published.where(resource_type: 'translation').count)
+    end
+  end
+
   describe 'GET /spotlight' do
+    it 'finds a resource by the spellings the catalog finds it by' do
+      ['alafasy', 'afasi'].each do |q|
+        get '/spotlight', params: { q: }
+        expect(response.parsed_body['total']).to eq(
+          Catalog::SearchQuery.new(Catalog::SearchFilters.from(q:)).call.total,
+        ).and be > 0
+      end
+    end
+
     it 'returns a few results as JSON for a query, marked noindex' do
       get '/spotlight', params: { q: 'tafsir' }, headers: { 'Accept' => 'application/json' }
 

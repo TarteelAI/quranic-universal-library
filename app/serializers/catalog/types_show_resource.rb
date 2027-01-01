@@ -2,13 +2,17 @@
 
 module Catalog
   # Props of a type page (Catalog::TypesController#show): the type, every type for the links
-  # between type pages, a card per published resource of the type (one page of them when the
-  # type is searched), the type's total, the search state, the status, format and sort labels, the
-  # "Which one should I pick?" text, the type's guide and the comparison table.
+  # between type pages, the published resources of the type and the cards they are on (one page of
+  # cards when the type is searched), the tabs, the view, the type's total, the search state, the
+  # status, timing, format and sort labels, the "Which one should I pick?" text, the type's guide and the comparison table.
   class TypesShowResource < ApplicationResource
     one :type, resource: TypeResource
     many :types, resource: TypeResource
     many :resources, resource: ResourceCardResource
+    many :cards, resource: CardResource
+    many :sections, resource: SectionResource
+    typelize view: [:string, { enum: SearchFilters::VIEWS }]
+    attributes :view
     typelize total: :number
     attributes :total
 
@@ -16,6 +20,7 @@ module Catalog
     typelize search: { nullable: true }
     one :search, resource: TypeSearchResource
     many :statuses, source: proc { Taxonomy.statuses }, resource: OptionResource
+    many :timings, source: proc { Taxonomy.timings }, resource: OptionResource
     many :formats, source: proc { Taxonomy.formats }, resource: OptionResource
     many :sorts, source: proc { Taxonomy.sorts }, resource: OptionResource
 

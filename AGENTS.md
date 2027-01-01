@@ -270,24 +270,38 @@ The spotlight's JSON endpoint (`/spotlight?q=…`, `Catalog::SpotlightController
 groups, for every new page: the header's search button and ⌘K / Ctrl K open the spotlight.
 
 - The catalog page (`/resources`) keeps every filter, the query, the sort, the page and the view
-  (`view=list`; grid is the default) in the query string. A filter change is a partial reload
+  (`view=list`; cards are the default) in the query string. A filter change is a partial reload
   (`only` the search props, `preserveState`) that adds a history entry; typing searches after a
   pause and replaces the entry. Back restores the page from history and remounts it, so local
-  state starts again from the props. With no sort and no query the results are ordered by
-  category (taxonomy order, most downloaded first in each) and `groups` names the category runs
-  on the page; with either, they are one list. A type page is searched the same way (`q`, `sort`,
-  `page` and the type's filters in the query string, through `Catalog::SearchQuery`) when it has
-  more than `Catalog::TypesController::SEARCH_ABOVE` resources (then 24 cards to a page) or a
-  filter that fits it: `Catalog::Taxonomy::TYPE_FILTERS` names them per type, and a filter shows
-  only when the type's resources have more than one value of it; one with six values or fewer over
-  the type (`choices`, whatever the search) shows them as pills that toggle on and off (no "All" pill
-  or visible label), a longer one as a dropdown. The
-  catalog filtered to one type shows those filters in its rail, each only while it splits the
-  current results (two or more values under the query and the other filters) or has a value chosen.
-  `category=<key>` filters the catalog to one category (the home page's category cards link
-  there). The home page's library has one card per category; a card with a sample
+  state starts again from the props. Results are cards (`Catalog::Cards`, grouped by
+  `Catalog::Grouping`): a page holds `PER_PAGE` cards, `results` holds their rows, and each card names
+  its rows by id. With nothing in the query string the page is the overview (`Catalog::Overview`).
+  Otherwise, with no sort and no query, cards are ordered by category (taxonomy order, most
+  downloaded first in each) and `groups` names the category runs on the page; with either, they are
+  one list. `category=<key>` filters the catalog to one category (the home page's category cards link
+  there) and `section=data` to the tab of the record types.
+- Every checkbox facet takes several values: one alone stays a plain value in the URL
+  (`format=json`), more are a list (`format[]=…`). The catalog filtered to one type shows the filters
+  that fit it (`Catalog::Taxonomy::TYPE_FILTERS`), each only while it splits the current results or
+  has a value chosen.
+- A type page is searched the same way (`Catalog::SearchQuery`, grouped) when it has more than
+  `Catalog::TypesController::SEARCH_ABOVE` resources (then 24 cards to a page) or a filter that fits
+  it. It opens most downloaded first, with older versions last and collapsed. Fonts come under a
+  heading for each use; the layouts' script is a control over the cards. The list of a tafsir page is
+  by language.
+- The parts both pages share are `components/qul/catalog-browse.tsx` (search field, tabs, filter rail
+  and drawer, chips, view switch, page links), `version-card.tsx` (`VersionCard`, which draws a
+  `ResourceCard` and holds the chosen pill) and `version-list.tsx`.
+- Search matches `Catalog::SearchText`, in the words as typed or folded (`Catalog::SearchKey`), and
+  reads `Catalog::SearchPhrases` as filters. Never change what `Catalog::TextKey` returns: slugs and
+  display names depend on it.
+- The home page's library has one card per category; a card with a sample
   (`Catalog::Samples`) loads its preview as an optional prop (`recitationPreview`, …) once it
   nears the screen (`WhenVisible`), in a well that already has its final height.
+- **Audio.** Every player uses `usePlayer` (`lib/player.ts`): one sounds at a time, nothing loads
+  before play, a position asked for early is taken up once the file has loaded, it stops on a visit
+  (not on a background one: `async`), and `failed` says a file did not load. What to light is
+  `highlight` (`lib/highlight.ts`), a pure function with its own tests. Add no second rule or player.
 
 - A switchable group's routes sit in a block of `config/routes.rb` wrapped in
   `constraints(PageGroups.constraint(:<group>))`, above any old route for the same paths: when the
@@ -304,14 +318,16 @@ the preview as JSON from `/resources/:type/:slug/preview?v=<version>` (`Catalog:
 the URL is `cardPreviewUrl`) once it comes
 within 200 px of the viewport (`components/previews/card-preview.tsx`), so its fonts are declared
 and downloaded only then. The JSON is the detail page's provider (`Previews.for`) asked for the
-start of the Quran and cut by a card serializer (`Previews::Card*Resource`): a layout's page 1,
-a recitation's Al-Fatihah, ayah 1:2 of a script, translation, transliteration or tafsir (text cut
-to `Previews::Card::TEXT_LIMIT`), and a line in a font. The well is a skeleton of its final size
+start of the Quran and cut by a card serializer (`Previews::Card*Resource`): a layout's first page of
+ordinary text, a recitation's Al-Fatihah with its words and their times (`Previews::Recitation`; no
+words beside a riwayah other than Hafs; under 4 KB, which a spec checks), ayah 1:2 of a script (found
+by its letters where another riwayah numbers it differently), translation, transliteration or tafsir
+(text cut to `Previews::Card::TEXT_LIMIT`), a line in a font, and the first records of a record type.
+Blank text is no preview. The well is a skeleton of its final size
 until the preview and every font it draws in have loaded (`usePreviewFonts`), then shows it whole.
 Each font is added to the page once (`document.fonts`), however many cards draw in it. A 404, an
 empty or unexpected answer, or a font that fails leaves "No preview" with the type icon in a well
-of the same size. The home page's sample wells wait for their fonts the same way. The record types have no entry in
-`Previews::Card::KINDS`: their cards show the type icon beside the title instead. Each card
+of the same size. The home page's sample wells wait for their fonts the same way. Each card
 names its own V4 colour palette (`paletteName` of `FontFaces`), so the cards of one page do not
 replace each other's palette rule.
 
@@ -639,10 +655,11 @@ proxy in front of the container. GitHub Actions builds `linux/amd64` on native `
   resource (`resource.status`, `resource.summary`); never add a column for a value the data
   already implies. A new fact read from another table adds it to `Derived.fingerprint`. In a spec, call
   `Catalog::Derived.reset` after changing rows without the model (`update_columns`), or use
-  `override_catalog`.
+  `override_catalog`. Overrides are `Catalog::Overrides`. `audio_segments` is never in the
+  fingerprint, and what a recitation's rows add is in `Catalog::Recitations` (DECISIONS.md).
 - **Backfills** are idempotent and keyed on stable fields, because editors keep changing
   production while development runs on the snapshot. `bin/rails catalog:backfill` only gives a
-  slug to resources that have none.
+  slug to resources that have none. Never fill a blank riwayah in as Hafs.
 - **Cache.** Test and development use `null_store`; build nothing that needs the cache to be
   correct.
 - **File URLs.** Without the storage variables a blob URL points at a placeholder host locally.

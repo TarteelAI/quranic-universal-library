@@ -84,7 +84,9 @@ RSpec.describe GuidedSetup do
                   'script' => scripts.join(','), 'lang' => languages.join(','), }
         described_class.result(GuidedSetup::Answers.from(input, languages:)).items.each do |item|
           applied = Catalog::SearchFilters.from(item.filters).to_h.slice(*item.filters.keys.map(&:to_sym))
-          expect(applied.transform_keys(&:to_s)).to eq(item.filters)
+          # Every filter but the query takes a list, which one value is too.
+          expected = item.filters.to_h { |key, value| [key, key == 'q' ? value : Array(value)] }
+          expect(applied.transform_keys(&:to_s)).to eq(expected)
         end
       end
     end

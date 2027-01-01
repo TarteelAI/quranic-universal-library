@@ -2,6 +2,7 @@ import { CheckIcon } from 'lucide-react'
 import * as React from 'react'
 
 import { Checkbox } from '@/components/ui/misc'
+import { fold } from '@/lib/docs-search'
 import { cn } from '@/lib/utils'
 import type { CatalogCategory, CatalogOption } from '@/types/serializers'
 
@@ -22,40 +23,62 @@ export interface FacetGroupProps {
   title: string
   options: FacetOption[]
   onToggle: (value: string) => void
-  /** Shows this many options and a button for the rest; checked options always show. */
-  limit?: number
   className?: string
 }
 
+// A facet longer than FOLD gets a field to find a value and shows its first SHOWN values, with a
+// button for the rest. Checked values always show.
+const FOLD = 8
+const SHOWN = 7
+
 /** One section of the catalog filter rail: a checkbox per value, with its result count. */
-function FacetGroup({ title, options, onToggle, limit, className }: FacetGroupProps) {
+function FacetGroup({ title, options, onToggle, className }: FacetGroupProps) {
   const [expanded, setExpanded] = React.useState(false)
-  const hidden = limit && !expanded ? options.slice(limit).filter((option) => !option.checked) : []
-  const shown = options.filter((option) => !hidden.includes(option))
+  const [find, setFind] = React.useState('')
+  const wanted = fold(find).trim()
+  const folds = options.length > FOLD
+  const shown = options.filter((option, index) => {
+    if (wanted) return fold(option.label).includes(wanted)
+    return !folds || expanded || index < SHOWN || option.checked
+  })
 
   return (
-    <fieldset className={cn('flex flex-col gap-1', className)}>
+    <fieldset className={cn('flex min-w-0 flex-col', className)}>
       <legend className="mb-2 text-sm font-medium">{title}</legend>
+      {folds && (
+        <input
+          type="search"
+          aria-label={`Find in ${title.toLowerCase()}`}
+          placeholder={`Filter ${title.toLowerCase()}`}
+          value={find}
+          onChange={(event) => setFind(event.target.value)}
+          className="mb-1 h-11 w-full rounded-lg border bg-card px-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-foreground/30 focus-visible:ring-[3px] focus-visible:ring-ring/30 lg:h-8 lg:text-sm"
+        />
+      )}
       {shown.map((option) => (
         <label
           key={option.value}
-          className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-secondary"
+          className="-mx-2 flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 text-sm hover:bg-secondary lg:min-h-7"
         >
           <Checkbox checked={option.checked} onCheckedChange={() => onToggle(option.value)} />
           {option.category && (
             <ResourceIcon category={option.category} variant="plain" size="sm" className="[&_svg]:size-4" />
           )}
-          <span className="min-w-0 flex-1 truncate">{option.label}</span>
+          <span className="min-w-0 flex-1 truncate" title={option.label}>
+            {option.label}
+          </span>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{option.count}</span>
         </label>
       ))}
-      {hidden.length > 0 && (
+      {wanted && shown.length === 0 && <p className="py-2 text-sm text-muted-foreground">No match.</p>}
+      {folds && !wanted && (
         <button
           type="button"
-          onClick={() => setExpanded(true)}
-          className="w-fit px-2 py-1 text-xs text-muted-foreground underline decoration-foreground/30 underline-offset-4 hover:text-foreground"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="min-h-11 w-fit text-start text-xs text-muted-foreground underline decoration-foreground/30 underline-offset-4 hover:text-foreground lg:min-h-7"
         >
-          Show {hidden.length} more
+          {expanded ? 'Show fewer' : `Show all ${options.length}`}
         </button>
       )}
     </fieldset>

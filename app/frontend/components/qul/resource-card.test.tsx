@@ -20,6 +20,7 @@ describe('ResourceCard', () => {
         href={href}
         category="translation"
         facts={['Translation', 'English']}
+        typeIcon
         summary="English translation of the Quran, ayah by ayah."
         status={<StatusBadge status="beta" label="Beta" />}
         formats={['JSON', 'SQLite']}
@@ -34,14 +35,12 @@ describe('ResourceCard', () => {
     expect(screen.getByText('English translation of the Quran, ayah by ayah.')).toBeDefined()
     expect(screen.getByText('Beta')).toBeDefined()
     expect(screen.getByText('JSON · SQLite')).toBeDefined()
-    expect(card().querySelectorAll('svg')).toHaveLength(1)
   })
 
   it('leaves no empty space for a missing summary, status or formats', () => {
     render(<ResourceCard title="Word by word in Urdu" href={href} category="translation" summary={null} />)
 
-    const body = card().lastElementChild!
-    expect(body.children).toHaveLength(1)
+    expect(card().children).toHaveLength(1)
     expect(card().querySelector('p.line-clamp-2')).toBeNull()
     expect(card().querySelector('.font-mono')).toBeNull()
   })

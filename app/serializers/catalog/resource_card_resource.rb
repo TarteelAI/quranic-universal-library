@@ -3,6 +3,8 @@
 module Catalog
   # One published resource as a catalog card (a DownloadableResource from Catalog::ResourcesQuery).
   class ResourceCardResource < ApplicationResource
+    include VersionFields
+
     typelize id: :number, name: :string, type: :string, to_param: :string,
              status: [:string, { enum: Taxonomy.statuses.map(&:key) }]
     attributes :id, :to_param, :status
@@ -36,6 +38,8 @@ module Catalog
     # The preview URL's `v` (Previews::Card.version), so a shared cache can keep the preview.
     typelize preview_version: [:string, { nullable: true }]
     attribute(:preview_version) { |resource| Previews::Card.version(resource) }
+
+    version_fields
 
     typelize superseded_by: { nullable: true }
     one :superseded_by, source: proc { superseded_by if superseded_by&.published }, resource: ResourceRefResource

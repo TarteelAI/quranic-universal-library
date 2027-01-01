@@ -15,7 +15,17 @@ Terms used in the code, the specs and `AGENTS.md` for the new (Inertia) pages.
   rendering, status, replacement, the requires-link and the summary of a resource without one.
   It is computed from the catalog when a page is read (`Catalog::Derived`).
 - **Override**: a key in a resource's `meta_data` that an editor sets to replace a computed field
-  (`display-name`, `script-family`, `rendering`, `status`, `superseded-by`).
+  (`Catalog::Overrides`: `display-name`, `script-family`, `rendering`, `status`, `superseded-by`,
+  `group`, `version-label`, `reciter`, `style`, `riwayah`).
+- **Card**: what the catalog pages list: a resource, or the versions of one thing (`Catalog::Cards`).
+- **Group**: what the versions on a card share: a reciter, a language, a tafsir, a Quran text or a
+  kind of data (`Catalog::Grouping`).
+- **Version**: a resource on a card with others, chosen with a **pill**. Two packagings of one
+  recording (a file per surah, a file per ayah) share a pill.
+- **Overview**: `/resources` with nothing searched: a few cards of each tab (`Catalog::Overview`).
+- **Timing level**: how fine a recitation's timings are: `word`, `ayah` or `none`
+  (`Catalog::Recitations`).
+- **Phrase**: words of a search that name a filter, such as "word timing" (`Catalog::SearchPhrases`).
 - **Review report**: a generated file that lists the known data errors, for the data team. It is
   generated on demand (`bin/rails catalog:review_report`) and is not committed.
 - **Download mode**: one setting, `QUL_DOWNLOAD_MODE`, with two values. `sign_in`: Rails asks

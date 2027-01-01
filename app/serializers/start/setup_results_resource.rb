@@ -23,6 +23,6 @@ module Start
       self[:sections].reject { |section| section.search.total.zero? && section.item.filters['script'].blank? }
     }
 
-    one :vocabularies, source: proc { { languages: [] } }, resource: Catalog::VocabulariesResource
+    one :vocabularies, source: proc { { languages: [], names: { style: [], riwayah: [], work: [] } } }, resource: Catalog::VocabulariesResource
   end
 end

@@ -7,15 +7,17 @@ async function isInertiaPage(page: Page) {
 }
 
 test.describe('type pages', () => {
-  test('a type page shows the type and one card per resource, without sideways scrolling', async ({ page }) => {
+  test('a type page shows the type and its cards, without sideways scrolling', async ({ page }) => {
     await page.goto('/resources/transliteration')
 
     const heading = page.getByRole('heading', { level: 1 })
     await expect(heading).toContainText('Transliterations')
     const count = Number(await heading.locator('span').textContent())
     expect(count).toBeGreaterThan(0)
-    // A type with few resources (transliterations) shows them all on one page; the old version is collapsed.
-    await expect(page.locator('main article')).toHaveCount(count)
+    // A card for each language; the old version is collapsed.
+    const cards = await page.locator('main article').count()
+    expect(cards).toBeGreaterThan(0)
+    expect(cards).toBeLessThanOrEqual(count)
     await expect(page.locator('#app[data-server-rendered="true"]')).toHaveCount(1)
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

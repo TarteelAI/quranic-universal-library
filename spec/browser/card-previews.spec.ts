@@ -48,12 +48,15 @@ test('a type page loads previews and fonts only for the cards on screen', async 
   const requested = (cards: { path: string; state: string }[]) =>
     new Set(cards.filter((card) => card.state !== 'waiting').map((card) => `${card.path}/preview`))
 
-  // The comparison table fills the first screen: no card is on it.
+  // A screen too low for any card: nothing is asked for.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: size.width, height: 120 })
   await page.goto('/resources/quran-script')
   await settled(page)
   expect((await wells(page, list)).every((card) => card.state === 'waiting')).toBe(true)
   expect(seen.previews).toEqual([])
   expect(seen.fonts).toEqual([])
+  await page.setViewportSize(size)
 
   const cards = page.getByRole('list', { name: list, exact: true }).locator('article')
   await cards.first().scrollIntoViewIfNeeded()
@@ -101,11 +104,12 @@ test('the catalog asks for the previews of the first screen only, and a failed o
   await page.goto('/resources')
   await settled(page)
 
-  // No sort and no query: the first page is the Audio group.
-  const cards = await wells(page, 'Audio')
-  expect(cards).toHaveLength(24)
+  // The overview: the first section is on the first screen, most of the others below it.
+  const cards = await wells(page, 'Recitations')
+  expect(cards).toHaveLength(3)
+  const shown = await page.locator('main article').count()
   expect(seen.previews.length).toBeGreaterThan(0)
-  expect(seen.previews.length).toBeLessThan(cards.filter((card) => card.state !== 'none').length)
+  expect(seen.previews.length).toBeLessThan(shown)
 
   const plain = cards.find((card) => `${card.path}/preview` === failed)!
   expect(plain.state).toBe('empty')
@@ -191,7 +195,7 @@ test('layout previews show whole, on a slow network, without moving the page', a
   })
 
   // A short window, so no card is near it while the page itself loads at full speed.
-  await page.setViewportSize({ width: 1280, height: 600 })
+  await page.setViewportSize({ width: 1280, height: 120 })
   await page.goto('/resources/mushaf-layout')
   await page.waitForLoadState('networkidle')
   const wellsOf = page.locator('[data-testid="card-preview"]')

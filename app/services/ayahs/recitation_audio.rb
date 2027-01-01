@@ -71,7 +71,8 @@ module Ayahs
     end
 
     def words(recitation, segments)
-      riwayah = Previews::RecordingRiwayah.of(recitation)
+      resource = DownloadableResource.find_by(resource_content_id: recitation.resource_content_id)
+      riwayah = Previews::RecordingRiwayah.of(recitation, resource)
       texts = riwayah.hafs ? { words: word_times(segments), ayah_words: } : { words: [], ayah_words: [] }
       { hafs: riwayah.hafs, riwayah: riwayah.name, **texts }
     end

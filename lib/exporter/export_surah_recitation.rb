@@ -69,8 +69,9 @@ module Exporter
       db_file_path
     end
 
+    # Whether any ayah has letter timings that may be exported: several recitations have none for 1:1.
     def letter_segments?
-      first_segment&.get_letter_segments.present?
+      Audio::LetterTimings.segments(recitation.id).exists?
     end
 
     def export_letter_segments_json
@@ -84,7 +85,7 @@ module Exporter
           letter_segments_data[segment.verse_key] = {
             surah_number: segment.surah_number,
             ayah_number: segment.ayah_number,
-            segments: segment.get_letter_segments,
+            segments: Audio::LetterTimings.of(segment),
           }
         end
       end
@@ -104,7 +105,7 @@ module Exporter
           fields = [
             row.surah_number,
             row.ayah_number,
-            encode(:segments, row.get_letter_segments),
+            encode(:segments, Audio::LetterTimings.of(row)),
           ]
 
           letter_segments_statement.execute(fields)
@@ -127,13 +128,6 @@ module Exporter
         .where(audio_recitation_id: recitation.id)
         .order(:verse_id)
         .in_batches(of: 1000)
-    end
-
-    def first_segment
-      Audio::Segment
-        .where(audio_recitation_id: recitation.id)
-        .order(:verse_id)
-        .first
     end
 
     def surah_table_column_names

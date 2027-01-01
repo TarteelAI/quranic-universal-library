@@ -12,7 +12,7 @@ module Previews
   # The text is the Hafs text, so it is only shown with a recording that is not known to be in
   # another riwayah (`hafs`, RecordingRiwayah); the ayahs of the others are the ones the recording itself times.
   class Recitation
-    # `timing` is the level of this surah's times ('word', 'ayah' or 'none'); `durations` the length of
+    # `timing` is the level of this surah's times ('letter', 'word', 'ayah' or 'none'); `durations` the length of
     # each track in milliseconds (nil when unknown); `font` draws the words.
     Preview = Data.define(:granularity, :highlights, :timing, :hafs, :riwayah, :surah, :surahs, :tracks, :durations,
                           :font, :ayahs,) do
@@ -21,8 +21,9 @@ module Previews
     # `track` indexes the preview's tracks; `from` and `to` are milliseconds into that track
     # (nil when unknown; `to` nil means the end of the track). `words` are the ayah's words in
     # order, `marker` its end sign, and `times` the recited words as [word number, from, to]: a
-    # repeated word has a time for each time it is recited.
-    Ayah = Data.define(:key, :number, :text, :track, :from, :to, :words, :marker, :times)
+    # repeated word has a time for each time it is recited. `letters` are the recited letters with their
+    # own times (Audio::LetterTimings.pack).
+    Ayah = Data.define(:key, :number, :text, :track, :from, :to, :words, :marker, :times, :letters)
 
     # The section editors file recordings of the other riwayat under, also before their riwayah is linked.
     NON_HAFS_SECTION = 'Non-Hafs Recitations'
@@ -53,14 +54,20 @@ module Previews
       @riwayah = RecordingRiwayah.of(recitation, @resource)
       times = ::Audio::Segment.where(audio_recitation_id: recitation.id, chapter_id: @surah.number)
         .where.not(timestamp_from: nil)
-        .pluck(:verse_number, :timestamp_from, :timestamp_to, :segments)
-        .to_h { |number, from, to, segments| [number, [from, to, segments]] }
+        .select(:id, :audio_recitation_id, :chapter_id, :verse_number, :timestamp_from, :timestamp_to, :segments,
+                *(:letter_segments if letters?(recitation)),).index_by(&:verse_number)
       ayahs = verses(times.keys).map do |verse|
-        from, to, segments = times[verse[:number]]
-        ayah(verse, track: 0, from:, to:, segments:)
+        segment = times[verse[:number]]
+        ayah(verse, track: 0, from: segment&.timestamp_from, to: segment&.timestamp_to, segments: segment&.segments,
+                    letters: segment && letters?(recitation) ? ::Audio::LetterTimings.of(segment) : [],)
       end
       preview('surah', highlights: times.any?, tracks: [file.audio_url],
                        durations: [milliseconds(file)], ayahs:,)
+    end
+
+    # The letters are those of the Hafs words, so they go only where those do.
+    def letters?(recitation)
+      @riwayah.hafs && ::Audio::LetterTimings.available?(recitation.id, @surah.number)
     end
 
     def by_ayah # rubocop:disable Metrics -- the files, then an ayah for each
@@ -94,9 +101,10 @@ module Previews
       end
     end
 
-    def ayah(verse, track:, from:, to:, segments:)
+    def ayah(verse, track:, from:, to:, segments:, letters: [])
       times = Ayahs::RecitationAudio.word_times(segments).map { |word| [word.position, word.from, word.to] }
-      Ayah.new(text: nil, words: [], marker: nil, track:, from:, to:, times:, **verse)
+      Ayah.new(text: nil, words: [], marker: nil, track:, from:, to:, times:,
+               letters: ::Audio::LetterTimings.pack(letters), **verse,)
     end
 
     def milliseconds(file)
@@ -109,7 +117,8 @@ module Previews
     end
 
     def preview(granularity, ayahs:, highlights:, **)
-      timing = if ayahs.any? { |ayah| ayah.times.any? } then 'word'
+      timing = if ayahs.any? { |ayah| ayah.letters.any? } then 'letter'
+               elsif ayahs.any? { |ayah| ayah.times.any? } then 'word'
                elsif granularity == 'surah' && highlights then 'ayah'
                else 'none'
                end

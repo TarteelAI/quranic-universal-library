@@ -175,7 +175,7 @@ class CatalogInferenceTest < Minitest::Test
     ['Translation, word by word.', { type: 'translation', cardinality: '1_word' }],
     ['Bengali introduction to each surah. JSON, SQLite and CSV files.',
      { type: 'surah-info', language: 'Bengali', cardinality: '1_chapter', formats: ['csv', 'json', 'sqlite'] },],
-    ['Quran recitation, surah by surah. JSON and SQLite files.',
+    ['Gapless Quran recitation. JSON and SQLite files.',
      { type: 'recitation', cardinality: '1_chapter', formats: ['json', 'sqlite'] },],
     ['Quran text in Unicode, word by word. JSON and SQLite files.',
      { type: 'quran-script', rendering: 'unicode_font', cardinality: '1_word', formats: ['json', 'sqlite'] },],

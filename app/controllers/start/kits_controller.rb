@@ -15,9 +15,9 @@ module Start
     end
 
     def show
-      @kit = Kits.find(params[:key]) || raise(ActiveRecord::RecordNotFound)
-      # The kit's cards are catalog search results, so they read like the catalog's.
-      rows = Catalog::SearchQuery.new(Catalog::SearchFilters.from({})).call.matches
+      @kit = Kits.find(params.expect(:key)) || raise(ActiveRecord::RecordNotFound)
+      # The kit's cards are catalog search results, so they read like the catalog's. A kit can name clips.
+      rows = Catalog::SearchQuery.new(Catalog::SearchFilters.from({}), clips: true).call.matches
       @entries = Kits.resolve(@kit, rows.index_by { |row| row.resource.slug })
 
       render_inertia 'start/KitPage', meta: page_meta(title: "#{@kit.title} - Starter kits - QUL",

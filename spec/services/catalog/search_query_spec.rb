@@ -15,7 +15,7 @@ RSpec.describe Catalog::SearchQuery do
     result.matches.map { |row| row.resource.id }
   end
 
-  let(:published) { DownloadableResource.published }
+  let(:published) { listed_resources }
 
   # Resource content rows no catalog resource uses yet (a resource needs its own one).
   let(:free_contents) do
@@ -198,17 +198,20 @@ RSpec.describe Catalog::SearchQuery do
 
   describe 'sorting' do
     let(:direct_totals) do
-      published.joins('LEFT JOIN downloadable_files f ON f.downloadable_resource_id = downloadable_resources.id ' \
-                      'AND f.published')
+      DownloadableResource.published.joins('LEFT JOIN downloadable_files f ' \
+                                           'ON f.downloadable_resource_id = downloadable_resources.id ' \
+                                           'AND f.published')
         .group('downloadable_resources.id')
         .sum('COALESCE(f.download_count, 0) + COALESCE(f.anonymous_download_count, 0)')
     end
 
-    it 'orders by the combined download totals (popular)' do
+    it 'orders by the combined download totals (popular), those of ayah by ayah clips with their gapless recording' do
       result = search(sort: 'popular')
 
-      totals = ids(result).map { |id| direct_totals.fetch(id) }
-      expect(totals).to eq(direct_totals.values.sort.reverse)
+      clips = DownloadableResource.published.select(&:catalog_clips_of).group_by(&:catalog_clips_of)
+      totals = ids(result).map { |id| [id, *clips[id]&.map(&:id)].sum { |own| direct_totals.fetch(own) } }
+      expect(totals).to eq(totals.sort.reverse)
+      expect(totals.sum).to eq(direct_totals.values.sum)
       expect(totals.first).to be > 0
     end
 

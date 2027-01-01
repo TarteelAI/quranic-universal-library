@@ -85,6 +85,34 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
       end
     end
 
+    it 'gives a recitation with letter timings its letters beside the words' do
+      preview = card_preview(published('recitation').find { |resource| resource.catalog_timing == 'letter' })
+
+      expect(preview).to include(timing: 'letter', hafs: true)
+      timed = preview[:passage].select { |ayah| ayah[:letters].any? }
+      expect(timed.size).to be >= 6
+      timed.each do |ayah|
+        expect(ayah[:letters].map(&:first).uniq).to eq((1..ayah[:words].size).to_a)
+        expect(ayah[:times]).to be_present
+      end
+    end
+
+    it 'sends no letters of a recitation on licence hold, nor with a recording in another riwayah' do
+      held = Audio::Recitation.where(id: Audio::LetterTimings::LICENCE_HOLD).pluck(:resource_content_id)
+      other = published('recitation').find { |resource| resource.catalog_timing == 'letter' }
+      Audio::Recitation.where(resource_content_id: other.resource_content_id)
+        .update_all(riwayah_id: Riwayah.find_by!(name: 'Warsh').id)
+      Catalog::Derived.reset
+
+      resources = published('recitation').where(resource_content_id: [*held, other.resource_content_id]).to_a
+      expect(resources.size).to eq(3)
+      resources.each do |resource|
+        preview = card_preview(resource)
+        expect(preview[:timing]).to eq('word')
+        expect(preview[:passage].flat_map { |ayah| ayah[:letters] }).to eq([])
+      end
+    end
+
     it 'sends no words with a recitation in another riwayah, nor with one filed as not Hafs' do
       other = published('recitation').find(&:catalog_other_riwayah)
       filed = published('recitation').find do |resource|

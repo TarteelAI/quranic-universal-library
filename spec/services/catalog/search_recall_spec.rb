@@ -58,13 +58,29 @@ RSpec.describe 'Catalog search recall' do
     it 'reads a phrase as a filter and searches the rest' do
       result = search(q: 'husary word timing')
       expect(result.phrases.map(&:to_h)).to eq([{ label: 'Word timings', rest: 'husary' }])
-      expect(result.results.map { |row| row.resource.catalog_timing }.uniq).to eq(['word'])
-      expect(ids(result)).to match_array(ids(search(q: 'husary', timing: 'word')))
+      # Letter timings come with word timings.
+      expect(result.results.map { |row| row.resource.catalog_timing }.uniq).to contain_exactly('letter', 'word')
+      expect(ids(result)).to match_array(ids(search(q: 'husary', timing: ['letter', 'word'])))
 
       gapless = search(q: 'gapless')
-      expect(gapless.phrases.map(&:label)).to eq(['Surah by surah'])
+      expect(gapless.phrases.map(&:label)).to eq(['Gapless'])
       surahs = published.where(resource_type: 'recitation', cardinality_type: '1_chapter')
       expect(ids(gapless)).to match_array(surahs.ids)
+    end
+
+    ['letter timing', 'letter timings', 'letter & word timings', 'letter by letter',
+     'letter-level timestamps',].each do |q|
+      it "reads \"#{q}\" as letter timings" do
+        result = search(q:)
+        expect(result.phrases.map(&:to_h)).to eq([{ label: 'Letter timings', rest: '' }])
+        expect(ids(result)).to be_present.and(match_array(ids(search(timing: 'letter'))))
+      end
+    end
+
+    it 'reads a timing without a level as any timing' do
+      result = search(q: 'with timestamps')
+      expect(result.phrases.map(&:label)).to eq(['Has timings'])
+      expect(ids(result)).to match_array(ids(search(timing: ['letter', 'word', 'ayah'])))
     end
 
     it 'searches the phrase as text when its filter would leave nothing' do
@@ -97,23 +113,55 @@ RSpec.describe 'Catalog search recall' do
     it 'keeps the matching versions of a group together, the finest timing first' do
       result = search(grouped: true, type: 'recitation')
       expect(result.cards.sum { |card| card.versions.size }).to eq(result.results.size)
-      expect(result.total).to eq(published.where(resource_type: 'recitation').count)
+      expect(result.total).to eq(published.where(resource_type: 'recitation').count { |row| !row.catalog_clips_of })
 
-      rank = { 'word' => 0, 'ayah' => 1, 'none' => 2 }
+      rank = { 'letter' => 0, 'word' => 1, 'ayah' => 2, 'none' => 3 }
       result.cards.each do |card|
         timings = card.versions.map { |row| rank.fetch(row.resource.catalog_timing) }
         expect(timings).to eq(timings.sort), card.title
       end
     end
 
-    it 'counts two packagings of one recording once' do
-      card = search(grouped: true, type: 'recitation').cards.find do |entry|
-        recordings = entry.versions.map { |row| row.resource.catalog_recording }
-        recordings.uniq.size.between?(2, recordings.size - 1)
-      end
-      skip 'needs a recording in both packagings' unless card
-      count = card.versions.map { |row| row.resource.catalog_recording }.uniq.size
-      expect(card.count_label).to eq("#{count} recordings")
+    it 'orders recitations by their finest timing, then by downloads, unless another sort is asked for' do
+      cards = search(grouped: true, type: 'recitation').cards
+      keys = cards.map { |card| [card.timing_rank, -card.downloads] }
+      expect(keys).to eq(keys.sort)
+      expect(search(grouped: true, type: 'recitation', sort: 'timing').cards.map(&:key)).to eq(cards.map(&:key))
+
+      downloads = search(grouped: true, type: 'recitation', sort: 'popular').cards.map(&:downloads)
+      expect(downloads).to eq(downloads.sort.reverse)
+    end
+  end
+
+  describe 'ayah by ayah clips' do
+    let(:clips) { published.where(resource_type: 'recitation').select(&:catalog_clips_of) }
+
+    it 'are listed with their gapless recording, never on their own' do
+      expect(clips).to be_present
+      expect(clips.map(&:cardinality_type).uniq).to eq(['1_ayah'])
+      rows = search(type: 'recitation').matches
+      expect(rows.map { |row| row.resource.id } & clips.map(&:id)).to eq([])
+
+      row = rows.find { |entry| entry.resource.id == clips.first.catalog_clips_of }
+      own = [row.resource, *row.clips]
+      expect(row.resource.cardinality_type).to eq('1_chapter')
+      expect(row.clips.map(&:id)).to include(clips.first.id)
+      files = own.flat_map { |resource| resource.downloadable_files.select(&:published) }
+      expect(row.downloads).to eq(files.sum(&:total_download_count))
+      # Each is found by its own name.
+      expect(ids(search(q: clips.first.catalog_name))).to include(row.resource.id)
+      expect(search(q: 'gapped').phrases.map(&:label)).to eq(['Ayah by ayah clips'])
+      expect(ids(search(q: 'gapped'))).to include(row.resource.id)
+    end
+
+    it 'keep a row where the recording is not published gapless, and for a caller that names them' do
+      clip = clips.first
+      DownloadableResource.find(clip.catalog_clips_of).update_columns(published: false)
+      Catalog::Derived.reset
+      expect(ids(search(type: 'recitation'))).to include(clip.id)
+
+      everything = Catalog::SearchQuery.new(Catalog::SearchFilters.from({}), clips: true).call
+      expect(everything.total).to eq(published.count)
     end
   end
 end

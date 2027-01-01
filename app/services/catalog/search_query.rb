@@ -14,6 +14,11 @@ module Catalog
   # `grouped: true` pages the matches in cards (Catalog::Cards) instead of rows: a page holds
   # `per_page` cards, and its results are the rows on them. Totals and facet counts stay per
   # resource.
+  #
+  # A recording that is published gapless and as ayah by ayah files is one row, the gapless one: it has the
+  # names, downloads and granularities of its clips (Row#clips), and their language where it has none, so
+  # it is found and counted once.
+  # `clips: true` keeps a row for each resource.
   class SearchQuery
     PER_PAGE = 24
 
@@ -22,8 +27,11 @@ module Catalog
 
     # One published resource with what search reads: its language (the CMS row's, else the
     # content row's), its formats and download total over published files, the date of its
-    # last update and its search text (Catalog::SearchText::Keys).
-    Row = Data.define(:resource, :language, :formats, :downloads, :updated_at, :text)
+    # last update and its search text (Catalog::SearchText::Keys). `clips` are the resources that hold
+    # the ayah files of this recording.
+    Row = Data.define(:resource, :language, :formats, :downloads, :updated_at, :text, :clips) do
+      def initialize(clips: [], **) = super
+    end
 
     # `filters` are the filters applied (values no published resource has are dropped);
     # `matches` every matching row in order, `results` the rows of `page`; `facets` maps each
@@ -56,13 +64,15 @@ module Catalog
     # `rows` are another query's `rows`, to search the same catalog again without loading it.
     # `older_last` puts cards of legacy and superseded resources after the others, and `by_language`
     # groups tafsirs by language.
-    def initialize(filters, per_page: PER_PAGE, rows: nil, grouped: false, older_last: false, by_language: false)
+    def initialize(filters, per_page: PER_PAGE, rows: nil, grouped: false, older_last: false, by_language: false,
+                   clips: false)
       @filters = filters
       @per_page = per_page
       @rows = rows
       @grouped = grouped
       @older_last = older_last
       @by_language = by_language
+      @clips = clips
     end
 
     # The published catalog as rows, loaded on first use.
@@ -99,10 +109,25 @@ module Catalog
       files = DownloadableFile.where(published: true, downloadable_resource_id: resources.map(&:id))
         .group_by(&:downloadable_resource_id)
 
-      resources.map do |resource|
+      rows = resources.map do |resource|
         language = resource.language || resource.resource_content&.language
         build_row(resource, language, files.fetch(resource.id, []))
       end
+      @clips ? rows : merge_clips(rows)
+    end
+
+    def merge_clips(rows)
+      clips, listed = rows.partition { |row| row.resource.catalog_clips_of }
+      clips = clips.group_by { |row| row.resource.catalog_clips_of }
+      listed.map { |row| clips.key?(row.resource.id) ? with_clips(row, clips[row.resource.id]) : row }
+    end
+
+    def with_clips(row, clips)
+      texts = [row, *clips].map(&:text)
+      row.with(clips: clips.map(&:resource), language: row.language || clips.filter_map(&:language).first,
+               downloads: row.downloads + clips.sum(&:downloads),
+               text: SearchText::Keys.new(text: texts.map(&:text).join(' | '),
+                                          folded: texts.map(&:folded).join(' | '),),)
     end
 
     def build_row(resource, language, files)
@@ -203,7 +228,7 @@ module Catalog
               when :language then row.language&.iso_code
               when :script then resource.script_family
               when :format then return row.formats
-              when :granularity then resource.cardinality_type
+              when :granularity then return [resource, *row.clips].filter_map(&:cardinality_type).uniq
               when :status then resource.status
               when :timing then resource.catalog_timing
               when :style then recorded(resource, resource.catalog_style)
@@ -274,13 +299,16 @@ module Catalog
       [TextKey.call(row.resource.catalog_name), row.resource.id]
     end
 
-    def sort_cards(cards, order)
+    def sort_cards(cards, order) # rubocop:disable Metrics/AbcSize -- a table of the orders
       cards.sort_by do |card|
         name = [TextKey.call(card.title), card.versions.first.resource.id]
         case order
         when 'name' then name
         when 'updated' then [-card.updated_at.to_f, *name]
-        when :category then [CATEGORY_ORDER.fetch(category(card.versions.first)), -card.downloads, *name]
+        when 'timing' then [card.timing_rank, -card.downloads, *name]
+        # Within audio the finest timing comes first, as on the recitations' own page.
+        when :category
+          [CATEGORY_ORDER.fetch(category(card.versions.first)), card.timing_rank, -card.downloads, *name]
         else [-card.downloads, *name]
         end
       end

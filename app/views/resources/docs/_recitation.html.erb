@@ -6,14 +6,18 @@
     say which word is being recited at which moment, so you can highlight words as the audio plays.
   </p>
 
-  <p>Each recitation has one of three timing levels, which its card in the catalog names:</p>
+  <p>Each recitation has one of four timing levels, which its card in the catalog names:</p>
   <ul>
+    <li>Letter and word timings: a start and an end for each letter, beside those for each word.</li>
     <li>Word timings: a start and an end for each word. You can highlight word by word.</li>
     <li>Ayah timings: a start and an end for each ayah in the surah's file. You can highlight the whole ayah.</li>
     <li>No timing: audio only.</li>
   </ul>
 
-  <p>Recitations come in one of two shapes:</p>
+  <p>
+    Use the gapless recording: it is the one the catalog lists, and its timings are the current ones. Some recitations
+    also come as ayah by ayah clips, for repeating one ayah or cutting a clip. Their page is linked from the gapless one.
+  </p>
 
   <h3>Surah by surah (gapless)</h3>
   <ul>
@@ -134,8 +138,31 @@ function wordAt(segments, ms) {
 }</code></pre>
   </div>
 
-  <div class="docs-callout docs-callout-info">
-    Some surah-by-surah recitations also have letter-level timings, as a separate download with
-    <code>surah_number</code>, <code>ayah_number</code> and <code>segments</code> per ayah.
+  <h2>Letter timings</h2>
+  <p>
+    Some gapless recitations also have the time of each letter, in files of their own. Each ayah has
+    <code>surah_number</code>, <code>ayah_number</code> and <code>segments</code>, where a segment is
+    <code>[word position, letter, start in ms, end in ms]</code> on the clock of the surah's file:
+  </p>
+  <div class="docs-code">
+    <div class="docs-code-header"><span>JSON</span></div>
+    <pre><code>{
+  "112:1": {
+    "surah_number": 112,
+    "ayah_number": 1,
+    "segments": [
+      [1, "قُ", 0, 200],
+      [1, "لْ", 200, 400]
+    ]
+  }
+}</code></pre>
   </div>
+  <ul>
+    <li>Several letters can be one sound, also across two words. They share their exact time: light them all.</li>
+    <li>Follow the letters or the words, never both at once. The two are timed apart and can disagree.</li>
+    <li>The letters are not always spelled as your text is. Match them in order, not by position or exact text.</li>
+    <li>An ayah can have no letters (an empty list). Light its words instead. The page of a recitation says how many ayahs have them.</li>
+    <li>Some letters last 50 ms: read the clock on every frame, since <code>timeupdate</code> is too slow.</li>
+    <li>The times were made by a model. Do not use them to judge tajweed.</li>
+  </ul>
 </div>

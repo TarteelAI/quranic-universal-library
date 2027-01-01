@@ -27,7 +27,9 @@ RSpec.describe 'Home page (/)', type: :request do
 
       cms = ApplicationRecord.connection
       content = QulQuranRecord.connection
-      resources = cms.select_value('SELECT COUNT(*) FROM downloadable_resources WHERE published')
+      # Ayah by ayah clips count with their gapless recitation.
+      resources = cms.select_value('SELECT COUNT(*) FROM downloadable_resources WHERE published') -
+                  Catalog::Derived.current.clip_ids.size
       # A resource's language is its own row's, else its content row's.
       own = cms.select_values(
         'SELECT DISTINCT language_id FROM downloadable_resources WHERE published AND language_id IS NOT NULL',
@@ -109,7 +111,7 @@ RSpec.describe 'Home page (/)', type: :request do
         expect(category[:hint]).to be_present
         expect(category[:count]).to eq(facets.fetch(category[:key], 0)), category[:key]
       end
-      expect(categories.sum { |category| category[:count] }).to eq(DownloadableResource.published.count)
+      expect(categories.sum { |category| category[:count] }).to eq(listed_resources.count)
 
       get '/resources?category=script'
       expect(inertia.props[:filters][:category]).to eq('script')

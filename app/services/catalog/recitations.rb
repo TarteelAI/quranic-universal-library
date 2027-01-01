@@ -7,17 +7,18 @@ module Catalog
   # riwayah) stays nil and is never guessed: a blank riwayah is not Hafs.
   class Recitations
     # `reciter` is [id, name]; `style` and `riwayah` are their names. `recording` is the same for two
-    # resources that hold one recording as surah files and as ayah files, which only the ayah
-    # recitation's `gapless_recitation_id` says. `hafs_name` is what the rows call Hafs.
-    Facts = Data.define(:reciter, :style, :riwayah, :timing, :recording, :arabic_names, :hafs_name) do
-      def initialize(hafs_name: HafsRiwayah::LEGACY_NAME, **) = super
+    # resources that hold one recording as surah files and as ayah files (see #recording), and `clips` says
+    # that this one holds ayah files. `hafs_name` is what the rows call Hafs.
+    Facts = Data.define(:reciter, :style, :riwayah, :timing, :recording, :arabic_names, :hafs_name, :clips) do
+      def initialize(hafs_name: HafsRiwayah::LEGACY_NAME, clips: false, **) = super
 
       # The riwayah, when it is known to be another than Hafs.
       def other_riwayah = (riwayah unless riwayah == hafs_name)
     end
 
     # The ayah whose segments stand for a recitation's: 1:2, which every numbering has. It is the
-    # anchor verse of the row, so a riwayah that numbers it 1:1 is found too.
+    # anchor verse of the row, so a riwayah that numbers it 1:1 is found too. Several recitations with
+    # letter timings have none for 1:1.
     SAMPLE_VERSE_ID = 2
 
     # Field => the table whose rows name it.
@@ -41,6 +42,16 @@ module Catalog
       new(content_ids).call
     end
 
+    # Resource id of a recitation in ayah files => the id of the gapless resource of its recording, for
+    # the `published` resources. Only a `current` gapless one counts: an older one takes no clips.
+    def self.clips(published, current, facts) # rubocop:disable Metrics/AbcSize -- the two sides, then how they join
+      of = ->(resource) { facts[resource.resource_content_id] }
+      gapless = current.select { |resource| of[resource] && !of[resource].clips }
+        .index_by { |resource| of[resource].recording }
+      published.select { |resource| of[resource]&.clips }
+        .to_h { |resource| [resource.id, gapless[of[resource].recording]&.id] }.compact
+    end
+
     def initialize(content_ids)
       @content_ids = content_ids.compact
     end
@@ -51,7 +62,8 @@ module Catalog
       @names = self.class.names
       @hafs_name = HafsRiwayah.row_name(@names[:hafs].values.first)
       @timings = timings
-      rows = surah_rows + ayah_rows
+      surahs = surah_rows
+      rows = surahs + ayah_rows(surahs)
       arabic = rows.group_by { |row| row[:reciter_id] }.except(nil)
         .transform_values { |same| same.filter_map { |row| row[:arabic_name] }.uniq }
       rows.to_h { |row| [row[:content_id], facts(row, arabic.fetch(row[:reciter_id], []))] }
@@ -65,6 +77,7 @@ module Catalog
         reciter: reciter && [row[:reciter_id], reciter.strip],
         style: @names[:style][row[:style_id]].presence, riwayah: @names[:riwayah][row[:riwayah_id]]&.strip.presence,
         timing: @timings.fetch(row[:source], NO_TIMING), recording: row[:recording],
+        clips: row[:source].first == 'ayah',
         arabic_names: [row[:arabic_name], *reciter_names].compact_blank.uniq, hafs_name: @hafs_name,
       )
     end
@@ -77,33 +90,51 @@ module Catalog
         end
     end
 
-    def ayah_rows
+    def ayah_rows(surahs)
       AYAH.where(resource_content_id: @content_ids).order(:id)
         .pluck(:id, :resource_content_id, :reciter_id, :recitation_style_id, :riwayah_id, :gapless_recitation_id)
         .map do |id, content_id, *links, gapless_id|
-          { source: ['ayah', id], recording: gapless_id ? "surah-#{gapless_id}" : "ayah-#{id}", content_id:,
-            arabic_name: nil, **LINKS.zip(links).to_h, }
+          links = LINKS.zip(links).to_h
+          recording = gapless_id ? "surah-#{gapless_id}" : gapless_recording(links, surahs) || "ayah-#{id}"
+          { source: ['ayah', id], recording:, content_id:, arabic_name: nil, **links }
         end
     end
 
-    # [kind, recitation id] => 'word', 'ayah' or 'none', from the sample ayah of every recitation, in
-    # one grouped query over an index. Word rows make it word level; an ayah's own start and end in
-    # the surah file make it ayah level. An ayah file times its ayah only when it has word rows:
-    # its file says nothing about when a word starts.
+    # The surah recording that ayah files without a link (`gapless_recitation_id`) belong to: the only one of
+    # the same reciter and style, unless the two are known to be in different riwayat. A name is never
+    # compared, and where the reciter has several in that style, none is picked.
+    def gapless_recording(links, surahs)
+      return if links.values_at(:reciter_id, :style_id).any?(&:nil?)
+
+      same = surahs.select { |row| row.values_at(:reciter_id, :style_id) == links.values_at(:reciter_id, :style_id) }
+      same.first[:recording] if same.one? && [same.first[:riwayah_id], links[:riwayah_id]].compact.uniq.size < 2
+    end
+
+    # [kind, recitation id] => 'letter', 'word', 'ayah' or 'none', from the sample ayah of every
+    # recitation, in one grouped query over an index. Letter rows that may be served
+    # (Audio::LetterTimings) make it letter level, and word rows word level; an ayah's own start and end
+    # in the surah file make it ayah level. An ayah file times its ayah only when it has word rows: its
+    # file says nothing about when a word starts.
     def timings
       QulQuranRecord.connection.select_rows(<<~SQL.squish).to_h { |kind, id, level| [[kind, id.to_i], level] }
         SELECT kind, recitation_id,
-          CASE WHEN bool_or(words) THEN 'word' WHEN bool_or(timed) THEN 'ayah' ELSE 'none' END
+          CASE WHEN bool_or(letters AND words) THEN 'letter' WHEN bool_or(words) THEN 'word'
+            WHEN bool_or(timed) THEN 'ayah' ELSE 'none' END
         FROM (
-          SELECT 'surah' AS kind, audio_recitation_id AS recitation_id, #{words_sql} AS words,
-            timestamp_to > timestamp_from AS timed
+          SELECT 'surah' AS kind, audio_recitation_id AS recitation_id, #{letters_sql} AS letters,
+            #{words_sql} AS words, timestamp_to > timestamp_from AS timed
           FROM #{::Audio::Segment.quoted_table_name} WHERE verse_id = #{SAMPLE_VERSE_ID}
           UNION ALL
-          SELECT 'ayah', recitation_id, #{words_sql}, false
+          SELECT 'ayah', recitation_id, false, #{words_sql}, false
           FROM #{AudioFile.quoted_table_name} WHERE verse_id = #{SAMPLE_VERSE_ID}
         ) AS sample
         GROUP BY kind, recitation_id
       SQL
+    end
+
+    def letters_sql
+      "(audio_recitation_id NOT IN (#{::Audio::LetterTimings::LICENCE_HOLD.join(', ')}) " \
+        "AND #{::Audio::LetterTimings::PRESENT})"
     end
 
     def words_sql

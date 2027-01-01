@@ -6,6 +6,15 @@ module CatalogResources
     DownloadableResource.where("btrim(name, E' \\t\\n') = ?", name).sole
   end
 
+  # The published resources that the catalog lists: all but the ayah by ayah clips of a gapless recitation,
+  # which are listed with it.
+  def listed_resources
+    clips = Catalog::Derived.current.clip_ids
+    # What the example changes next is read anew.
+    Catalog::Derived.reset
+    DownloadableResource.published.where.not(id: clips)
+  end
+
   # Sets override keys in a resource's meta data, as an editor does in the CMS:
   # `override_catalog(resource, 'script-family' => 'indopak')`.
   def override_catalog(resource, keys)

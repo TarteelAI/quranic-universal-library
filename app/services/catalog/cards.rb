@@ -23,6 +23,9 @@ module Catalog
         by_language ? "#{distinct.size} languages" : Taxonomy.count_versions(type, distinct.size)
       end
 
+      # Its finest timing level: the first version's. Cards of other types all have the same rank.
+      def timing_rank = TIMING_RANK.fetch(versions.first.resource.catalog_timing, TIMING_RANK.size)
+
       def older? = versions.all? { |row| row.resource.legacy? || row.resource.superseded? }
     end
 
@@ -59,7 +62,7 @@ module Catalog
     end
 
     # The version a card first shows is the one that says most of the group: a recitation with the
-    # finest timing, in whole surahs (the packaging whose length is known), a translation of whole
+    # finest timing, gapless before ayah files, a translation of whole
     # ayahs, else the most downloaded.
     def rank(row)
       resource = row.resource

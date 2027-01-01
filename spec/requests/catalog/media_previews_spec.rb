@@ -66,6 +66,17 @@ RSpec.describe 'Audio, text and record previews', type: :request do
       expect(preview[:ayahs]).to all(include(from: nil, to: nil))
     end
 
+    it 'falls back to the words in a surah whose letter timings do not match the audio' do
+      id, (surah,) = Audio::LetterTimings::MISTIMED_SURAHS.first
+      content_id = Audio::Recitation.find(id).resource_content_id
+      recitation = recitations.find { |resource| resource.resource_content_id == content_id }
+
+      expect(preview(recitation, surah: surah - 1)).to include(timing: 'letter')
+      bad = preview(recitation, surah:)
+      expect(bad).to include(timing: 'word')
+      expect(bad[:ayahs]).to all(include(letters: [], times: be_present))
+    end
+
     it 'gives an ayah-by-ayah recitation one track per ayah' do
       preview = preview(recitations.find { |r| r.resource_content.one_ayah? }, surah: 112)
 

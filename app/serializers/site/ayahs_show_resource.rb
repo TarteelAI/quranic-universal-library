@@ -85,7 +85,7 @@ module Site
     end
 
     typelize recitation: "{ #{SELECTION}; audio: { granularity: 'ayah' | 'surah'; url: string; " \
-                         "from: number | null; to: number | null; " \
+                         "from: number | null; to: number | null; hafs: boolean; riwayah: string | null; " \
                          "words: Array<{ position: number; from: number; to: number }>; " \
                          "ayahWords: Array<{ position: number; text: string }> } | null } | null"
     attribute(:recitation) do |props|
@@ -107,7 +107,8 @@ module Site
 
       def audio(audio)
         { granularity: audio.granularity, url: audio.url, from: audio.from, to: audio.to,
-          words: audio.words.map(&:to_h), ayahWords: audio.ayah_words.map(&:to_h), }
+          hafs: audio.hafs, riwayah: audio.riwayah, words: audio.words.map(&:to_h),
+          ayahWords: audio.ayah_words.map(&:to_h), }
       end
 
       def camel(hash)

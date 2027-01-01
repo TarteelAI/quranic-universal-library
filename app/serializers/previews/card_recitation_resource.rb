@@ -2,14 +2,15 @@
 
 module Previews
   # A recitation on a card (Previews::Card): the tracks of its surah, one file for a surah
-  # recitation or one per ayah for an ayah-by-ayah one, which the card plays in order.
+  # recitation or one per ayah for an ayah-by-ayah one, which the card plays in order, and the
+  # surah's words with the times that light them.
   class CardRecitationResource < ApplicationResource
-    typelize kind: [:string, { enum: ['recitation'] }],
-             granularity: [:string, { enum: ['surah', 'ayah'] }],
-             highlights: :boolean, tracks: [:string, { multi: true }]
-    attribute(:kind) { 'recitation' }
-    attributes :granularity, :highlights, :tracks
+    include RecitationFields
 
-    one :surah, resource: ScriptSurahResource
+    typelize kind: [:string, { enum: ['recitation'] }]
+    attribute(:kind) { 'recitation' }
+    recitation_fields
+
+    many :passage, source: proc { ayahs }, resource: RecitationPassageResource
   end
 end

@@ -29,6 +29,8 @@
   --primary-foreground: oklch(0.99 0 0);
   --brand: oklch(0.74 0.17 150);
   --brand-subtle: oklch(0.955 0.045 155);
+  /* The word or ayah being recited, in both themes */
+  --highlight: color-mix(in oklab, var(--brand) 34%, transparent);
   /* Text and icons on a --brand fill: dark ink in both themes, since white on this green is too faint */
   --brand-foreground: oklch(0.2 0.012 160);
 
@@ -146,6 +148,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-brand: var(--brand);
   --color-brand-subtle: var(--brand-subtle);
+  --color-highlight: var(--highlight);
   --color-brand-foreground: var(--brand-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);

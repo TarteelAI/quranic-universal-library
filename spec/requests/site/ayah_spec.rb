@@ -94,6 +94,20 @@ RSpec.describe 'Ayah page (/ayah/:key)', type: :request do
     expect(audio[:ayahWords].pluck(:position)).to eq(verse.words.reorder(:position).pluck(:position))
   end
 
+  it 'plays a recording in another riwayah without the Hafs words, and one whose riwayah is not recorded with them' do
+    choice = reload('recitation')[:recitation][:selected].first
+    recording = Audio::Recitation.find_by(resource_content_id: choice) ||
+                Recitation.find_by!(resource_content_id: choice)
+    audio = lambda do |riwayah|
+      recording.update_columns(riwayah_id: riwayah&.id)
+      reload('recitation', reciter: choice)[:recitation][:audio]
+    end
+
+    expect(audio.call(Riwayah.find_by!(name: 'Warsh')))
+      .to include(url: be_present, hafs: false, riwayah: 'Warsh', words: [], ayahWords: [])
+    expect(audio.call(nil)).to include(hafs: true, riwayah: nil, ayahWords: be_present)
+  end
+
   it 'leaves the old dialog to the tool pages: fetch, XHR and Turbo requests get the old answer' do
     get '/ayah/2:255', headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html, application/xhtml+xml' }
     expect(response.media_type).to eq('text/vnd.turbo-stream.html')

@@ -26,6 +26,10 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
     named('mushaf-layout', 'KFGQPC V2 layout')
   end
 
+  def surah_recitation(resource)
+    Audio::Recitation.find_by(resource_content_id: resource.resource_content_id)
+  end
+
   def shared
     'max-age=3600, public, stale-while-revalidate=86400, s-maxage=86400'
   end
@@ -48,25 +52,27 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
 
       { 'mushaf-layout' => 'layout', 'recitation' => 'recitation', 'quran-script' => 'script',
         'translation' => 'text', 'tafsir' => 'text', 'transliteration' => 'text', 'font' => 'font',
-        'surah-info' => nil, 'morphology' => nil, }.each do |type, kind|
+        'surah-info' => 'records', 'morphology' => 'records', }.each do |type, kind|
         get "/resources/#{type}"
         expect(inertia.props[:resources].pluck(:previewKind).uniq).to eq([kind]), type
       end
     end
 
-    it "gives a layout's first page with its fonts, without the page navigation" do
+    it "gives a layout's first page of ordinary text with its fonts, without the page navigation" do
       preview = card_preview(named('mushaf-layout', 'KFGQPC V2 layout'))
 
       expect(preview[:kind]).to eq('layout')
-      expect(preview[:page]).to include(number: 1, fontCode: 'v2')
-      expect(preview[:page][:textFont][:family]).to eq('v2-p1')
-      expect(preview[:page][:lines]).to be_present
+      expect(preview[:page]).to include(number: be > 2, fontCode: 'v2')
+      expect(preview[:page][:textFont][:family]).to eq("v2-p#{preview[:page][:number]}")
+      expect(preview[:page][:lines]).to all(include(centered: false, surahNumber: nil, bismillah: false))
       expect(preview[:page].keys).not_to include(:surahs, :pagesCount)
     end
 
-    it "gives a surah recitation's Al-Fatihah file and nothing of its ayahs" do
+    it "gives a surah recitation's Al-Fatihah file with its words and their times" do
       recitation = published('recitation').find do |resource|
-        resource.resource_content.chapter? && Previews.for(resource, 'surah' => '1').respond_to?(:tracks)
+        recitation = surah_recitation(resource)
+        recitation&.riwayah&.name == HafsRiwayah.row_name &&
+          Previews.for(resource, 'surah' => '1').then { |preview| preview.try(:timing) == 'word' }
       end
       preview = card_preview(recitation)
 
@@ -75,6 +81,79 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
       expect(preview[:tracks].size).to eq(1)
       expect(preview[:tracks]).to all(start_with('https://'))
       expect(preview.keys).not_to include(:ayahs, :surahs)
+      expect(preview).to include(timing: 'word', hafs: true, durations: [be > 10_000])
+      expect(preview[:font]).to include(family: 'qpc-hafs')
+      expect(preview[:passage].pluck(:key)).to eq((1..7).map { |number| "1:#{number}" })
+      preview[:passage].each do |ayah|
+        expect(ayah[:times].map(&:first)).to all(be_between(1, ayah[:words].size))
+        expect(ayah[:times].map(&:second)).to eq(ayah[:times].map(&:second).sort)
+      end
+    end
+
+    it 'sends no words with a recitation in another riwayah, nor with one filed as not Hafs' do
+      other = published('recitation').find do |resource|
+        riwayah = surah_recitation(resource)&.riwayah
+        riwayah && !HafsRiwayah.row?(riwayah)
+      end
+      filed = published('recitation').find do |resource|
+        recitation = surah_recitation(resource)
+        recitation&.riwayah.nil? && recitation&.section&.name == Previews::Recitation::NON_HAFS_SECTION
+      end
+      expect(other).to be_present
+
+      [other, filed].compact.each do |resource|
+        preview = card_preview(resource)
+        expect(preview).to include(hafs: false, tracks: be_present)
+        expect(preview[:passage].flat_map { |ayah| ayah[:words] }).to eq([])
+      end
+    end
+
+    it 'sends the words with a recitation in Hafs, whatever its row is called' do
+      recitation = published('recitation').find do |resource|
+        surah_recitation(resource)&.riwayah&.name == HafsRiwayah.row_name
+      end
+      Riwayah.find_by!(name: HafsRiwayah.row_name).update_columns(slug: 'hafs', name: "Hafs 'an 'Asim")
+
+      preview = card_preview(recitation)
+      expect(preview).to include(hafs: true, riwayah: "Hafs 'an 'Asim")
+      expect(preview[:passage].first[:words]).to be_present
+    end
+
+    it 'keeps every recitation within the payload budget' do
+      sizes = published('recitation').to_h do |resource|
+        [resource.id, Previews::Card.for(resource).to_json.bytesize]
+      end
+      expect(sizes.values.max).to be < 4.kilobytes
+    end
+
+    it 'shows a script of another riwayah at the ayah its own numbers give the passage' do
+      scripts = published('quran-script').select { |resource| resource.resource_content.meta_value('qirat').present? }
+      expect(scripts).not_to be_empty
+
+      scripts.each do |resource|
+        preview = Previews::Card.for(resource)
+        text = preview['ayah']['text'] || preview['ayah']['words'].pluck('text').join(' ')
+        expect(Catalog::TextKey.call(text).delete(' ')).to start_with('الحمد'), resource.name
+        expect(preview['riwayah']).to eq(resource.resource_content.meta_value('qirat'))
+      end
+    end
+
+    it 'gives the first records of a dataset' do
+      preview = card_preview(published('morphology').first)
+
+      expect(preview).to include(kind: 'records')
+      expect(preview[:records].size).to be_between(1, Previews::CardRecordsResource::RECORDS)
+      expect(preview[:records]).to all(include(label: be_present))
+    end
+
+    it 'has no preview for a text that is blank for the passage' do
+      translation = published('translation').find { |resource| resource.cardinality_type == '1_ayah' }
+      verse = Verse.find_by!(verse_key: '1:2')
+      Translation.where(resource_content_id: translation.resource_content_id, verse_id: verse.id)
+        .update_all(text: '<p> </p>')
+
+      get preview_path(translation)
+      expect(response).to have_http_status(:not_found)
     end
 
     it 'gives an ayah-by-ayah recitation one Al-Fatihah file per ayah, in order' do
@@ -160,7 +239,7 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
       expect(inertia.props[:results].find { |result| result[:id] == layout.id }[:previewVersion])
         .to eq(card[:previewVersion])
       get '/resources/surah-info'
-      expect(inertia.props[:resources].pluck(:previewVersion).uniq).to eq([nil])
+      expect(inertia.props[:resources].pluck(:previewVersion)).to all(match(/\A\h{12}\z/))
 
       resource = layout
       resource.updated_at += 1.minute
@@ -238,9 +317,8 @@ RSpec.describe 'Card previews (/resources/:type/:slug/preview)', type: :request 
       expect(response.headers['Set-Cookie']).to be_nil
     end
 
-    it 'is a 404 for a type without card previews, a layout without a font, a wrong type and an unknown slug' do
+    it 'is a 404 for a layout without a font, a wrong type and an unknown slug' do
       paths = [
-        preview_path(published('surah-info').first),
         preview_path(named('mushaf-layout', 'Ligature Basd SVG Mushaf')),
         preview_path(layout, type: 'translation'),
         '/resources/translation/no-such-resource/preview',

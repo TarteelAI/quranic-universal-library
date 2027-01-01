@@ -14,13 +14,13 @@ const KINDS: Record<string, string | null> = {
   translation: 'text',
   transliteration: 'text',
   tafsir: 'text',
-  'surah-info': null,
-  morphology: null,
-  mutashabihat: null,
-  'similar-ayah': null,
-  'ayah-topics': null,
-  'ayah-theme': null,
-  'quran-metadata': null,
+  'surah-info': 'records',
+  morphology: 'records',
+  mutashabihat: 'records',
+  'similar-ayah': 'records',
+  'ayah-topics': 'records',
+  'ayah-theme': 'records',
+  'quran-metadata': 'records',
 }
 
 // The first cards loaded in each type page's check.
@@ -152,8 +152,8 @@ test.describe('resource cards', () => {
       else expect(card.tile && card.state === 'none', card.href).toBe(true)
     }
 
-    // Formats are the card's last line, in capitals; a summary sits above them.
-    const formats = await list.locator('.font-mono').allTextContents()
+    // Formats are the card's last line, in capitals; a summary sits above them. A preview has mono text too.
+    const formats = await list.locator('.font-mono:not([data-testid="card-preview"] *)').allTextContents()
     expect(formats.length).toBeGreaterThan(0)
     expect(formats.every((text) => /^[A-Z ·]+$/i.test(text))).toBe(true)
 

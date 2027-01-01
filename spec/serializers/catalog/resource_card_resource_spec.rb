@@ -34,7 +34,7 @@ RSpec.describe Catalog::ResourceCardResource do
       .to include(summary: 'Mushaf layout with 604 pages and 15 lines on each page.', formats: [])
   end
 
-  it 'names the card preview of each type, and none for the record types' do
+  it 'names the card preview of each type, and none for a type with no resources' do
     kinds = Catalog::Taxonomy.types.to_h do |type|
       resource = DownloadableResource.published.find_by(resource_type: type.key)
       [type.key, resource && card(resource)[:previewKind]]
@@ -42,9 +42,9 @@ RSpec.describe Catalog::ResourceCardResource do
 
     expect(kinds).to eq(
       'recitation' => 'recitation', 'mushaf-layout' => 'layout', 'quran-script' => 'script', 'font' => 'font',
-      'translation' => 'text', 'transliteration' => 'text', 'tafsir' => 'text', 'surah-info' => nil,
-      'morphology' => nil, 'mutashabihat' => nil, 'similar-ayah' => nil, 'ayah-topics' => nil,
-      'ayah-theme' => nil, 'quran-metadata' => nil, 'riwayah-text' => nil, 'ayah-numbering' => nil,
+      'translation' => 'text', 'transliteration' => 'text', 'tafsir' => 'text', 'surah-info' => 'records',
+      'morphology' => 'records', 'mutashabihat' => 'records', 'similar-ayah' => 'records', 'ayah-topics' => 'records',
+      'ayah-theme' => 'records', 'quran-metadata' => 'records', 'riwayah-text' => nil, 'ayah-numbering' => nil,
     )
   end
 end

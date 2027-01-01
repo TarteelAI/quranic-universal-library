@@ -171,6 +171,8 @@ describe('site/AyahPage', () => {
           url: 'https://audio.example.test/001.mp3',
           from: 6000,
           to: 12000,
+          hafs: true,
+          riwayah: null,
           words: [{ position: 1, from: 6000, to: 7000 }],
           ayahWords: [
             { position: 1, text: 'ٱلۡحَمۡدُ' },
@@ -188,6 +190,32 @@ describe('site/AyahPage', () => {
     expect(screen.getByText('From the surah file')).toBeTruthy()
   })
 
+  it('plays a recording in another riwayah without the words, and says why', () => {
+    const props: SiteAyahsShow = {
+      ...base,
+      tab: 'recitation',
+      recitation: {
+        selected: [7],
+        choices: [{ id: 7, name: 'A reciter', language: null }],
+        audio: {
+          granularity: 'surah',
+          url: 'https://audio.example.test/001.mp3',
+          from: 6000,
+          to: 12000,
+          hafs: false,
+          riwayah: 'Warsh',
+          words: [],
+          ayahWords: [],
+        },
+      },
+    }
+    renderPage(AyahPage, { props, url: '/ayah/1:2?tab=recitation' })
+
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
+    expect(screen.getByText(/Recited in Warsh/)).toBeTruthy()
+    expect(screen.queryByText(/no word times/)).toBeNull()
+  })
+
   it('pairs times with words by position, not by splitting the ayah text', () => {
     // The ayah text has a token that is no word row; the buttons follow the word rows.
     const props: SiteAyahsShow = {
@@ -202,6 +230,8 @@ describe('site/AyahPage', () => {
           url: 'https://audio.example.test/002189.mp3',
           from: null,
           to: null,
+          hafs: true,
+          riwayah: null,
           words: [{ position: 2, from: 900, to: 1500 }],
           ayahWords: [
             { position: 1, text: 'يَسۡـَٔلُونَكَ' },
@@ -230,6 +260,8 @@ describe('site/AyahPage', () => {
           url: 'https://audio.example.test/001.mp3',
           from: 6000,
           to: 12000,
+          hafs: true,
+          riwayah: null,
           words: [],
           ayahWords: [{ position: 1, text: 'ٱلۡحَمۡدُ' }],
         },

@@ -152,8 +152,8 @@ test.describe('resource cards', () => {
       else expect(card.tile && card.state === 'none', card.href).toBe(true)
     }
 
-    // Formats are the card's last line, in capitals; a summary sits above them.
-    const formats = await list.locator('.font-mono').allTextContents()
+    // Formats are the card's last line, in capitals; a summary sits above them. A preview has mono text too.
+    const formats = await list.locator('.font-mono:not([data-testid="card-preview"] *)').allTextContents()
     expect(formats.length).toBeGreaterThan(0)
     expect(formats.every((text) => /^[A-Z ·]+$/i.test(text))).toBe(true)
 

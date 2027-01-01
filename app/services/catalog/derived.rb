@@ -90,10 +90,14 @@ module Catalog
       SQL
       return if cms.first
 
+      content = QulQuranRecord.connection.select_rows(content_fingerprint_sql).first
+      cms.drop(1) + content.drop(1) unless content.first
+    end
+
+    def self.content_fingerprint_sql
       content = versions(ResourceContent, Language, Mushaf, Recitation, ::Audio::Recitation, RecitationStyle,
                          Reciter, Riwayah, AudioFile.where(verse_id: Recitations::SAMPLE_VERSE_ID), arabic_names,)
-      content = QulQuranRecord.connection.select_rows("SELECT txid_current_if_assigned(), #{content}").first
-      cms.drop(1) + content.drop(1) unless content.first
+      "SELECT txid_current_if_assigned(), #{content}"
     end
 
     # Of each model or relation, the count and the sum of `xmin` of its rows.

@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Runs a pull request as a preview, through its GitHub labels only: no cluster access.
+#
+#   bin/preview up [pr]               # add the `preview` label: build and deploy every push
+#   bin/preview down [pr]             # remove it: Flux deletes the preview
+#   bin/preview status [pr] [--json]  # state, commit and URL
+#   bin/preview wait [pr]             # until the head commit is built, and live when it can be seen
+#   bin/preview url [pr]
+#   bin/preview ls                    # open pull requests with a preview
+#
+# Without a number: the pull request of the current branch. QUL_PREVIEW_DOMAIN sets the zone.
+# Previews are behind Cloudflare Access: set CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET to let
+# `status` and `wait` read the commit that is live (they never go on a command line).
+set -euo pipefail
+
+usage() { sed -n '4,9s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+url_of() { echo "https://qul-pr-$1.${QUL_PREVIEW_DOMAIN:-preview.tarteel.dev}"; }
+
+command=${1:-}
+[[ -n $command ]] && shift
+pr='' json=''
+for arg in "$@"; do
+  case $arg in
+    --json) json=1 ;;
+    *[!0-9]* | '') usage ;;
+    *) pr=$arg ;;
+  esac
+done
+[[ -z $json || $command == status ]] || usage
+
+can_see_live() { [[ -n ${CF_ACCESS_CLIENT_ID:-} && -n ${CF_ACCESS_CLIENT_SECRET:-} ]]; }
+number() { gh pr view ${pr:+"$pr"} --json number --jq .number; }
+
+# The commit the preview serves (the review overlay's data-build); empty when it cannot be read.
+live_sha() {
+  can_see_live || return 0
+  curl -fsS --max-time 20 "$1/" 2>/dev/null -H @<(
+    printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET"
+  ) | sed -n 's/.*data-build="\([0-9a-f]*\)".*/\1/p' | head -1 || true
+}
+
+# state: off, queued (no build yet), building, failed, built (the image is pushed; Flux deploys it)
+# or live.
+status() {
+  local view sha url run='{}' live='' state
+  view=$(gh pr view "$pr" --json state,headRefOid,labels)
+  sha=$(jq -r .headRefOid <<<"$view")
+  url=$(url_of "$pr")
+  if ! jq -e '.state == "OPEN" and any(.labels[]; .name == "preview")' <<<"$view" >/dev/null; then
+    state=off
+  # By name, which finds nothing before the first run; a skipped run is a label change that built nothing.
+  elif run=$(gh run list --commit "$sha" --event pull_request --json workflowName,status,conclusion,url \
+    --jq 'map(select(.workflowName == "Preview" and .conclusion != "skipped"))[0] // {}') && [[ $run == '{}' ]]; then
+    state=queued
+  elif [[ $(jq -r .status <<<"$run") != completed ]]; then
+    state=building
+  elif [[ $(jq -r .conclusion <<<"$run") != success ]]; then
+    state=failed
+  else
+    live=$(live_sha "$url")
+    state=built
+    [[ $live == "$sha" ]] && state=live
+  fi
+  jq -n --argjson pr "$pr" --arg state "$state" --arg sha "$sha" --arg live "$live" --arg url "$url" --argjson run "$run" \
+    '{pr: $pr, state: $state, sha: $sha, live_sha: ($live | select(. != "") // null), url: $url, run: $run.url}'
+}
+
+show() { jq -r '"#\(.pr) \(.state) \(.sha[:8]) \(.url)" + (if .state == "failed" then "\n\(.run)" else "" end)'; }
+
+case $command in
+  up)
+    pr=$(number)
+    gh pr edit "$pr" --add-label preview >/dev/null
+    url_of "$pr"
+    ;;
+  down)
+    pr=$(number)
+    gh pr edit "$pr" --remove-label preview >/dev/null
+    echo "#$pr: preview removed"
+    ;;
+  status)
+    pr=$(number)
+    if [[ -n $json ]]; then status; else status | show; fi
+    ;;
+  url) url_of "$(number)" ;;
+  wait)
+    pr=$(number)
+    deadline=$((SECONDS + 3000))
+    while :; do
+      result=$(status)
+      case $(jq -r .state <<<"$result") in
+        live) show <<<"$result"; exit 0 ;;
+        off | failed) show <<<"$result" >&2; exit 1 ;;
+        queued)
+          ((SECONDS < 180)) || {
+            echo "#$pr: no build started. It has merge conflicts, or its branches lack .github/workflows/preview.yml." >&2
+            exit 1
+          }
+          ;;
+        built)
+          if ! can_see_live; then
+            show <<<"$result"
+            echo 'The image is pushed. Not checked that it is live: no CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.' >&2
+            exit 0
+          fi
+          ;;
+      esac
+      ((SECONDS < deadline)) || { echo 'Not live after 50 minutes.' >&2; show <<<"$result" >&2; exit 1; }
+      sleep 20
+    done
+    ;;
+  ls)
+    gh pr list --label preview --limit 100 --json number,title --jq '.[] | "\(.number)\t\(.title)"' |
+      while IFS=$'\t' read -r n title; do printf '#%s\t%s\t%s\n' "$n" "$(url_of "$n")" "$title"; done
+    ;;
+  *) usage ;;
+esac

@@ -624,6 +624,25 @@ keeps `.env` files, `sprints/`, `.agents/`, this file, `cli/` and local Vite bui
 image. Production assumes TLS (`assume_ssl`, `force_ssl`), so local sign-in tests need a local TLS
 proxy in front of the container. GitHub Actions builds `linux/amd64` on native `amd64` runners.
 
+## Pull request previews
+
+The `preview` label runs a pull request on its own copy of staging at
+`https://qul-pr-<number>.<preview zone>`: `bin/preview`, and `.claude/skills/preview/SKILL.md` for agents.
+`.github/workflows/preview.yml` builds the image; Flux in `TarteelAI/infra` deploys it and deletes
+it when the label goes or the pull request closes. Fork pull requests never build.
+
+Infra copies the databases from two templates, and the preview's login owns only its own copies.
+Two tasks here know the schema. Each refuses a database with another name.
+
+- `bin/rails preview:sanitize` (`golden_*`) turns a copy of staging's databases into the templates. It
+  removes personal data, messages, versions and credentials, keeps user ids and roles, and fails
+  when a real email address is left in any text column. Add a new table or column with personal
+  data to `PreviewSanitizer`; a new `users` column is reset unless it is listed there.
+- `bin/rails preview:prepare` (`qul_pr_<number>_*`) runs before `db:migrate` on each start. It marks a
+  new copy as a `SnapshotClone`, so `dev:fake_accounts` gives reviewers a sign-in. When a migration
+  the preview applied is no longer in the image, it drops both copies and exits 1; infra then
+  copies the templates again. It cannot see a migration edited under the same version.
+
 ## Code and build rules
 
 - **Staging** runs with `RAILS_ENV=staging`; `config/environments/staging.rb` holds what differs from
